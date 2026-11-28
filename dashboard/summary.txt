@@ -1,12 +1,13 @@
-as_of: Sat Nov 28, 9:37 AM PT
-needs_you: 0
-  (none)
-open_prs: 0
+as_of: Sat Nov 28, 3:44 PM PT
+needs_you: 1
+  #500 feat(landmarks): add LandmarksWidget.pseudospace (pr)
+open_prs: 1
 last_nightly: 2026-11-28 success
-stale_prs: none
+stale_prs:
+  #500 pseudospace-trait-491 (failing CI)
 red_nightlies: 2026-11-17, 2026-11-21, 2026-11-23
 last_red_nightly: 2026-11-23
 ci_failure_issues: none
 html: dashboard.html
 status: PUBLISH
-hash: 62ec21204c93
+hash: d21063fafde3
