@@ -15,7 +15,14 @@ import { cn } from "@/lib/utils";
 import { decodeF32Base64 } from "../binary";
 import type { EngineHandle } from "../engine";
 import { landmarkColor, type LandmarkItem } from "../helpers";
-import { centroid, pseudospaceField, pseudospaceRgb, type Geom, type GeomKind } from "../pseudospace";
+import {
+  centroid,
+  pseudospaceField,
+  pseudospaceRgb,
+  pseudospaceTraitValues,
+  type Geom,
+  type GeomKind,
+} from "../pseudospace";
 import type { LandmarksModel } from "../use-landmarks-model";
 import { chromeHitOnClass, LayerRow } from "./primitives";
 
@@ -163,37 +170,37 @@ export function PseudospaceGroup({
     const clear = () => {
       engine.setPseudospacePaint(null);
     };
-    if (ordered.length < 2) {
-      clear();
-      return clear;
-    }
     const cells = cellsOf(lm);
-    const field = pseudospaceField(cells, ordered);
-    if (!field) {
+    const field = ordered.length < 2 ? null : pseudospaceField(cells, ordered);
+    lm.setPseudospace(pseudospaceTraitValues(field));
+    if (field) {
+      const dark = document.documentElement.classList.contains("dark");
+      const colors = new Uint8Array(cells.length * 4);
+      for (let i = 0; i < cells.length; i++) {
+        const value = field.values[i] ?? Number.NaN;
+        const rgb = pseudospaceRgb(value, field.valueMax, dark);
+        const o = i * 4;
+        colors[o] = rgb[0];
+        colors[o + 1] = rgb[1];
+        colors[o + 2] = rgb[2];
+        colors[o + 3] = 255;
+      }
+      const badges = ordered.map((geom, index) => {
+        const at = centroid(geom);
+        return {
+          x: at.x,
+          y: at.y,
+          text: String(index + 1),
+        };
+      });
+      engine.setPseudospacePaint({ colors, badges });
+    } else {
       clear();
-      return clear;
     }
-    const dark = document.documentElement.classList.contains("dark");
-    const colors = new Uint8Array(cells.length * 4);
-    for (let i = 0; i < cells.length; i++) {
-      const value = field.values[i] ?? Number.NaN;
-      const rgb = pseudospaceRgb(value, field.valueMax, dark);
-      const o = i * 4;
-      colors[o] = rgb[0];
-      colors[o + 1] = rgb[1];
-      colors[o + 2] = rgb[2];
-      colors[o + 3] = 255;
-    }
-    const badges = ordered.map((geom, index) => {
-      const at = centroid(geom);
-      return {
-        x: at.x,
-        y: at.y,
-        text: String(index + 1),
-      };
-    });
-    engine.setPseudospacePaint({ colors, badges });
-    return clear;
+    return () => {
+      clear();
+      lm.endPseudospace();
+    };
   }, [engine, lm, order]);
 
   const liveReorder = (dragId: string, x: number, y: number) => {

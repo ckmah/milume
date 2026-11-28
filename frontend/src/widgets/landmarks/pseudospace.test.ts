@@ -5,6 +5,7 @@ import {
   PSEUDOSPACE_COLORS,
   pseudospaceField,
   pseudospaceRgb,
+  pseudospaceTraitValues,
   type Cell,
   type Geom,
 } from "./pseudospace.ts";
@@ -16,6 +17,23 @@ function point(id: string, x: number, y: number): Geom {
 function cell(x: number, y: number): Cell {
   return { x, y };
 }
+
+describe("pseudospaceTraitValues", () => {
+  it("sends null for an empty field and for outside cells", () => {
+    assert.equal(pseudospaceTraitValues(null), null);
+    const field = pseudospaceField(
+      [cell(-4, 0), cell(0, 0), cell(4, 0)],
+      [point("a", 0, 0), point("b", 2, 0)],
+    );
+    assert.ok(field);
+    const wire = pseudospaceTraitValues(field);
+    assert.ok(wire);
+    assert.equal(wire.length, 3);
+    assert.equal(wire[0], null);
+    assert.equal(wire[1], 0);
+    assert.equal(wire[2], null);
+  });
+});
 
 describe("pseudospaceField", () => {
   it("places cells at 0, 0.5, and 1 between two landmarks", () => {

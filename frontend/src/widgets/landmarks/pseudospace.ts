@@ -165,6 +165,19 @@ export function pseudospaceField(cells: readonly Cell[], ordered: readonly Geom[
   return { values, valueMax: ordered.length - 1 };
 }
 
+/** Wire form of ``pseudospaceField``: JSON null for outside cells, null when there is no field. */
+export function pseudospaceTraitValues(
+  field: { values: ArrayLike<number> } | null,
+): (number | null)[] | null {
+  if (!field) return null;
+  const out = new Array<number | null>(field.values.length);
+  for (let i = 0; i < field.values.length; i++) {
+    const value = field.values[i] ?? Number.NaN;
+    out[i] = Number.isFinite(value) ? value : null;
+  }
+  return out;
+}
+
 const RAMP = PSEUDOSPACE_COLORS.ramp;
 
 export function pseudospaceRgb(value: number, valueMax: number, dark: boolean): [number, number, number] {
