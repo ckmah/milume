@@ -197,10 +197,7 @@ export function PseudospaceGroup({
     } else {
       clear();
     }
-    return () => {
-      clear();
-      lm.endPseudospace();
-    };
+    return clear;
   }, [engine, lm, order]);
 
   const liveReorder = (dragId: string, x: number, y: number) => {

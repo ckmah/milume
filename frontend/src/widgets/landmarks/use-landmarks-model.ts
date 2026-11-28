@@ -305,10 +305,7 @@ export type LandmarksModel = Omit<LandmarksState, "color"> & {
   ): void;
   activeNeighborhood(): ReturnType<typeof neighborhoodFor>;
   selectedLandmark(): LandmarkItem | null;
-  /** Browser write of ``pseudospace``. ``null`` is grouping off or fewer than 2 landmarks. */
   setPseudospace(values: readonly (number | null)[] | null): void;
-  /** Group unmounted. Writes ``null`` unless a newer publish already landed. */
-  endPseudospace(): void;
 };
 
 /** Typed landmarks state + domain actions; chrome never touches raw traitlets. */
@@ -332,7 +329,6 @@ function samePseudospace(
 
 export function useLandmarksModel(model: AnyModel): LandmarksModel {
   const state = useModel<LandmarksState>(model, MODEL_KEYS);
-  const pseudospaceGen = useRef(0);
   const pseudospaceSent = useRef<readonly (number | null)[] | null | undefined>(undefined);
   const genes = geneStoreFor(model);
   const gene_version = useSyncExternalStore(genes.subscribe, () => genes.version);
@@ -599,23 +595,11 @@ export function useLandmarksModel(model: AnyModel): LandmarksModel {
       return state.landmarks[state.selected_index] ?? null;
     },
     setPseudospace(values) {
-      pseudospaceGen.current += 1;
       if (samePseudospace(pseudospaceSent.current, values)) return;
       const next = values == null ? null : values.slice();
       pseudospaceSent.current = next;
       model.set("pseudospace", next);
       model.save_changes();
-    },
-    endPseudospace() {
-      const gen = pseudospaceGen.current;
-      queueMicrotask(() => {
-        if (pseudospaceGen.current !== gen) return;
-        if (pseudospaceSent.current == null) return;
-        pseudospaceGen.current += 1;
-        pseudospaceSent.current = null;
-        model.set("pseudospace", null);
-        model.save_changes();
-      });
     },
   };
 }

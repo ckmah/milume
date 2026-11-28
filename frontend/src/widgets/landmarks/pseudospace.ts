@@ -165,7 +165,6 @@ export function pseudospaceField(cells: readonly Cell[], ordered: readonly Geom[
   return { values, valueMax: ordered.length - 1 };
 }
 
-/** Wire form of ``pseudospaceField``: JSON null for outside cells, null when there is no field. */
 export function pseudospaceTraitValues(
   field: { values: ArrayLike<number> } | null,
 ): (number | null)[] | null {

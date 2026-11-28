@@ -393,8 +393,6 @@ def _initial_image_channels(src: Any, channels: list[str] | None) -> list[dict[s
 
 
 class _PseudospaceFloat(traitlets.Float):
-    """Outside cells arrive as JSON null. Store them as NaN."""
-
     def validate(self, obj, value):
         if value is None:
             return float("nan")
@@ -424,7 +422,6 @@ class LandmarksWidget(AnyWidget):
     color = ColorSpec(default_value="").tag(sync=True)  # obs column, gene, gene list, or obsm key
     selections = traitlets.List(traitlets.Dict(), default_value=[]).tag(sync=True)
     landmarks = traitlets.List(traitlets.Dict(), default_value=[]).tag(sync=True)
-    # One float per adata.obs_names row, or None. The browser writes it. Read it, don't set it.
     pseudospace = traitlets.List(
         _PseudospaceFloat(), allow_none=True, default_value=None
     ).tag(sync=True)

@@ -1,5 +1,3 @@
-"""``LandmarksWidget.pseudospace``: browser-written per-cell field."""
-
 import math
 
 import numpy as np
