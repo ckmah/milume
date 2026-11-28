@@ -344,6 +344,13 @@ coordinates; no ``obsp`` graphs are required.
 UI chrome (mode, neighbourhoods, raster controls) stays in the browser and
 is not part of the notebook API. Raster bins and probe scores are built
 client-side from the loaded gene, embedding, and category packs.
+
+``pseudospace`` is one float per cell, in ``adata.obs_names`` order, or
+``None`` when grouping is off or the ordered group has fewer than two
+landmarks. Cells outside the span are NaN. The browser writes it. Read it,
+don't set it.
+
+    pd.Series(w.pseudospace, index=adata.obs_names)
 """
 
 
@@ -385,6 +392,15 @@ def _initial_image_channels(src: Any, channels: list[str] | None) -> list[dict[s
     return out
 
 
+class _PseudospaceFloat(traitlets.Float):
+    """Outside cells arrive as JSON null. Store them as NaN."""
+
+    def validate(self, obj, value):
+        if value is None:
+            return float("nan")
+        return super().validate(obj, value)
+
+
 class ColorKeyError(traitlets.TraitError, KeyError):
     """``color`` names neither an ``obs`` column nor a gene; exported as ``milume.ColorKeyError``."""
 
@@ -408,6 +424,10 @@ class LandmarksWidget(AnyWidget):
     color = ColorSpec(default_value="").tag(sync=True)  # obs column, gene, gene list, or obsm key
     selections = traitlets.List(traitlets.Dict(), default_value=[]).tag(sync=True)
     landmarks = traitlets.List(traitlets.Dict(), default_value=[]).tag(sync=True)
+    # One float per adata.obs_names row, or None. The browser writes it. Read it, don't set it.
+    pseudospace = traitlets.List(
+        _PseudospaceFloat(), allow_none=True, default_value=None
+    ).tag(sync=True)
     selected_kind = traitlets.Unicode("").tag(sync=True)
     selected_index = traitlets.Int(-1).tag(sync=True)
     # Indices into ``legend_labels`` for the active category when ``selected_kind`` is ``type``.
@@ -1459,6 +1479,7 @@ _PUBLIC_TRAITS: dict[str, str] = {
     "color": "obs column, gene, gene list (blend), or obsm embedding key; assign to recolour (raises ColorKeyError / ColorValueError).",
     "selections": "Drawn selections as dicts with id, name, geometry and point indices.",
     "landmarks": "Drawn landmarks (points, lines, splines, shapes) as dicts.",
+    "pseudospace": "Per-cell position along the ordered pseudospace group, one float per adata.obs_names row (pd.Series(w.pseudospace, index=adata.obs_names)). None when grouping is off or the group has fewer than 2 landmarks. Outside cells are NaN. The browser writes it. Read it, don't set it.",
     "selected_kind": "Kind of the focused item: selection, landmark, type, or empty.",
     "selected_index": "Index of the focused item within its kind, or -1.",
     "selected_type_indices": "Focused category label indices when selected_kind is type.",

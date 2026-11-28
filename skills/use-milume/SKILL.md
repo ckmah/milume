@@ -188,6 +188,7 @@ w_moran.color = adata.uns["moranI"]["I"].idxmax()
 | `w.color` | trait | obs column, gene, gene list (blend), or obsm embedding key; assign to recolour (raises ColorKeyError / ColorValueError). |
 | `w.selections` | trait | Drawn selections as dicts with id, name, geometry and point indices. |
 | `w.landmarks` | trait | Drawn landmarks (points, lines, splines, shapes) as dicts. |
+| `w.pseudospace` | trait | Per-cell position along the ordered pseudospace group, one float per adata.obs_names row (pd.Series(w.pseudospace, index=adata.obs_names)). None when grouping is off or the group has fewer than 2 landmarks. Outside cells are NaN. The browser writes it. Read it, don't set it. |
 | `w.selected_kind` | trait | Kind of the focused item: selection, landmark, type, or empty. |
 | `w.selected_index` | trait | Index of the focused item within its kind, or -1. |
 | `w.selected_type_indices` | trait | Focused category label indices when selected_kind is type. |

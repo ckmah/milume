@@ -21,6 +21,7 @@
       "color": "trait ColorSpec",
       "selections": "trait List",
       "landmarks": "trait List",
+      "pseudospace": "trait List",
       "selected_kind": "trait Unicode",
       "selected_index": "trait Int",
       "selected_type_indices": "trait List",
