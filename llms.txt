@@ -42,6 +42,7 @@
 - `color`: obs column, gene, gene list (blend), or obsm embedding key; assign to recolour (raises ColorKeyError / ColorValueError).
 - `selections`: Drawn selections as dicts with id, name, geometry and point indices.
 - `landmarks`: Drawn landmarks (points, lines, splines, shapes) as dicts.
+- `pseudospace`: Per-cell position along the ordered pseudospace group, one float per adata.obs_names row (pd.Series(w.pseudospace, index=adata.obs_names)). None when grouping is off or the group has fewer than 2 landmarks. Outside cells are NaN. The browser writes it. Read it, don't set it.
 - `selected_kind`: Kind of the focused item: selection, landmark, type, or empty.
 - `selected_index`: Index of the focused item within its kind, or -1.
 - `selected_type_indices`: Focused category label indices when selected_kind is type.

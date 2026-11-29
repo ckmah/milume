@@ -886,6 +886,13 @@ UI chrome (mode, neighbourhoods, raster controls) stays in the browser and
 is not part of the notebook API. Raster bins and probe scores are built
 client-side from the loaded gene, embedding, and category packs.
 
+`pseudospace` is one float per cell, in `adata.obs_names` order, or
+`None` when grouping is off or the ordered group has fewer than two
+landmarks. Cells outside the span are NaN. The browser writes it. Read it,
+don't set it.
+
+    pd.Series(w.pseudospace, index=adata.obs_names)
+
 #### Returns
 
 - **LandmarksWidget** — Widget handle `w`. Synced traitlets include `w.selections` and `w.landmarks`; join to `adata` with `get_obs_names(region)`.
@@ -931,6 +938,13 @@ UI chrome (mode, neighbourhoods, raster controls) stays in the browser and
 is not part of the notebook API. Raster bins and probe scores are built
 client-side from the loaded gene, embedding, and category packs.
 
+`pseudospace` is one float per cell, in `adata.obs_names` order, or
+`None` when grouping is off or the ordered group has fewer than two
+landmarks. Cells outside the span are NaN. The browser writes it. Read it,
+don't set it.
+
+    pd.Series(w.pseudospace, index=adata.obs_names)
+
 ## Synced traitlets
 
 Public traitlets from the registry (`milume.landmarks._PUBLIC_TRAITS`). Other synced fields are internal plumbing and may change without notice.
@@ -942,6 +956,7 @@ Public traitlets from the registry (`milume.landmarks._PUBLIC_TRAITS`). Other sy
 | `color` | str | list[str] | `""` | obs column, gene, gene list (blend), or obsm embedding key; assign to recolour (raises ColorKeyError / ColorValueError). |
 | `selections` | List[Dict] | `[]` | Drawn selections as dicts with id, name, geometry and point indices. |
 | `landmarks` | List[Dict] | `[]` | Drawn landmarks (points, lines, splines, shapes) as dicts. |
+| `pseudospace` | List | `None` | Per-cell position along the ordered pseudospace group, one float per adata.obs_names row (pd.Series(w.pseudospace, index=adata.obs_names)). None when grouping is off or the group has fewer than 2 landmarks. Outside cells are NaN. The browser writes it. Read it, don't set it. |
 | `selected_kind` | str | `""` | Kind of the focused item: selection, landmark, type, or empty. |
 | `selected_index` | int | `-1` | Index of the focused item within its kind, or -1. |
 | `selected_type_indices` | List[Int] | `[]` | Focused category label indices when selected_kind is type. |

@@ -2166,6 +2166,12 @@ coordinates; no <code>obsp</code> graphs are required.</p>
 <p>UI chrome (mode, neighbourhoods, raster controls) stays in the browser and
 is not part of the notebook API. Raster bins and probe scores are built
 client-side from the loaded gene, embedding, and category packs.</p>
+<p><code>pseudospace</code> is one float per cell, in <code>adata.obs_names</code> order, or
+<code>None</code> when grouping is off or the ordered group has fewer than two
+landmarks. Cells outside the span are NaN. The browser writes it. Read it,
+don't set it.</p>
+<div class="language-text highlight"><pre><span></span><code>pd.Series(w.pseudospace, index=adata.obs_names)
+</code></pre></div>
 <h2 id="synced-traitlets">Synced traitlets<a class="headerlink" href="#synced-traitlets" title="Permanent link">&para;</a></h2>
 <p>Public traitlets from the registry (<code>milume.landmarks._PUBLIC_TRAITS</code>). Other synced fields are internal plumbing and may change without notice.</p>
 <div class="milume-api-traitlet-table">
@@ -2196,6 +2202,12 @@ client-side from the loaded gene, embedding, and category packs.</p>
 <td>List[Dict]</td>
 <td><code>[]</code></td>
 <td>Drawn landmarks (points, lines, splines, shapes) as dicts.</td>
+</tr>
+<tr>
+<td><code>pseudospace</code></td>
+<td>List</td>
+<td><code>None</code></td>
+<td>Per-cell position along the ordered pseudospace group, one float per adata.obs_names row (pd.Series(w.pseudospace, index=adata.obs_names)). None when grouping is off or the group has fewer than 2 landmarks. Outside cells are NaN. The browser writes it. Read it, don't set it.</td>
 </tr>
 <tr>
 <td><code>selected_kind</code></td>
