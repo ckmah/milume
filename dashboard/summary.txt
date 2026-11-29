@@ -1,12 +1,12 @@
-as_of: Sat Nov 28, 11:38 PM PT
+as_of: Sun Nov 29, 9:57 AM PT
 needs_you: 0
   (none)
 open_prs: 0
-last_nightly: 2026-11-28 success
+last_nightly: 2026-11-29 success
 stale_prs: none
 red_nightlies: 2026-11-17, 2026-11-21, 2026-11-23
 last_red_nightly: 2026-11-23
 ci_failure_issues: none
 html: dashboard.html
 status: PUBLISH
-hash: b56eae1bc40a
+hash: 71ad042e535b
