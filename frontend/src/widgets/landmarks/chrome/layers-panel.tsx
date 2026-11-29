@@ -291,8 +291,10 @@ export function LayersPanel({
                   <SparkleButton
                     on={grouping}
                     onToggle={() => {
-                      setGrouping(!grouping);
+                      const next = !grouping;
+                      setGrouping(next);
                       setPseudospaceOrder([]);
+                      if (!next) lm.setPseudospace(null);
                     }}
                   />
                 }

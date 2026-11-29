@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { PSEUDOSPACE_COLORS } from "../../../milume/static/pseudospace-colors.js";
+import { pseudospaceField, pseudospaceTraitValues, type Geom } from "../../src/widgets/landmarks/pseudospace";
 
 import { test } from "../fixtures";
 
@@ -1063,6 +1064,55 @@ test.describe("LandmarksWidget", () => {
 
     const sparkle = page.getByTestId("pseudospace-sparkle");
     await expect(sparkle).toHaveAttribute("aria-pressed", "false");
+    const readPseudospace = () =>
+      page.evaluate(() => {
+        const points = (window as any).__landmarksEngine.getPoints() as number[][];
+        const landmarks = (window as any).__landmarksModel.get("landmarks") as {
+          id: string;
+          type: string;
+          vertices: number[][];
+        }[];
+        const order = [
+          ...document.querySelectorAll(
+            "[data-testid='pseudospace-group'] [data-testid^='pseudospace-row-']",
+          ),
+        ].map((el) => (el.getAttribute("data-testid") || "").replace("pseudospace-row-", ""));
+        const values = (window as any).__landmarksModel.get("pseudospace") as (number | null)[] | null;
+        return { points, landmarks, order, values };
+      });
+    const matchesField = (snap: Awaited<ReturnType<typeof readPseudospace>>) => {
+      const byId = new Map(snap.landmarks.map((item) => [item.id, item]));
+      const ordered: Geom[] = snap.order.map((id) => {
+        const item = byId.get(id);
+        const type = item?.type;
+        const kind = type === "line" || type === "spline" || type === "shape" ? type : "point";
+        return {
+          id,
+          kind,
+          vertices: (item?.vertices ?? []).map((vertex) => ({
+            x: Number(vertex[0]) || 0,
+            y: Number(vertex[1]) || 0,
+          })),
+        };
+      });
+      const expected = pseudospaceTraitValues(
+        pseudospaceField(
+          snap.points.map((point) => ({ x: point[0]!, y: point[1]! })),
+          ordered,
+        ),
+      );
+      expect(snap.values).toEqual(expect.any(Array));
+      expect(expected).toEqual(expect.any(Array));
+      expect(snap.values!.length).toBe(expected!.length);
+      expect(snap.values!.length).toBe(snap.points.length);
+      for (let i = 0; i < expected!.length; i++) {
+        const want = expected![i];
+        const got = snap.values![i];
+        if (want == null) expect(got).toBeNull();
+        else expect(Math.abs((got ?? Number.NaN) - want)).toBeLessThanOrEqual(1e-9);
+      }
+    };
+    expect(await readPseudospace().then((snap) => snap.values ?? null)).toBeNull();
     await sparkle.click();
     await expect(sparkle).toHaveAttribute("aria-pressed", "true");
     const state = () =>
@@ -1087,9 +1137,16 @@ test.describe("LandmarksWidget", () => {
     await dragHandleTo("harness-line", page.getByTestId("pseudospace-group"));
     await expect.poll(async () => (await groupLabels()).length).toBe(1);
     await expect.poll(async () => (await state()).painted).toBe(0);
+    await expect.poll(async () => (await readPseudospace()).values ?? null).toBeNull();
 
     await dragHandleTo("harness-point", page.getByTestId("pseudospace-group"));
     await expect.poll(async () => (await state()).painted).toBeGreaterThan(0);
+    await expect.poll(async () => {
+      const snap = await readPseudospace();
+      if (!Array.isArray(snap.values) || snap.order.length < 2) return false;
+      matchesField(snap);
+      return true;
+    }).toBe(true);
     await page.evaluate(() => {
       const points = (window as any).__landmarksEngine.getScatterPointsInWindow(0, 0, 1e9) as {
         x: number;
@@ -1148,6 +1205,12 @@ test.describe("LandmarksWidget", () => {
       last: [...ramp[ramp.length - 1]!.rgb],
     };
     await expect.poll(rampEnds).toEqual(ends);
+    await expect.poll(async () => {
+      const snap = await readPseudospace();
+      if (!Array.isArray(snap.values)) return false;
+      matchesField(snap);
+      return true;
+    }).toBe(true);
     await expect.poll(groupLabels).toEqual(["1", "2"]);
     await expect.poll(async () => (await state()).badges).toEqual(["1", "2"]);
 
@@ -1205,9 +1268,11 @@ test.describe("LandmarksWidget", () => {
     expect(outsideBox && outsideBox.height).toBeGreaterThan(16);
     await dragHandleTo("harness-point", outside);
     await expect.poll(async () => (await state()).painted).toBe(0);
+    await expect.poll(async () => (await readPseudospace()).values ?? null).toBeNull();
     await sparkle.click();
     await expect(sparkle).toHaveAttribute("aria-pressed", "false");
     await expect.poll(async () => (await state()).painted).toBe(0);
+    await expect.poll(async () => (await readPseudospace()).values ?? null).toBeNull();
     await expect(page.getByTestId("pseudospace-group")).toHaveCount(0);
     expect(await scatterColors()).toEqual(categoryColors);
   });
