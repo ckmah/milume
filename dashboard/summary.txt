@@ -1,4 +1,4 @@
-as_of: Sun Nov 29, 4:25 PM PT
+as_of: Mon Nov 30, 5:54 AM PT
 needs_you: 0
   (none)
 open_prs: 0
@@ -9,4 +9,4 @@ last_red_nightly: 2026-11-23
 ci_failure_issues: none
 html: dashboard.html
 status: PUBLISH
-hash: 15311464bcb2
+hash: b345d406cbaf
