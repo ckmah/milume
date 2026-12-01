@@ -1,10 +1,10 @@
 # Changelog
 
-## 2.1.0 (unreleased)
+## 2.2.0 (unreleased)
 
 ### Migration (#404)
 
-**Timeline.** `active_category` and `active_genes` remain on `LandmarksWidget` through 2.x. Assigning either emits `DeprecationWarning` and will fail in 3.0. All other removed top-level colour traits (below) are removed in the **next release** with no warning; observe the private synced traits or assign `color` instead.
+**Timeline.** `active_category` and `active_genes` remain on `LandmarksWidget` through 2.x. Assigning either emits `DeprecationWarning` and will fail in 3.0. The other top-level colour traits in the table below shipped in 2.1.0 and are removed in 2.2.0 with no warning. Observe the private synced traits or assign `color`.
 
 **Exact warning** (only when you assign `active_category` or `active_genes` yourself):
 
@@ -46,8 +46,49 @@ Replace `<name>` with `active_category` or `active_genes`.
 ### Added
 
 - **`pseudospace` on `LandmarksWidget`.** One float per cell in `adata.obs_names` order (`pd.Series(w.pseudospace, index=adata.obs_names)`), or `None` when grouping is off or the ordered group has fewer than 2 landmarks. Cells outside the span are NaN. The browser writes it ([#491](https://github.com/ckmah/milume/issues/491)).
+- **Pseudospace group in the Landmarks panel.** Order landmarks into one group from the panel ([#471](https://github.com/ckmah/milume/issues/471)).
 - **Landmarks map image backdrop.** SpatialData widgets show a tissue image under scatter (volume comm + Zarr pyramid, multichannel 2D or Z-band max projection for 3D); Layers stack exposes visibility, alpha, contrast, and channel toggles ([#122](https://github.com/ckmah/milume/issues/122)).
+- **Per-layer image opacity and contrast.** Each image layer has its own sliders ([#478](https://github.com/ckmah/milume/issues/478)).
+- **Channel color picker.** The Layers color dot sets that channel's color on the map and in the Inspect cube ([#396](https://github.com/ckmah/milume/issues/396)).
 - **`milume.datasets` / `milume.ds` (v1: ileum).** After ``import milume as ml``, ``ml.datasets`` and the alias ``ml.ds`` (same module object) expose scverse-style loaders for demo AnnData: ``ileum_merfish_xu2026()``, ``list_datasets()``, ``info()``, and ``fetch()`` with pinned-url download, sha256 verification, and ``$MILUME_DATA_DIR`` cache ([#380](https://github.com/ckmah/milume/issues/380)).
+
+### Fixed
+
+- **Escape in Select mode closes an open menu** and does not clear the canvas selection ([#456](https://github.com/ckmah/milume/issues/456)).
+- **A palette pick closes the palette menu** ([#464](https://github.com/ckmah/milume/issues/464)).
+- **Fullscreen side panels** keep their height above the minimap and the depth rail ([#420](https://github.com/ckmah/milume/issues/420)).
+
+### Changed
+
+- **Layers cell size and visibility.** `point_size` stays the marker radius in `obsm` units. Cells on/off is `_cells_visible` and does not change that radius. When SpatialData or AnnData yields a micrometre scale (`_um_per_unit`), the Layers slider is dot diameter from 1 to 50 µm and the seeded radius is clamped into that range. Otherwise the slider keeps raw units and labels them px ([#473](https://github.com/ckmah/milume/issues/473)).
+
+- **`color` is a `ColorSpec`.** Assign an obs column, a gene name, a gene list (blend), or an `obsm` key. Colour mode, legend, palette, category columns, the gene catalogue, and embedding packs sync as private traits (`_color_state`, `_look`, `_color_options`, `_category_columns`, `_category_codes`, `_embedding_*`, `_gene_csc_*`) instead of top-level `color_mode`, `legend_*`, `category_columns`, `gene_names`, `raster_basis`, and `raster_embedding_key` ([#394](https://github.com/ckmah/milume/issues/394)).
+
+- **Map panel layout (option 1).** Left dock accordion (Selections · Landmarks · Layers), right data card tabs (cat · num · genes · embed), a reserved depth-rail chrome slot (behaviour in [#122](https://github.com/ckmah/milume/issues/122)), minimise mode (Shift+\\), and Spline as the default landmark tool ([#393](https://github.com/ckmah/milume/issues/393)).
+- **Left dock sections open independently.** Selections, Landmarks, and Layers can all be open, including after minimise ([#485](https://github.com/ckmah/milume/issues/485)).
+- **`channels=` on `LandmarksWidget` / `milume.peek`.** Pass channel names to show on open for the SpatialData tissue image; unknown names raise before render ([#122](https://github.com/ckmah/milume/issues/122)).
+- **Default shell fits a marimo output cell** so the widget is not clipped on first paint ([#486](https://github.com/ckmah/milume/issues/486)).
+- **Eager gene CSC payloads are gzip-compressed** on the widget comm ([#408](https://github.com/ckmah/milume/issues/408)).
+- Inspect segmentation meshes default to **0.6** peak opacity (was 0.9).
+
+### Deprecated
+
+- `LandmarksWidget.active_category` and `active_genes` are derived from `color` and will be removed in 3.0. Assign `color` instead. Warning text: ``LandmarksWidget.<name> is deprecated and will be removed in 3.0; assign ``color`` instead (scanpy-style obs column, gene, gene list, or obsm key).`` ([#394](https://github.com/ckmah/milume/issues/394)).
+
+### Removed
+
+- The Inspect cube toolbar no longer has a Points control ([#423](https://github.com/ckmah/milume/issues/423)).
+- Top-level synced colour traits listed in Migration (#404). No shims. `active_category` and `active_genes` stay through 2.x.
+
+### Docs
+
+- Squidpy niche and Moran's I recipes for the ileum slice ([#414](https://github.com/ckmah/milume/issues/414)).
+
+
+## 2.1.0 (2026-10-29)
+
+### Added
+
 - **On-demand gene loading and the 8-gene picker.** `milume.peek(adata)` opens with gene names only; the browser fetches a gene's normalized sparse column from the kernel the first time it is coloured, then keeps it in an LRU cache (128 MiB). On a 170,057-cell × 18,028-gene matrix at 10% density (Atera WTA breast scale), the kernel's peak extra memory from construct through comm-open drops from about 9.6 GiB (2.0.0, extrapolated from 0.96 GiB and 1.88 GiB measured at 1/10 and 1/5 of the cells) to 77 MiB measured at full scale, and the gene part of the comm-open message drops from about 3.1 GiB to 0.3 MiB. The 2.0.0 path OOM-killed the Jupyter kernel on that dataset. `genes=[...]` still restricts the catalog and preloads it when it packs under 64 MiB; a larger list loads on demand with a `UserWarning`. Pick up to 8 genes: up to three blend one colour channel each; four or more colour by one combined value with **Mean** / **Median** / **Max** under the gene field. Fetching a gene from CSR `adata.X` binary-searches each cell's sorted column indices (about 47 ms vs 545 ms per gene on that matrix; [#241](https://github.com/ckmah/milume/issues/241), [#248](https://github.com/ckmah/milume/issues/248), [#253](https://github.com/ckmah/milume/issues/253)).
 - **The `use-milume` skill.** One-line install via `npx skills add ckmah/milume --skill use-milume`, `python -m milume.skill install` (copies the version-matched file from the wheel into `.agents/skills/use-milume/SKILL.md`), or the Claude Code marketplace (`/plugin marketplace add ckmah/milume`, then `use-milume@milume`). `.claude-plugin/plugin.json` exposes only that skill; keep its `version` in sync with `milume.__version__` when releasing ([#338](https://github.com/ckmah/milume/issues/338)).
 
@@ -61,29 +102,16 @@ Replace `<name>` with `active_category` or `active_genes`.
 
 ### Changed
 
-- **Layers cell size and visibility.** `point_size` stays the marker radius in `obsm` units. Cells on/off is `_cells_visible` and does not change that radius. When SpatialData or AnnData yields a micrometre scale (`_um_per_unit`), the Layers slider is dot diameter from 1 to 50 µm and the seeded radius is clamped into that range. Otherwise the slider keeps raw units and labels them px ([#473](https://github.com/ckmah/milume/issues/473)).
-
-- **`color` is a `ColorSpec`.** Assign an obs column, a gene name, a gene list (blend), or an `obsm` key. Colour mode, legend, palette, category columns, the gene catalogue, and embedding packs sync as private traits (`_color_state`, `_look`, `_color_options`, `_category_columns`, `_category_codes`, `_embedding_*`, `_gene_csc_*`) instead of top-level `color_mode`, `legend_*`, `category_columns`, `gene_names`, `raster_basis`, and `raster_embedding_key` ([#394](https://github.com/ckmah/milume/issues/394)).
-
-- **Map panel layout (option 1).** Left dock accordion (Selections · Landmarks · Layers), right data card tabs (cat · num · genes · embed), a reserved depth-rail chrome slot (behaviour in [#122](https://github.com/ckmah/milume/issues/122)), minimise mode (Shift+\\), and Spline as the default landmark tool ([#393](https://github.com/ckmah/milume/issues/393)).
-- **`channels=` on `LandmarksWidget` / `milume.peek`.** Pass channel names to show on open for the SpatialData tissue image; unknown names raise before render ([#122](https://github.com/ckmah/milume/issues/122)).
-
 - **Lighter core install.** `matplotlib`, `polars`, and `leidenalg` (and `igraph` with it) are no longer installed by `pip install milume`. Category columns use pandas categorical codes (same labels, order, and colours); lasso hit-testing uses a numpy port of matplotlib's point-in-path test. Tab10/tab20 palettes are hardcoded with the same hex values. Demo notebooks and the Squidpy niche recipe still need `leidenalg` where they call `sc.tl.leiden`.
 - **Dependency floors.** `spatialdata>=0.7.3` (>=0.8.0 on Python 3.12+ so anndata 0.13 cannot pair with broken 0.7.3). `pyarrow>=16` is declared for cell-polygon parquet. `s3fs>=2024.1` on Python 3.14.
 - **Smaller sdist.** The source distribution no longer ships `website/`, README screenshots, Playwright snapshots, or vendored `.agents/` / `.cursor/` config (~60 MB to ~4.3 MB). Wheel contents unchanged.
 - **Minified widget bundle.** `milume/static/bundled/landmarks.mjs` ships minified (5.17 → 3.99 MB raw; 1.41 → 1.24 MB gzip) ([#318](https://github.com/ckmah/milume/issues/318)).
 - **Inspect contrast default.** When `contrast_limits` is omitted, the upper limit is the max of the coarsest pyramid level instead of the 99.5th percentile (colon A2 default goes from `(0, 171)` to `(0, 249)`).
-- Inspect segmentation meshes default to **0.6** peak opacity (was 0.9).
-
-
-### Deprecated
-
-- `LandmarksWidget.active_category` and `active_genes` are derived from `color` and will be removed in 3.0. Assign `color` instead. Warning text: ``LandmarksWidget.<name> is deprecated and will be removed in 3.0; assign ``color`` instead (scanpy-style obs column, gene, gene list, or obsm key).`` ([#394](https://github.com/ckmah/milume/issues/394)).
 
 ### Removed
 
 - The `milume[demo]` pip extra. Use each demo notebook's PEP 723 inline script header, or `uv sync --group demo` from a checkout.
-- Internal synced traits `gene_format` and `gene_values` (not documented public API). With `genes=None` nothing is preloaded; preloaded `genes=[...]` always ships sparse CSC via `_gene_csc_*`. The gene catalogue is `_color_options["genes"]` (no top-level `gene_names`).
+- Internal synced traits `gene_format` and `gene_values` (not documented public API). With `genes=None` nothing is preloaded; preloaded `genes=[...]` always ships sparse CSC via `gene_csc_*` traits. The catalogue trait `gene_columns` is renamed `gene_names` with no alias (internal, not in the notebook API).
 
 ### Docs
 

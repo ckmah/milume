@@ -14,8 +14,34 @@ milume.__version__
 ## Unreleased { #unreleased }
 
 !!! note "Not on PyPI yet"
-    Version **2.1.0** is on the release branch. `pip install milume` still gives
-    **2.0.0** until the release is published.
+    Version **2.2.0** is not on PyPI. `pip install milume` installs **2.1.0**.
+
+`w.color` takes an obs column, a gene, a list of genes, or an `obsm` key.
+Pass `channels=` to `milume.peek` to choose which SpatialData image channels
+are visible on open. An unknown name raises before the widget renders.
+Demo AnnData loads with `ml.datasets` or the alias `ml.ds`. `w.pseudospace`
+is one float per cell along the ordered landmark group, or `None` when that
+group is off.
+
+**Added**
+
+- A SpatialData tissue image can draw under the scatter, with per-layer
+  visibility, opacity, contrast, and a channel color.
+- The left dock can keep Selections, Landmarks, and Layers open together.
+  The right side has cat, num, genes, and embed.
+
+**Deprecated**
+
+- Assigning `w.active_category` or `w.active_genes` warns. Both stay through
+  2.x and are removed in 3.0. Assign `w.color` instead.
+
+**Removed**
+
+- The Inspect cube toolbar no longer has a Points control.
+- Top-level colour sync traits such as `color_mode` and `gene_names` are
+  gone. Read and assign `w.color`.
+
+## 2.1.0 (October 29, 2026) { #v2.1.0 }
 
 Genes load on demand, the install is lighter, and docs follow a Diátaxis layout.
 The public Python API matches 2.0.0. Internal widget traits changed as noted under

@@ -32,7 +32,9 @@ w
 
 `milume.peek(sdata)` takes a SpatialData too: the table, per-slice cell polygons
 and 3D image are inferred (`shapes=` / `image=` to override). `color=` takes the
-same keys as `w.color`.
+same keys as `w.color`. `channels=` names which SpatialData image channels are
+visible on open. An unknown name raises `ValueError` before the widget renders.
+A 3D image accepts one channel name.
 
 ## Colour by a column or a gene
 

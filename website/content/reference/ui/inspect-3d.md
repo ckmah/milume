@@ -51,7 +51,7 @@ Press <kbd>I</kbd> or click <svg xmlns="http://www.w3.org/2000/svg" width="16" h
 <img class="ml-loop-poster" src="../../assets/tools/inspect-3d/loop-cross-section.dark.poster.webp" alt="The pointer drags the cut slider: a cross-section plane sweeps through the cube and back; cell outlines stay visible on the cut." width="960" height="600" loading="lazy">
 </figure>
 
-See [Synced traitlets](../api/landmarks.md#synced-traitlets) for Inspect fields, and [Constructor parameters](../api/landmarks.md#constructor-parameters) for `image=` / `shapes=` on `milume.peek`. With several 3D images, pass `image=` to pick one. Stores without per-slice cell polygons (e.g. Xenium / CosMx) open Inspect image-only, with no cells; 2D image plus polygon rendering is tracked in [#122](https://github.com/ckmah/milume/issues/122).
+See [Synced traitlets](../api/landmarks.md#synced-traitlets) for Inspect fields, and [Constructor parameters](../api/landmarks.md#constructor-parameters) for `image=`, `shapes=`, and `channels=` on `milume.peek`. With several 3D images, pass `image=` to pick one. Stores without per-slice cell polygons (e.g. Xenium / CosMx) open Inspect image-only, with no cells. The 2D map can draw a SpatialData tissue image under the scatter. Cell outlines are in the Inspect cube.
 
 Cell meshes run in an inline Web Worker. Strict notebook Content-Security-Policies must allow `worker-src blob:` (the defaults in JupyterLab and VS Code already do).
 
