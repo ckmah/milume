@@ -57,6 +57,8 @@ Replace `<name>` with `active_category` or `active_genes`.
 - **Escape in Select mode closes an open menu** and does not clear the canvas selection ([#456](https://github.com/ckmah/milume/issues/456)).
 - **A palette pick closes the palette menu** ([#464](https://github.com/ckmah/milume/issues/464)).
 - **Fullscreen side panels** keep their height above the minimap and the depth rail ([#420](https://github.com/ckmah/milume/issues/420)).
+- **At 600px the drawing toolbar and the View control stack** so the bars do not overlap ([#421](https://github.com/ckmah/milume/issues/421)).
+- **Slider readouts follow the step** ([#454](https://github.com/ckmah/milume/issues/454)).
 
 ### Changed
 
@@ -68,7 +70,6 @@ Replace `<name>` with `active_category` or `active_genes`.
 - **Left dock sections open independently.** Selections, Landmarks, and Layers can all be open, including after minimise ([#485](https://github.com/ckmah/milume/issues/485)).
 - **`channels=` on `LandmarksWidget` / `milume.peek`.** Pass channel names to show on open for the SpatialData tissue image; unknown names raise before render ([#122](https://github.com/ckmah/milume/issues/122)).
 - **Default shell fits a marimo output cell** so the widget is not clipped on first paint ([#486](https://github.com/ckmah/milume/issues/486)).
-- **Eager gene CSC payloads are gzip-compressed** on the widget comm ([#408](https://github.com/ckmah/milume/issues/408)).
 - Inspect segmentation meshes default to **0.6** peak opacity (was 0.9).
 
 ### Deprecated

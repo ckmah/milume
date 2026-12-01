@@ -122,11 +122,12 @@ w = milume.peek(sdata, color="cell_type")   # SpatialData on disk: adds the 3D c
 | Argument | Meaning |
 | --- | --- |
 | `data` | `AnnData` with `obsm["spatial"]`, or a `SpatialData` |
-| `color` | `obs` column to color cells by |
+| `color` | obs column, gene, gene list, or `obsm` key |
 | `genes` | gene(s) to expose for coloring; limits the catalog on large matrices |
 | `spatial_key` | `obsm` key holding coordinates (default `"spatial"`) |
 | `table`, `image`, `labels` | override what is inferred from a `SpatialData` |
 | `contrast_limits` | display range for the 3D image (default: its 1st percentile to its max, from the coarsest pyramid level) |
+| `channels` | SpatialData channel names to show on open. An unknown name raises before the widget renders |
 
 `milume.peek` works on `AnnData` and on-disk `SpatialData` (including Pyxa-backed
 mosaics). For **Xenium**, **Atera**, **CosMx**, and other readers, see
