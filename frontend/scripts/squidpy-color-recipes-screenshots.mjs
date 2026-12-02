@@ -3,9 +3,20 @@
  * Run: cd frontend && npm run dev (default harness), then node scripts/squidpy-color-recipes-screenshots.mjs
  */
 import { mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 
-const OUT = "/workspace/website/content/assets/integrations/squidpy-color";
+const OUT = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "website",
+  "content",
+  "assets",
+  "integrations",
+  "squidpy-color",
+);
 const shots = [
   { fixture: "/squidpy-niche-fixture.json", name: "still-niche" },
   { fixture: "/squidpy-moran-fixture.json", name: "still-moran" },

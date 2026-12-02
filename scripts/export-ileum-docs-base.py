@@ -75,17 +75,12 @@ def main() -> None:
     widget.selected_kind = ""
     widget.selected_index = -1
     widget.set_render_mode("points")
-    widget.color_mode = "categorical"
     widget.active_genes = []
     widget.raster_similarity_enabled = False
     widget.raster_query_bin = -1
-    if widget.raster_embedding_keys:
-        widget.raster_embedding_dims = [0, 1, 2]
-        if hasattr(widget, "_pack_embedding_values"):
-            widget._pack_embedding_values()
-        if hasattr(widget, "_pack_embedding_matrix"):
-            widget._pack_embedding_matrix()
-    widget.raster_basis = "composition"
+    if widget._color_state.get("raster_embedding_key"):
+        widget._pack_embedding_values()
+        widget._pack_embedding_matrix()
 
     payload = {key: getattr(widget, key) for key in FIXTURE_KEYS}
     args.out.parent.mkdir(parents=True, exist_ok=True)
