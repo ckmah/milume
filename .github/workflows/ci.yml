@@ -52,3 +52,15 @@ jobs:
 
       - if: needs.changes.outputs.ci_uv_build == 'true' || needs.changes.outputs.ci_pytest == 'true'
         run: scripts/check-py314-milume-resolve.sh
+
+  tests-ok:
+    needs: [changes, test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Roll up pytest and typecheck
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+        run: python3 scripts/ci_rollup.py tests

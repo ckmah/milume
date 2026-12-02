@@ -15,7 +15,7 @@ One-time setup (trusted publishing — no API tokens in GitHub secrets):
    The project must exist on PyPI before the first trusted publish (upload once manually or
    register the name first).
 
-Public API (`milume.__all__`, `_PUBLIC_TRAITS`) is snapshotted in `.github/public-api.json`; `npm run check:public-api` fails on drift, and a PR into `main` that changes it needs a CHANGELOG line under the unreleased section and gets `public-api` + `needs-clarence`.
+Public API (`milume.__all__`, `_PUBLIC_TRAITS`) is snapshotted in `.github/public-api.json`; `npm run check:public-api` fails on drift. A PR into `main` that changes the public API gets `public-api` + `needs-clarence`. Changelog lines are written only in the release PR.
 
 ## Release flow
 
@@ -43,10 +43,12 @@ scripts/release-demo-check.sh demos/landmarks.py
 pip install -i https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ milume
 ```
 
-2. Update the user changelog at `website/content/reference/changelog.md`: move the
-   **Unreleased** section under a `## X.Y.Z (Month D, YYYY) { #vX.Y.Z }` heading and
-   rewrite it for users. `tests/test_user_changelog.py` fails until the page has a
-   heading for every version in `CHANGELOG.md` and for `milume.__version__`.
+2. In the release PR, write the dated changelog sections. `CHANGELOG.md` gets
+   `## X.Y.Z (YYYY-MM-DD)`. The user changelog at
+   `website/content/reference/changelog.md` gets
+   `## X.Y.Z (Month D, YYYY) { #vX.Y.Z }` and the notes for that release.
+   There is no Unreleased section. `tests/test_user_changelog.py` fails until the
+   page has a heading for every version in `CHANGELOG.md` and for `milume.__version__`.
 
 3. Trigger publish on PyPI:
 

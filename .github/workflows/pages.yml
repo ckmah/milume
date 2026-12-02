@@ -6,18 +6,6 @@ on:
       - main
   pull_request:
     branches: [main]
-    paths:
-      - "website/**"
-      - "demos/recipes/**"
-      - "milume/**"
-      - "frontend/src/**"
-      - "frontend/package.json"
-      - "frontend/package-lock.json"
-      - "frontend/vite.config.ts"
-      - ".github/workflows/pages.yml"
-      - ".github/actions/**"
-      - "pyproject.toml"
-      - "uv.lock"
   workflow_dispatch:
 
 permissions:
@@ -31,7 +19,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  paths:
+    runs-on: ubuntu-latest
+    outputs:
+      pages: ${{ steps.filter.outputs.pages }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            pages:
+              - "website/**"
+              - "demos/recipes/**"
+              - "milume/**"
+              - "frontend/src/**"
+              - "frontend/package.json"
+              - "frontend/package-lock.json"
+              - "frontend/vite.config.ts"
+              - ".github/workflows/pages.yml"
+              - ".github/actions/**"
+              - "pyproject.toml"
+              - "uv.lock"
+
   recipe-fetch:
+    needs: paths
+    if: github.event_name != 'pull_request' || needs.paths.outputs.pages == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -178,3 +192,16 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 tools/pages/pr_preview_comment.py --docs --pr "$PR_NUMBER" --sha "$HEAD_SHA"
+
+  pages-ok:
+    needs: [paths, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Roll up the Pages build
+        env:
+          PATHS_RESULT: ${{ needs.paths.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          SHOULD_BUILD: ${{ github.event_name != 'pull_request' || needs.paths.outputs.pages == 'true' }}
+        run: python3 scripts/ci_rollup.py pages

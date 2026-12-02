@@ -7,7 +7,7 @@ signatures). Internal: every other synced trait; reported, never gating.
     python scripts/public_api.py                  # live surface == .github/public-api.json
     python scripts/public_api.py --write          # rewrite the snapshot
     python scripts/public_api.py --base origin/main [--report r.md]
-        # also: a public change vs the base snapshot needs a CHANGELOG line under unreleased
+        # also: report public and internal changes vs the base snapshot
 """
 
 from __future__ import annotations
@@ -15,7 +15,6 @@ from __future__ import annotations
 import inspect
 import json
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -105,19 +104,6 @@ def _git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=False).stdout
 
 
-def changelog_has_unreleased_line(base: str) -> bool:
-    text = (ROOT / "CHANGELOG.md").read_text().splitlines()
-    start = next((i for i, l in enumerate(text) if re.match(r"^## .*\(unreleased\)", l)), None)
-    if start is None:
-        return False
-    end = next((i for i in range(start + 1, len(text)) if text[i].startswith("## ")), len(text))
-    added = set()
-    for m in re.finditer(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", _git("diff", "-U0", base, "--", "CHANGELOG.md"), re.M):
-        first, count = int(m.group(1)), int(m.group(2) or 1)
-        added.update(range(first - 1, first - 1 + count))
-    return any(start < i < end and text[i].strip() for i in added)
-
-
 def main(argv: list[str]) -> int:
     current = live()
     if "--write" in argv:
@@ -132,7 +118,7 @@ def main(argv: list[str]) -> int:
         errors.append(
             f"{SNAPSHOT_REL} does not match the live API:\n"
             + "\n".join(f"  {m} [{s}] {l}" for s, m, l in stale)
-            + "\nRun `npm run check:public-api -- --write`, and for public changes add a CHANGELOG.md line under the unreleased section."
+            + "\nRun `npm run check:public-api -- --write`."
         )
 
     changes = []
@@ -140,8 +126,6 @@ def main(argv: list[str]) -> int:
         base = argv[argv.index("--base") + 1]
         raw = _git("show", f"{base}:{SNAPSHOT_REL}")
         changes = diff(json.loads(raw), committed) if raw else []
-        if any(s == "public" for s, _, _ in changes) and not changelog_has_unreleased_line(base):
-            errors.append("Public API changed but CHANGELOG.md has no new line under the unreleased section.")
 
     public = [f"{m} `{l}`" for s, m, l in changes if s == "public"]
     internal = [f"{m} `{l}`" for s, m, l in changes if s == "internal"]
