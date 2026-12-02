@@ -6,7 +6,7 @@ Notebook-free harness for Landmarks chrome + canvas. UI changes are verified her
 
 Custom modes load from `.cursor/skills/<name>/SKILL.md`.
 
-- `custom_mode: "poteto-mode"` builds. The skill is Lauren Tan's pstack, vendored unchanged under `.cursor/skills/` (MIT, SHA in `.cursor/skills/PSTACK_VERSION`).
+- `custom_mode: "poteto-mode"` builds. The skill is Lauren Tan's pstack, vendored under `.cursor/skills/` (MIT, SHA in `.cursor/skills/PSTACK_VERSION`). Model lines read `.cursor/rules/pstack-models.mdc`.
 - `custom_mode: "milume-review"` reviews. It scores the kickoff checklist against the diff. It does not run the suite, edit, push, or comment.
 
 ## Chrome iteration (no notebook)
