@@ -31,10 +31,9 @@ This pattern is taken from milume 2.0.0 and 2.1.0, `public-api.json`, and the mi
 
 ## Docs and changelog
 
-Do all of this in the same PR.
+Do all of this in the same PR, except the changelog. The release PR writes `## X.Y.Z (YYYY-MM-DD)` in `CHANGELOG.md` and `## X.Y.Z (Month D, YYYY) { #vX.Y.Z }` on the user changelog.
 
 - Update `.github/public-api.json` so the `public-api` check passes.
-- Add a CHANGELOG line under `## <version> (unreleased)` in Added, Changed, Fixed, or Removed, with a bold lead phrase and the issue link.
 - Any rename or removal gets a `### Migration (#N)` before/after table and the exact warning text, as in #404.
 - Regenerate the API reference from the public-trait registry ([#205](https://github.com/ckmah/milume/issues/205)), and update the `use-milume` skill if usage changes.
 - Confirm the in-repo demo notebook still runs clean.
@@ -60,7 +59,6 @@ Paste this on the PR and tick what holds:
 - [ ] Signatures (data first, keyword-only after `*`, peek matches LandmarksWidget, one way to do a thing, typed errors before render)
 - [ ] Deprecation (shim through current major with the standard warning, or not public)
 - [ ] public-api.json updated
-- [ ] CHANGELOG line under unreleased
 - [ ] Migration table and exact warning text, if a public name moved or went away
 - [ ] API reference / use-milume updated if usage changed
 - [ ] In-repo demo notebook runs clean
