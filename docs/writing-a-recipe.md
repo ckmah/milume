@@ -259,7 +259,7 @@ uv run python website/scripts/check_recipe_payload.py
 
 | Workflow | When it runs | What it checks |
 | --- | --- | --- |
-| `pages.yml` | `main`, and pull requests that target `main` and touch recipes, website scripts, frontend, … | Full `assemble-pages.sh` including payload budgets |
+| `pages.yml` | `main`, and every pull request that targets `main`. The site build runs when the PR touches recipes, the website, the frontend, or packaging. `pages-ok` passes when that build succeeded or was skipped | Full `assemble-pages.sh` including payload budgets |
 | `recipe-studio-export.yml` | `main`, and pull requests that target `main` and touch `demos/recipes/**`, … | Cold marimo-studio preflight, warm export for `RECIPE_NB`, plus `verify_squidpy_color.py` and recipe prose lint |
 
 Required PR policy checks on `main` are listed in [AGENTS.md](../AGENTS.md).

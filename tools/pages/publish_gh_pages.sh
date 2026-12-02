@@ -2,25 +2,16 @@
 # Publish onto origin/gh-pages without touching the other roots.
 #   publish_gh_pages.sh site <site-dir>
 #   publish_gh_pages.sh preview <pr> <dir>
+#   publish_gh_pages.sh preview <pr> <dir> docs
 #   publish_gh_pages.sh delete <pr>
 #   publish_gh_pages.sh sweep
-# site replaces everything except pr/. preview and delete only touch pr/<n>/.
+# site replaces everything except pr/ (including pr/<n>/docs/). A leftover dashboard/ is removed.
+# preview <pr> <dir> replaces pr/<n>/ except docs/. preview <pr> <dir> docs replaces only pr/<n>/docs/.
+# delete and sweep remove pr/<n>/.
 # Retries the whole fetch/commit/push so a concurrent writer does not drop files.
-set -euo pipefail
 
-MODE="${1:?mode required: site|preview|delete|sweep}"
-REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 REPO="${GITHUB_REPOSITORY:-ckmah/milume}"
-cd "$REPO_ROOT"
-
-if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
-  GIT_AUTHOR=(-c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com")
-else
-  GIT_AUTHOR=()
-fi
-
-SWEEP_LIST="$(mktemp)"
-trap 'rm -f "$SWEEP_LIST"' EXIT
 
 # OPEN, CLOSED, or MERGED from a 200 body. MISSING on HTTP 404.
 # Returns 1 for any other response after logging it. Never treats a failure as missing.
@@ -77,7 +68,15 @@ else:
 }
 
 apply_changes() {
-  local work="$1"
+  local work="$1" slot="${4:-}"
+  if [[ -n "$slot" && "$slot" != "docs" ]]; then
+    echo "publish_gh_pages.sh: unknown argument: $slot" >&2
+    return 1
+  fi
+  if [[ "$slot" == "docs" && "$MODE" != "preview" ]]; then
+    echo "publish_gh_pages.sh: unknown argument: $slot" >&2
+    return 1
+  fi
   touch "$work/.nojekyll"
   case "$MODE" in
     site)
@@ -100,7 +99,7 @@ apply_changes() {
       touch "$work/.nojekyll"
       ;;
     preview)
-      local pr="$2" src="$3"
+      local pr="$2" src="$3" entry base
       if [[ ! "$pr" =~ ^[0-9]+$ ]]; then
         echo "publish_gh_pages.sh: bad PR number: $pr" >&2
         return 1
@@ -109,9 +108,26 @@ apply_changes() {
         echo "publish_gh_pages.sh: preview dir needs index.html" >&2
         return 1
       fi
-      rm -rf "$work/pr/$pr"
       mkdir -p "$work/pr/$pr"
-      cp -a "$src"/. "$work/pr/$pr/"
+      if [[ "$slot" == "docs" ]]; then
+        rm -rf "$work/pr/$pr/docs"
+        mkdir -p "$work/pr/$pr/docs"
+        cp -a "$src"/. "$work/pr/$pr/docs/"
+        python3 "$REPO_ROOT/tools/pages/preview_docs.py" "$work/pr/$pr/docs" "$REPO" "$pr"
+      else
+        shopt -s dotglob nullglob
+        for entry in "$work/pr/$pr"/*; do
+          base="$(basename "$entry")"
+          [[ "$base" == "docs" ]] && continue
+          rm -rf "$entry"
+        done
+        for entry in "$src"/*; do
+          base="$(basename "$entry")"
+          [[ "$base" == "docs" ]] && continue
+          cp -a "$entry" "$work/pr/$pr/"
+        done
+        shopt -u dotglob nullglob
+      fi
       ;;
     delete)
       local pr="$2"
@@ -151,24 +167,35 @@ apply_changes() {
 }
 
 message_for() {
-  # $1 is the PR number for preview/delete. Script args are not in scope here.
+  local pr="${1:-}" slot="${2:-}"
   case "$MODE" in
     site) echo "chore(pages): publish site" ;;
-    preview) echo "chore(pages): preview pr $1" ;;
-    delete) echo "chore(pages): remove preview pr $1" ;;
+    preview)
+      if [[ "$slot" == "docs" ]]; then
+        echo "chore(pages): preview pr ${pr} docs"
+      elif [[ -n "$slot" ]]; then
+        echo "publish_gh_pages.sh: unknown argument: $slot" >&2
+        return 1
+      else
+        echo "chore(pages): preview pr ${pr}"
+      fi
+      ;;
+    delete) echo "chore(pages): remove preview pr ${pr}" ;;
     sweep) echo "chore(pages): sweep closed PR previews" ;;
   esac
 }
 
 WORK=""
+SWEEP_LIST=""
 cleanup() {
   if [[ -n "${WORK}" ]]; then
     git worktree remove --force "$WORK" >/dev/null 2>&1 || rm -rf "$WORK"
     git worktree prune >/dev/null 2>&1 || true
   fi
-  rm -f "$SWEEP_LIST"
+  if [[ -n "${SWEEP_LIST}" ]]; then
+    rm -f "$SWEEP_LIST"
+  fi
 }
-trap cleanup EXIT
 
 # Called immediately before git push, while the Actions job holds the shared
 # gh-pages concurrency group. A close that arrived after the job started must
@@ -189,44 +216,64 @@ preview_still_open() {
   fi
 }
 
-attempt=1
-while [[ "$attempt" -le 5 ]]; do
-  cleanup
-  WORK="$(mktemp -d)"
-  if ! git fetch --depth 1 origin gh-pages; then
-    echo "publish_gh_pages.sh: origin/gh-pages is missing" >&2
+main() {
+  set -euo pipefail
+  MODE="${1:?mode required: site|preview|delete|sweep}"
+  cd "$REPO_ROOT"
+
+  if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+    GIT_AUTHOR=(-c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com")
+  else
+    GIT_AUTHOR=()
+  fi
+
+  SWEEP_LIST="$(mktemp)"
+  WORK=""
+  trap cleanup EXIT
+
+  attempt=1
+  while [[ "$attempt" -le 5 ]]; do
+    cleanup
+    WORK="$(mktemp -d)"
+    if ! git fetch --depth 1 origin gh-pages; then
+      echo "publish_gh_pages.sh: origin/gh-pages is missing" >&2
+      exit 1
+    fi
+    git worktree add --detach "$WORK" origin/gh-pages
+    apply_changes "$WORK" "${2:-}" "${3:-}" "${4:-}"
+    msg="$(message_for "${2:-}" "${4:-}")"
+    if git -C "$WORK" add -A && git -C "$WORK" diff --cached --quiet; then
+      echo "gh-pages: no file changes"
+      break
+    fi
+    git -C "$WORK" "${GIT_AUTHOR[@]}" commit -m "$msg"
+    preview_still_open "${2:-}"
+    if git -C "$WORK" push origin HEAD:gh-pages; then
+      echo "gh-pages: pushed ($msg)"
+      break
+    fi
+    echo "gh-pages: push rejected, retry $attempt" >&2
+    attempt=$((attempt + 1))
+    sleep $((attempt * 2))
+  done
+  if [[ "$attempt" -gt 5 ]]; then
+    echo "publish_gh_pages.sh: push failed after retries" >&2
     exit 1
   fi
-  git worktree add --detach "$WORK" origin/gh-pages
-  apply_changes "$WORK" "${2:-}" "${3:-}"
-  msg="$(message_for "${2:-}")"
-  if git -C "$WORK" add -A && git -C "$WORK" diff --cached --quiet; then
-    echo "gh-pages: no file changes"
-    break
-  fi
-  git -C "$WORK" "${GIT_AUTHOR[@]}" commit -m "$msg"
-  preview_still_open "${2:-}"
-  if git -C "$WORK" push origin HEAD:gh-pages; then
-    echo "gh-pages: pushed ($msg)"
-    break
-  fi
-  echo "gh-pages: push rejected, retry $attempt" >&2
-  attempt=$((attempt + 1))
-  sleep $((attempt * 2))
-done
-if [[ "$attempt" -gt 5 ]]; then
-  echo "publish_gh_pages.sh: push failed after retries" >&2
-  exit 1
-fi
 
-if [[ "$MODE" == "preview" && -n "${GITHUB_OUTPUT:-}" ]]; then
-  echo "published=true" >> "$GITHUB_OUTPUT"
-fi
+  if [[ "$MODE" == "preview" && -n "${GITHUB_OUTPUT:-}" ]]; then
+    echo "published=true" >> "$GITHUB_OUTPUT"
+  fi
 
-if [[ "$MODE" == "sweep" && -s "$SWEEP_LIST" ]]; then
-  while IFS= read -r n; do
-    [[ -n "$n" ]] || continue
-    sha="$(gh pr view "$n" --repo "$REPO" --json headRefOid --jq .headRefOid 2>/dev/null || echo unknown)"
-    python3 "$REPO_ROOT/tools/pages/pr_preview_comment.py" --removed --pr "$n" --sha "$sha" || true
-  done < "$SWEEP_LIST"
+  if [[ "$MODE" == "sweep" && -s "$SWEEP_LIST" ]]; then
+    while IFS= read -r n; do
+      [[ -n "$n" ]] || continue
+      sha="$(gh pr view "$n" --repo "$REPO" --json headRefOid --jq .headRefOid 2>/dev/null || echo unknown)"
+      python3 "$REPO_ROOT/tools/pages/pr_preview_comment.py" --removed --pr "$n" --sha "$sha" || true
+    done < "$SWEEP_LIST"
+  fi
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
 fi

@@ -14,6 +14,14 @@ spec.loader.exec_module(cs)
 CHANGELOG = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
 
 
+def test_real_changelog_2_2_0_dated_heading():
+    body = cs.section(CHANGELOG, "2.2.0")
+    assert body.lstrip().startswith("### Migration (#404)")
+    assert "unreleased" not in body.lower()
+    assert "\n## " not in body and not body.startswith("## ")
+    assert "## 2.1.0" not in body
+
+
 def test_real_changelog_2_0_0_section():
     body = cs.section(CHANGELOG, "2.0.0")
     assert body.lstrip().startswith("Breaking: no deprecation release.")
