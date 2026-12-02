@@ -38,9 +38,12 @@ group is off.
 **Changed**
 
 - Panels are flat glass with square corners and corner brackets. Dark glass
-  is black at 65% opacity. Light glass is light gray. Gold marks a control
-  that is on. Section titles are 12px uppercase. The widget follows the
-  notebook theme.
+  is black at 65% opacity. Light glass is near-white (`#fafafa`) so the
+  text contrast is higher. Gold marks a control that is on. Section titles
+  are 12px uppercase. The widget follows the notebook theme.
+- Full screen uses the same panel layout and spacing as the regular widget.
+- The z range selector (depth rail) sits at the bottom left, so it no longer
+  crowds the minimap.
 - Buttons and toggles scale down while pressed. Menus and tooltips open on
   a spring. Dock groups rise in a stagger. Reduced motion snaps those moves.
 - The buffer popup is labeled **Buffer**. The sign sentence is the tooltip.
