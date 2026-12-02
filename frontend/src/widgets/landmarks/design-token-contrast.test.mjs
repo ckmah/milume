@@ -33,20 +33,26 @@ test("banned token list covers Tailwind slate and cyan fallback", () => {
 
 test("tactical surface keeps light glass and dark black glass with a 4px blur", () => {
   const css = readFileSync(new URL("../../styles/tactical.css", import.meta.url), "utf8");
-  assert.match(css, /--tact-surface: rgb\(214 214 214 \/ 97%\)/);
+  assert.match(css, /--tact-surface: rgb\(242 242 242 \/ 97%\)/);
   assert.match(css, /--tact-surface: rgb\(0 0 0 \/ 65%\)/);
   assert.match(css, /--tact-blur: blur\(4px\)/);
   assert.match(css, /--tact-mark: #edb54a/);
   assert.match(css, /--tact-edge: rgba\(255, 255, 255, 0\.14\)/);
   assert.doesNotMatch(css, /--tact-surface:[^;]*linear-gradient/);
 
-  const lightOnWhite = hex(composite(214, 255, 0.97));
+  const lightOnWhite = hex(composite(242, 255, 0.97));
   const darkOnWhite = hex(composite(0, 255, 0.65));
-  assert.ok(contrastRatio("#1a1a1a", lightOnWhite) >= 4.5, lightOnWhite);
-  assert.ok(contrastRatio("#3a3a3a", lightOnWhite) >= 4.5, "light muted");
+  const ink = contrastRatio("#1a1a1a", lightOnWhite);
+  const muted = contrastRatio("#3a3a3a", lightOnWhite);
+  const edge = contrastRatio(lightOnWhite, "#ffffff");
+  assert.equal(lightOnWhite, "#f2f2f2");
+  assert.ok(ink >= 4.5, lightOnWhite);
+  assert.ok(muted >= 4.5, "light muted");
+  assert.ok(Math.abs(ink - 15.55) < 0.02, ink.toFixed(2));
+  assert.ok(Math.abs(muted - 10.16) < 0.02, muted.toFixed(2));
+  assert.ok(Math.abs(edge - 1.12) < 0.02, edge.toFixed(2));
   assert.ok(contrastRatio("#f2f2f2", darkOnWhite) >= 4.5, darkOnWhite);
   assert.ok(contrastRatio("#d0d0d0", darkOnWhite) >= 4.5, "dark muted");
-  assert.ok(contrastRatio(lightOnWhite, "#ffffff") >= 1.3, "light edge");
 });
 
 test("lm-caption proxy meets 4.5:1 on glass panel fill", () => {

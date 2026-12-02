@@ -18,41 +18,48 @@ test.describe("fullscreen dock chrome (#420)", () => {
       const root = page.locator(".milume-widget.landmarks");
       await expect(root).not.toHaveClass(/landmarks--narrow/);
 
+      const regularLeft = await page.locator(".landmarks__chrome-dock--left").boundingBox();
+      expect(regularLeft).toBeTruthy();
       await page.getByRole("button", { name: "Full screen" }).click();
       await expect(root).toHaveClass(/landmarks--fs/);
 
-      const { leftOk, rightOk, leftBottom, rightBottom, chromeTop } = await page.evaluate(() => {
-        const left = document.querySelector(".landmarks__chrome-dock--left");
-        const right = document.querySelector(".landmarks__chrome-dock--right");
-        const minimap = document.querySelector(".landmarks__chrome-minimap");
-        const rail = document.querySelector(".landmarks__chrome-depth-rail");
-        if (!left || !right) {
-          throw new Error("expected left and right docks");
-        }
-        const lb = left.getBoundingClientRect();
-        const rb = right.getBoundingClientRect();
-        let minTop = Infinity;
-        if (minimap && getComputedStyle(minimap).display !== "none") {
-          minTop = Math.min(minTop, minimap.getBoundingClientRect().top);
-        }
-        if (rail && getComputedStyle(rail).display !== "none") {
-          minTop = Math.min(minTop, rail.getBoundingClientRect().top);
-        }
-        if (!Number.isFinite(minTop)) {
-          throw new Error("expected minimap and/or depth rail in harness");
-        }
-        const eps = 0.75;
-        return {
-          leftOk: lb.bottom <= minTop + eps,
-          rightOk: rb.bottom <= minTop + eps,
-          leftBottom: lb.bottom,
-          rightBottom: rb.bottom,
-          chromeTop: minTop,
-        };
-      });
+      const { leftOk, rightOk, leftBottom, rightBottom, minimapTop, railTop, leftW, rightW } =
+        await page.evaluate(() => {
+          const left = document.querySelector(".landmarks__chrome-dock--left");
+          const right = document.querySelector(".landmarks__chrome-dock--right");
+          const minimap = document.querySelector(".landmarks__chrome-minimap");
+          const rail = document.querySelector(".landmarks__chrome-depth-rail");
+          if (!left || !right || !minimap) {
+            throw new Error("expected docks and minimap");
+          }
+          const lb = left.getBoundingClientRect();
+          const rb = right.getBoundingClientRect();
+          const mm = minimap.getBoundingClientRect();
+          const railShown = rail && getComputedStyle(rail).display !== "none";
+          const dr = railShown ? rail.getBoundingClientRect() : null;
+          const eps = 0.75;
+          const leftLimit = dr ? Math.min(mm.top, dr.top) : mm.top;
+          return {
+            leftOk: lb.bottom <= leftLimit + eps,
+            rightOk: rb.bottom <= mm.top + eps,
+            leftBottom: lb.bottom,
+            rightBottom: rb.bottom,
+            minimapTop: mm.top,
+            railTop: dr ? dr.top : null,
+            leftW: lb.width,
+            rightW: rb.width,
+          };
+        });
 
-      expect(leftOk, `left dock bottom ${leftBottom} above chrome top ${chromeTop}`).toBe(true);
-      expect(rightOk, `right dock bottom ${rightBottom} above chrome top ${chromeTop}`).toBe(true);
+      expect(leftW, "fullscreen left dock matches the regular dock width").toBeCloseTo(
+        regularLeft!.width,
+        0,
+      );
+      expect(rightW, "fullscreen right dock matches the left dock width").toBeCloseTo(leftW, 0);
+      expect(leftOk, `left dock bottom ${leftBottom} above minimap ${minimapTop} / rail ${railTop}`).toBe(
+        true,
+      );
+      expect(rightOk, `right dock bottom ${rightBottom} above minimap ${minimapTop}`).toBe(true);
 
       await page.getByRole("button", { name: "Exit full screen" }).click();
       await expect(root).not.toHaveClass(/landmarks--fs/);
@@ -76,8 +83,6 @@ test.describe("fullscreen dock chrome (#420)", () => {
       await page.getByRole("button", { name: "Full screen" }).click();
       await expect(root).toHaveClass(/landmarks--fs/);
 
-      // Stress each dock's max-height budget. Main's fullscreen rule omits minimap / depth-rail
-      // terms; without tall content both branches can look fine at rest (#420).
       await page.evaluate(() => {
         const leftPanel = document.querySelector(".landmarks__chrome-dock--left .landmarks__layers-panel");
         const rightStack = document.querySelector(
@@ -119,8 +124,8 @@ test.describe("fullscreen dock chrome (#420)", () => {
         const depthRailVar = getComputedStyle(widget).getPropertyValue("--lm-depth-rail-active").trim();
         const eps = 0.75;
         return {
-          leftOk: lb.bottom <= mm.top + eps,
-          rightOk: rb.bottom <= dr.top + eps,
+          leftOk: lb.bottom <= dr.top + eps,
+          rightOk: rb.bottom <= mm.top + eps,
           leftBottom: lb.bottom,
           rightBottom: rb.bottom,
           minimapTop: mm.top,
@@ -143,11 +148,11 @@ test.describe("fullscreen dock chrome (#420)", () => {
 
       expect(
         leftOk,
-        `left dock bottom ${leftBottom} should be at or above minimap top ${minimapTop}`,
+        `left dock bottom ${leftBottom} should be at or above depth rail top ${railTop}`,
       ).toBe(true);
       expect(
         rightOk,
-        `right dock bottom ${rightBottom} should be at or above depth rail top ${railTop}`,
+        `right dock bottom ${rightBottom} should be at or above minimap top ${minimapTop}`,
       ).toBe(true);
 
       await page.getByRole("button", { name: "Exit full screen" }).click();
