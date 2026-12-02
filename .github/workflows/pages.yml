@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   actions: read
 
 # pages.yml (every trigger), dashboard.yml, and preview publish/remove/sweep
@@ -114,9 +114,67 @@ jobs:
         if: github.event_name == 'pull_request'
         run: cd frontend && npx playwright test --config=playwright.website.config.ts
 
-      # Replaces the site root and leaves pr/ and dashboard/ on the branch.
+      - name: Upload site
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-site
+          path: site/
+          include-hidden-files: true
+          retention-days: 1
+
+  publish-site:
+    needs: build
+    if: github.event_name != 'pull_request' && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download site
+        uses: actions/download-artifact@v4
+        with:
+          name: pages-site
+          path: pages-site
+
       - name: Publish site to gh-pages
-        if: github.event_name != 'pull_request'
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: bash tools/pages/publish_gh_pages.sh site "$GITHUB_WORKSPACE/site"
+        run: bash tools/pages/publish_gh_pages.sh site "$GITHUB_WORKSPACE/pages-site"
+
+  publish-docs-preview:
+    needs: build
+    if: >
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download site
+        uses: actions/download-artifact@v4
+        with:
+          name: pages-site
+          path: pages-site
+
+      - name: Publish /pr/<n>/docs/ on gh-pages
+        id: publish
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash tools/pages/publish_gh_pages.sh preview "${{ github.event.pull_request.number }}" "$GITHUB_WORKSPACE/pages-site" docs
+
+      - name: Comment with docs link
+        if: steps.publish.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 tools/pages/pr_preview_comment.py --docs --pr "$PR_NUMBER" --sha "$HEAD_SHA"
