@@ -30,17 +30,19 @@ group is off.
 - The left dock can keep Selections, Landmarks, and Layers open together.
   The right side has cat, num, genes, and embed.
 - The map has a scale bar. It reads µm when the data has a micrometre scale,
-  or mm from 1000 µm, and px otherwise. On a wide map it sits at the bottom,
-  left of the minimap. It stays up when the canvas rulers are on or off.
+  or mm from 1000 µm, and px otherwise. The depth rail is at the bottom
+  left. On a wide map the bar sits at the bottom, left of the bottom-right
+  minimap. It stays up when the canvas rulers are on or off.
 - Cells have an opacity slider. The default is 0.8. Size and the cells
   switch are separate.
 
 **Changed**
 
 - Panels are flat glass with square corners and corner brackets. Dark glass
-  is black at 65% opacity. Light glass is near-white (`#fafafa`) so the
-  text contrast is higher. Gold marks a control that is on. Section titles
-  are 12px uppercase. The widget follows the notebook theme.
+  is black at 65% opacity. Light glass is near-white
+  (`rgb(250 250 250 / 97%)`) so the text contrast is higher. Gold marks a
+  control that is on. Section titles are 12px uppercase. The widget follows
+  the notebook theme.
 - Full screen uses the same panel layout and spacing as the regular widget.
 - The z range selector (depth rail) sits at the bottom left, so it no longer
   crowds the minimap.
