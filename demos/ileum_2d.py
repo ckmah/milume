@@ -4,7 +4,7 @@
 #     "marimo>=0.25.1",
 #     "marimo-lens",
 #     "matplotlib>=3.8",
-#     "milume==2.1.0",
+#     "milume==2.2.0",
 #     "scanpy>=1.10",
 # ]
 # ///

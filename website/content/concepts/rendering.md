@@ -6,7 +6,7 @@ How the 2D map and the Inspect cube draw large data in a notebook: points vs ras
 
 The map is a single deck.gl canvas in flat, orthographic coordinates. Cells, selections, landmarks, drafts and neighborhood overlays all draw on it, so they can't drift apart when you pan or zoom. Marker size comes from the median distance between neighboring cells. Neighborhood expansion (k-NN or radius) runs in the browser from the coordinates. It needs no neighbor graph from Python.
 
-The 2D map doesn't draw the tissue image or cell outlines yet. Those appear in the Inspect cube.
+A SpatialData tissue image can draw under the scatter: a 2D image, or a Z-band max projection for 3D. Cell outlines are drawn in the Inspect cube.
 
 ### Points and raster
 
@@ -23,7 +23,7 @@ At startup only gene names reach the browser. A gene's column is fetched from th
 
 ### The Inspect cube reads one window
 
-Inspect places a 300 µm square on the map and opens a cube of that window through the full depth of the image. The browser reads only that box from one level of the image pyramid over the widget's own connection, and never reads tables or expression that way. Cells in the window are built into meshes in a Web Worker and colored from the category panel. The cube's Points layer (cell centres) is off by default.
+Inspect places a 300 µm square on the map and opens a cube of that window through the full depth of the image. The browser reads only that box from one level of the image pyramid over the widget's own connection, and never reads tables or expression that way. Cells in the window are built into meshes in a Web Worker and colored from the category panel. The Inspect cube toolbar has no Points control.
 
 <figure class="ml-hero ml-hero--still" markdown="0">
 <img class="ml-only-dark" src="../assets/tools/inspect-3d/still-pill.dark.png" alt="The Inspect cube open: the top pill shows Exit, Inspect with the window size in µm, Save window, and full screen; the bottom toolbar has camera presets and layer toggles." loading="lazy">
