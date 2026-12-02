@@ -1294,10 +1294,7 @@ import milume
 milume.__version__
 ```
 
-## Unreleased { #unreleased }
-
-!!! note "Not on PyPI yet"
-    Version **2.2.0** is not on PyPI. `pip install milume` installs **2.1.0**.
+## 2.2.0 (December 2, 2026) { #v2.2.0 }
 
 `w.color` takes an obs column, a gene, a list of genes, or an `obsm` key.
 Pass `channels=` to `milume.peek` to choose which SpatialData image channels
