@@ -23,10 +23,6 @@ def ancestor(code):
     return run
 
 
-def run_for(sha, main_ref):
-    return Result(0)
-
-
 GREEN = {"status": "completed", "conclusion": "success", "started_at": "2026-12-02T00:00:00Z"}
 
 

@@ -16,7 +16,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "ckmah/milume"
 
-# Ruleset "main: require demo-pins". Skipped counts as passing. Neutral does not.
 REQUIRED_CHECKS = (
     "demo-pins",
     "gate",

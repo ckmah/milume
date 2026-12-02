@@ -6,18 +6,6 @@ on:
       - main
   pull_request:
     branches: [main]
-    paths:
-      - "website/**"
-      - "demos/recipes/**"
-      - "milume/**"
-      - "frontend/src/**"
-      - "frontend/package.json"
-      - "frontend/package-lock.json"
-      - "frontend/vite.config.ts"
-      - ".github/workflows/pages.yml"
-      - ".github/actions/**"
-      - "pyproject.toml"
-      - "uv.lock"
   workflow_dispatch:
 
 permissions:
@@ -31,7 +19,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  paths:
+    runs-on: ubuntu-latest
+    outputs:
+      pages: ${{ steps.filter.outputs.pages }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            pages:
+              - "website/**"
+              - "demos/recipes/**"
+              - "milume/**"
+              - "frontend/src/**"
+              - "frontend/package.json"
+              - "frontend/package-lock.json"
+              - "frontend/vite.config.ts"
+              - ".github/workflows/pages.yml"
+              - ".github/actions/**"
+              - "pyproject.toml"
+              - "uv.lock"
+
   recipe-fetch:
+    needs: paths
+    if: github.event_name != 'pull_request' || needs.paths.outputs.pages == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -120,3 +134,16 @@ jobs:
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: bash tools/pages/publish_gh_pages.sh site "$GITHUB_WORKSPACE/site"
+
+  pages-ok:
+    needs: [paths, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Roll up the Pages build
+        env:
+          PATHS_RESULT: ${{ needs.paths.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          SHOULD_BUILD: ${{ github.event_name != 'pull_request' || needs.paths.outputs.pages == 'true' }}
+        run: python3 scripts/ci_rollup.py pages
