@@ -24,7 +24,7 @@ permissions:
   contents: write
   actions: read
 
-# pages.yml (every trigger), dashboard.yml, and preview publish/remove/sweep
+# pages.yml (every trigger) and preview publish/remove/sweep
 # share this group. cancel-in-progress is false so one writer cannot cancel another.
 concurrency:
   group: pages-push-refs/heads/main
@@ -114,7 +114,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: cd frontend && npx playwright test --config=playwright.website.config.ts
 
-      # Replaces the site root and leaves pr/ and dashboard/ on the branch.
+      # Replaces the site root and leaves pr/ on the branch. A leftover dashboard/ goes with the root.
       - name: Publish site to gh-pages
         if: github.event_name != 'pull_request'
         env:

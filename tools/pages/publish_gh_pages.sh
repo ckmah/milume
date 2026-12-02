@@ -4,7 +4,7 @@
 #   publish_gh_pages.sh preview <pr> <dir>
 #   publish_gh_pages.sh delete <pr>
 #   publish_gh_pages.sh sweep
-# site replaces everything except pr/ and dashboard/. preview and delete only touch pr/<n>/.
+# site replaces everything except pr/. preview and delete only touch pr/<n>/.
 # Retries the whole fetch/commit/push so a concurrent writer does not drop files.
 set -euo pipefail
 
@@ -90,13 +90,13 @@ apply_changes() {
       local entry base
       for entry in "$work"/*; do
         base="$(basename "$entry")"
-        if [[ "$base" == ".git" || "$base" == "pr" || "$base" == "dashboard" ]]; then
+        if [[ "$base" == ".git" || "$base" == "pr" ]]; then
           continue
         fi
         rm -rf "$entry"
       done
       shopt -u dotglob nullglob
-      tar -C "$src" --exclude=./pr --exclude=./dashboard --exclude=pr --exclude=dashboard -cf - . | tar -C "$work" -xf -
+      tar -C "$src" --exclude=./pr --exclude=pr -cf - . | tar -C "$work" -xf -
       touch "$work/.nojekyll"
       ;;
     preview)

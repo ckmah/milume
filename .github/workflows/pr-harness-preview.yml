@@ -51,7 +51,7 @@ jobs:
     needs: build
     if: needs.build.result == 'success'
     runs-on: ubuntu-latest
-    # Serialize gh-pages writes with docs and dashboard publishes.
+    # Serialize gh-pages writes with the docs publish.
     concurrency:
       group: pages-push-refs/heads/main
       cancel-in-progress: false
