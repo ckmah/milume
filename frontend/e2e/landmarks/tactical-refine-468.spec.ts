@@ -69,7 +69,7 @@ test.describe("Tactical refinements #468", () => {
       return { background: cs.backgroundColor, blur: cs.backdropFilter };
     });
     expect(paint.blur).toContain("blur(4px)");
-    expect(paint.background).toMatch(/rgba?\(214,\s*214,\s*214,\s*0\.97\)/);
+    expect(paint.background).toMatch(/rgba?\(250,\s*250,\s*250,\s*0\.97\)/);
   });
 
   test("category row tooltip shows the full category name", async ({ page }) => {

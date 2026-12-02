@@ -100,10 +100,9 @@ test("cells visibility, micrometre diameter, image sliders, and scale bar", asyn
   expect(rulePaint.fill).toBe("rgb(255, 255, 255)");
   const [scaleBox, miniBox] = await Promise.all([scale.boundingBox(), minimap.boundingBox()]);
   expect(scaleBox && miniBox).toBeTruthy();
-  // Minimap is bottom-right. The depth-rail slot, then the scale bar, sit to its left.
   const gap = miniBox!.x - (scaleBox!.x + scaleBox!.width);
-  expect(gap).toBeGreaterThan(60);
-  expect(gap).toBeLessThan(140);
+  expect(gap).toBeGreaterThan(0);
+  expect(gap).toBeLessThan(16);
   expect(Math.abs(scaleBox!.y + scaleBox!.height - (miniBox!.y + miniBox!.height))).toBeLessThan(2);
   await setModel(page, { _um_per_unit: 1_000_000 });
   await expect(scale).toContainText(/\d+(?:\.\d+)? mm/);
