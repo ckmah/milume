@@ -29,6 +29,39 @@ group is off.
   visibility, opacity, contrast, and a channel color.
 - The left dock can keep Selections, Landmarks, and Layers open together.
   The right side has cat, num, genes, and embed.
+- The map has a scale bar. It reads µm when the data has a micrometre scale,
+  or mm from 1000 µm, and px otherwise. On a wide map it sits at the bottom,
+  left of the minimap. It stays up when the canvas rulers are on or off.
+- Cells have an opacity slider. The default is 0.8. Size and the cells
+  switch are separate.
+
+**Changed**
+
+- Panels are flat glass with square corners and corner brackets. Dark glass
+  is black at 65% opacity. Light glass is light gray. Gold marks a control
+  that is on. Section titles are 12px uppercase. The widget follows the
+  notebook theme.
+- Buttons and toggles scale down while pressed. Menus and tooltips open on
+  a spring. Dock groups rise in a stagger. Reduced motion snaps those moves.
+- The buffer popup is labeled **Buffer**. The sign sentence is the tooltip.
+  The track ends show − and +.
+- Layers and Explore rows share one grid. Drag a landmark in the pseudospace
+  group to change its order.
+- The Inspect cube draws the visible image channels together, and keeps them
+  when you switch the camera view.
+- The Layers image row names the channels that are on.
+
+**Fixed**
+
+- Cell meshes draw in the Inspect cube with the volume. A thin single-channel
+  slab keeps the image mode you picked, so Additive stays Additive. Reset
+  image puts the mode back to Additive.
+- Cube contrast follows the drag. Reset image restores the contrast window
+  from when the cube opened.
+- The gene picker keeps a typed name that is already in the list.
+- The Inspect cube does not redraw while idle or while only a layer menu is
+  open, and other widget updates do not reload the volume. The picture stays
+  the same.
 
 **Deprecated**
 
