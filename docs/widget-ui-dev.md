@@ -6,7 +6,7 @@ Notebook-free harness for Landmarks chrome + canvas. UI changes are verified her
 
 Custom modes load from `.cursor/skills/<name>/SKILL.md`.
 
-- `custom_mode: "poteto-mode"` builds. The skill is Lauren Tan's pstack, vendored unchanged under `.cursor/skills/` (MIT, SHA in `.cursor/skills/PSTACK_VERSION`).
+- `custom_mode: "poteto-mode"` builds. The skill is Lauren Tan's pstack, vendored under `.cursor/skills/` (MIT, SHA in `.cursor/skills/PSTACK_VERSION`). Model lines read `.cursor/rules/pstack-models.mdc`.
 - `custom_mode: "milume-review"` reviews. It scores the kickoff checklist against the diff. It does not run the suite, edit, push, or comment.
 
 ## Chrome iteration (no notebook)
@@ -129,7 +129,7 @@ A pull request that changes `frontend/` publishes an ephemeral static build on t
 
 A same-repo pull request that runs Pages also publishes the assembled site at `/pr/<N>/docs/`. The sticky comment gains a Docs link. Closing the PR and the daily sweep still delete the whole `/pr/<N>/`. Harness publish leaves `docs/` in place, and docs publish leaves the harness files in place.
 
-Docs and dashboard publishes push to the same branch and leave `pr/` in place. The docs publish also leaves `dashboard/` in place, and the dashboard publish only writes `dashboard/`. Pages (any trigger), dashboard, and preview publish, remove, and sweep share the lock `pages-push-refs/heads/main` and do not cancel each other. The sweep deletes a directory only when the API reports that PR as `CLOSED` or `MERGED`, or returns a definite 404. Any other lookup error leaves the directory in place. The publish re-checks that the PR is `OPEN` immediately before the push and skips the push otherwise.
+The docs publish and harness previews push to the same branch. The docs publish replaces the site root and leaves `pr/` in place, including `pr/<N>/docs/`, and it removes a leftover `dashboard/` directory with the rest of the root. Preview publish, remove, and sweep only touch `pr/<N>/`. Pages (any trigger) and preview publish, remove, and sweep share the lock `pages-push-refs/heads/main` and do not cancel each other. The sweep deletes a directory only when the API reports that PR as `CLOSED` or `MERGED`, or returns a definite 404. Any other lookup error leaves the directory in place. The publish re-checks that the PR is `OPEN` immediately before the push and skips the push otherwise.
 
 `cd frontend && PR_NUMBER=<N> npm run build:preview` writes that tree to `frontend/dist/preview`. `npm run dev:design-system` serves `frontend/dev/design-system` locally.
 

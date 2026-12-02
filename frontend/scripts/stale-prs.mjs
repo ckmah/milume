@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Flags stalled bot PRs (#263): a ready PR from a bot branch (lib/ci-budget.mjs BOT_BRANCH_RE)
 // whose CI is red or pending with no push for --hours (default 6) gets one `stalled` comment
-// per head SHA, with the hand-off snapshot. CI: .github/workflows/stale-prs.yml (hourly).
+// per head SHA, with the hand-off snapshot. CI: .github/workflows/stale-prs.yml (every 6 hours).
 //   node frontend/scripts/stale-prs.mjs --repo ckmah/milume            # dry run: print verdicts
 //   node frontend/scripts/stale-prs.mjs --repo ckmah/milume --comment  # post comments
 //   node frontend/scripts/stale-prs.mjs --repo ckmah/milume --pr 123 --hours 0.1

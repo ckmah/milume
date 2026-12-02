@@ -5,6 +5,9 @@
 #   publish_gh_pages.sh preview <pr> <dir> docs
 #   publish_gh_pages.sh delete <pr>
 #   publish_gh_pages.sh sweep
+# site replaces everything except pr/ (including pr/<n>/docs/). A leftover dashboard/ is removed.
+# preview <pr> <dir> replaces pr/<n>/ except docs/. preview <pr> <dir> docs replaces only pr/<n>/docs/.
+# delete and sweep remove pr/<n>/.
 # Retries the whole fetch/commit/push so a concurrent writer does not drop files.
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -86,13 +89,13 @@ apply_changes() {
       local entry base
       for entry in "$work"/*; do
         base="$(basename "$entry")"
-        if [[ "$base" == ".git" || "$base" == "pr" || "$base" == "dashboard" ]]; then
+        if [[ "$base" == ".git" || "$base" == "pr" ]]; then
           continue
         fi
         rm -rf "$entry"
       done
       shopt -u dotglob nullglob
-      tar -C "$src" --exclude=./pr --exclude=./dashboard --exclude=pr --exclude=dashboard -cf - . | tar -C "$work" -xf -
+      tar -C "$src" --exclude=./pr --exclude=pr -cf - . | tar -C "$work" -xf -
       touch "$work/.nojekyll"
       ;;
     preview)

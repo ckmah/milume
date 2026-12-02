@@ -1,5 +1,5 @@
 // Caps on how long bots wait on CI (#263). Pure helpers shared by gh-ci-watch.mjs (session
-// budget per head SHA) and stale-prs.mjs (hourly "stalled" comment on bot PRs).
+// budget per head SHA) and stale-prs.mjs (every 6 hours, a "stalled" comment on bot PRs).
 
 /** Branches agents open PRs from. Human branches (feat/, fix/, short slugs) aren't watched. */
 export const BOT_BRANCH_RE = /^(?:cursor|claude|codex|agent|bot)\//;
@@ -86,7 +86,7 @@ export function watchBody(sha, sessions, max = MAX_WATCH_SESSIONS) {
 }
 
 /**
- * Should the hourly job flag this PR? Ready bot PR, CI red or pending, no push for `hours`,
+ * Should the 6-hour job flag this PR? Ready bot PR, CI red or pending, no push for `hours`,
  * and no stalled comment for this head SHA yet.
  * @param {{ head: string, draft: boolean, sha: string, lastPushAt: string, checks: { bucket: string }[], comments: { body: string }[] }} pr
  * @param {{ now?: number, hours?: number }} [opts]
