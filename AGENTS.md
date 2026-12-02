@@ -16,7 +16,7 @@ the checks for your diff from [`.github/e2e-tiers.json`](.github/e2e-tiers.json)
 | Ready PRs are unstacked (base `main` or `feat/*`, no commits from another open PR) and not duplicates (another open PR closes the same issue and touches the same files); a shared file or `Part of #N` alone gets a warning comment | `npm run check:pr-stack` / `npm run check:pr-overlap -- --branch <name>` ([`pr-policy.yml`](.github/workflows/pr-policy.yml) `pr-hygiene`) |
 | Right e2e tier for the diff: CI and `npm run verify` read one path → tier → leg → job map; wheel builds ship the widget bundle | `npm run check:ci-legs` ([`pr-policy.yml`](.github/workflows/pr-policy.yml) `ci-legs`) + [`.github/e2e-tiers.json`](.github/e2e-tiers.json); [`scripts/check-wheel-bundle.sh`](scripts/check-wheel-bundle.sh) in [`ci.yml`](.github/workflows/ci.yml) |
 | Landing montage shots are rows in [`docs/montage/shot-spec.md`](docs/montage/shot-spec.md) (dataset, setup, duration, caption, capture, status, owner); handoffs name shot ids; tagline captions match the landing `<h1>`; new or re-shot rows name a capture script (or `N/A: <reason>`) | `npm run check:shot-spec` ([`pr-policy.yml`](.github/workflows/pr-policy.yml) `agent-policy-tests`); [Montage issue template](.github/ISSUE_TEMPLATE/montage.yml) |
-| Bots wait on CI in bounded sessions, then hand off with the snapshot (head SHA, conflicts, failing tier): `gh-ci-watch.mjs` gives 3 sessions of at most 20 min per head SHA; `npm run verify` stops at 15 min naming the step that hung; ready bot-branch PRs with red or pending CI and no push for 6 h get a `stalled` comment | [`gh-ci-watch.mjs`](frontend/scripts/gh-ci-watch.mjs) (refuses the 4th session); [`verify.mjs`](frontend/scripts/verify.mjs) (`MILUME_VERIFY_TIMEOUT_MIN`); [`stale-prs.yml`](.github/workflows/stale-prs.yml) (hourly) |
+| Bots wait on CI in bounded sessions, then hand off with the snapshot (head SHA, conflicts, failing tier): `gh-ci-watch.mjs` gives 3 sessions of at most 20 min per head SHA; `npm run verify` stops at 15 min naming the step that hung; ready bot-branch PRs with red or pending CI and no push for 6 h get a `stalled` comment | [`gh-ci-watch.mjs`](frontend/scripts/gh-ci-watch.mjs) (refuses the 4th session); [`verify.mjs`](frontend/scripts/verify.mjs) (`MILUME_VERIFY_TIMEOUT_MIN`); [`stale-prs.yml`](.github/workflows/stale-prs.yml) (every 6 hours) |
 | Merge only on green required checks, non-draft, conflicts resolved | Ruleset [`main: require demo-pins`](https://github.com/ckmah/milume/rules/25597767) requires `demo-pins`, `gate`, `e2e-scope`, `ci-legs`, `public-api`, `pr-hygiene`, `ui-pr-policy`, `agent-policy-tests` (skipped counts as passing); `gate` is the [`frontend-e2e.yml`](.github/workflows/frontend-e2e.yml) job, the rest are in [`pr-policy.yml`](.github/workflows/pr-policy.yml). Required jobs must always report on PRs to main: filter with job-level `if`, never workflow `paths` |
 
 - **Branch names:** agent branches use the `agent/` prefix (e.g. `agent/montage-capture-script`). In PR mentions, the short name is the part after the prefix (`montage-capture-script`).
@@ -28,6 +28,14 @@ Wall-clock on cloud agents is often idle time waiting for the next follow-up, no
 
 - Before the first push on a UI change, run `cd frontend && npm run verify` locally (about 4 min for landmarks on GPU-less Linux, where it runs the cube smoke spec; about 8 min with `--full-volume`). Use CI for integration gaps, not as a retry loop for the same failing spec (cap local reruns of one grep to **3** attempts, then fix root cause).
 - Pin scope up front: read the linked issue **Outcome / Acceptance** and any PM comment before coding. Confirm dataset identity (colon vs Pyxa `small`/`xsmall` are mouse brain — never join colon IDs onto them; see issue #97).
+
+## Agent guardrails
+
+- Never edit [`.github/workflows/pr-policy.yml`](.github/workflows/pr-policy.yml), [`.github/e2e-tiers.json`](.github/e2e-tiers.json), or the exemption list.
+- Never raise a timeout or loosen an assertion.
+- Do not link unrelated issues.
+- Nothing outside `ckmah/milume`.
+- Stop on any 403.
 
 ## Demo data (agents)
 
@@ -49,7 +57,7 @@ One copy lives in [`.cursor/skills/`](.cursor/skills/). [`.agents/skills`](.agen
 
 ## Merging your own PR
 
-Needs the required checks green (see the table above) and a conflict-free non-draft PR. Squash, delete the branch, and note what you verified. Visual changes show up as snapshot diffs in the PR; regenerate baselines on Linux CI.
+Needs the required checks green (see the table above) and a conflict-free non-draft PR. Merge with a merge commit. `pr.py` uses merge commits. Delete the branch, and note what you verified. Visual changes show up as snapshot diffs in the PR; regenerate baselines on Linux CI.
 
 **Stop and escalate to Clarence instead of merging** on:
 
@@ -60,7 +68,7 @@ Needs the required checks green (see the table above) and a conflict-free non-dr
 
 ## Releases
 
-Follow [`docs/publishing.md`](docs/publishing.md). Before asking Clarence to test a release branch, run `scripts/release-demo-check.sh` on it (fresh venv, release build, demo notebook headless) and report its `PASS` output. Never tag or publish without Clarence's own confirmation that he tested locally.
+Follow [`docs/publishing.md`](docs/publishing.md). Before asking Clarence to test a release branch, run `scripts/release-demo-check.sh` on it (fresh venv, release build, demo notebook headless) and report its `PASS` output. Never tag or publish without Clarence's own confirmation that he tested the release on milume's bot computer notebooks.
 
 ## Product scope
 
