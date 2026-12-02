@@ -31,6 +31,7 @@ def test_every_released_version_has_a_page_heading():
 
 
 def _package_version() -> str:
+    # Read the source, not `import milume`: the import needs the built widget bundle.
     match = re.search(r'^__version__ = "([^"]+)"', INIT.read_text(encoding="utf-8"), re.MULTILINE)
     assert match, "milume/__init__.py has no __version__"
     return match.group(1)
