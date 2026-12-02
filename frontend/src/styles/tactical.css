@@ -11,9 +11,9 @@
 
 .milume-widget,
 [data-milume-portal] {
-  /* Light is the unmarked mode. #d6d6d6 at 97% composites to #d7d7d7
-     on white, edge 1.44:1. Ink #1a1a1a on that composite is 12.09:1.
-     Muted #3a3a3a on it is 7.90:1. */
+  /* Light is the unmarked mode. #fafafa at 97% composites to #fafafa
+     on white, edge 1.04:1. Ink #1a1a1a on that composite is 16.67:1.
+     Muted #3a3a3a on it is 10.90:1. */
   --tact-ink: #1a1a1a;
   --tact-muted: #3a3a3a;
   --tact-tone: rgba(26, 26, 26, 0.1);
@@ -22,7 +22,7 @@
   --tact-track: rgba(26, 26, 26, 0.28);
   --tact-range: rgba(26, 26, 26, 0.62);
   --tact-rule: rgba(26, 26, 26, 0.78);
-  --tact-surface: rgb(214 214 214 / 97%);
+  --tact-surface: rgb(250 250 250 / 97%);
   --tact-veil: var(--tact-surface);
   --tact-blur: blur(4px);
   --tact-edge: rgba(26, 26, 26, 0.14);

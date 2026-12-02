@@ -10,7 +10,7 @@ colors:
   tact-muted-dark: "#d0d0d0"
   tact-tone: "rgba(26, 26, 26, 0.1)"
   tact-tone-dark: "rgba(242, 242, 242, 0.16)"
-  tact-surface: "rgb(214 214 214 / 97%)"
+  tact-surface: "rgb(250 250 250 / 97%)"
   tact-surface-dark: "rgb(0 0 0 / 65%)"
   tact-edge: "rgba(26, 26, 26, 0.14)"
   tact-edge-dark: "rgba(255, 255, 255, 0.14)"
@@ -193,7 +193,7 @@ Light is the unmarked mode in `tactical.css`. Dark reassigns the same names.
 - **Veil Ink** (`#1a1a1a` light, `#f2f2f2` dark): `--tact-ink`. Body color, `--foreground`, `--lm-text`, and `--primary`.
 - **Veil Muted** (`#3a3a3a` light, `#d0d0d0` dark): `--tact-muted`. Labels, idle tabs, and `--muted-foreground`.
 - **Veil Tone** (`rgba(26, 26, 26, 0.1)` light, `rgba(242, 242, 242, 0.16)` dark): `--tact-tone`. Hover hits, open layer rows, and the shaded band.
-- **Veil Surface** (`rgb(214 214 214 / 97%)` light, `rgb(0 0 0 / 65%)` dark): `--tact-surface` and `--tact-veil`. Float fill and `--popover`. The light surface comment in `tactical.css` states that `#d6d6d6` at 97% composites to `#d7d7d7` on white, with ink at 12.09:1 and muted at 7.90:1.
+- **Veil Surface** (`rgb(250 250 250 / 97%)` light, `rgb(0 0 0 / 65%)` dark): `--tact-surface` and `--tact-veil`. Float fill and `--popover`. The light surface comment in `tactical.css` states that `#fafafa` at 97% composites to `#fafafa` on white, with ink at 16.67:1 and muted at 10.90:1.
 - **Veil Edge** (`rgba(26, 26, 26, 0.14)` light, `rgba(255, 255, 255, 0.14)` dark): `--tact-edge`. The 1px float border.
 - **Bracket Rule** (`rgba(26, 26, 26, 0.78)` light, `rgba(242, 242, 242, 0.78)` dark): `--tact-rule`. Corner strokes and the hotkey chip border. `--lm-sub-rule` mixes this rule at 40% with transparent.
 - **Track** (`rgba(26, 26, 26, 0.28)` light, `rgba(242, 242, 242, 0.28)` dark): `--tact-track`. Slider track, tick marks, and the load-card progress track.
@@ -259,7 +259,7 @@ The shell height defaults to 550px, in a 400 to 1400 range. The plot fills the f
 
 The Vite harness frames that default like a marimo edit-mode output cell. The mock output area uses `padding: 1rem`, `box-sizing: border-box`, and `overflow: visible` ([Cell.css](https://github.com/marimo-team/marimo/blob/a8d229e006bc96261b557c2f67341b68e6564371/frontend/src/css/app/Cell.css) `.marimo-cell.interactive .output-area` padding and width). Its width is marimo's default medium column, `--content-width-medium: 1110px` ([App.css](https://github.com/marimo-team/marimo/blob/a8d229e006bc96261b557c2f67341b68e6564371/frontend/src/css/app/App.css)), applied as a max width so a narrow window still shrinks the cell. It does not copy marimo's output `max-height: 610px`, so the shell resize handle can grow the widget during dev without a harness scrollbar.
 
-Shared chrome scale on `.landmarks` is `--lm-space-*` (4px base), `--lm-chrome-inset` (0.5rem), `--lm-chrome-gap` (0.25rem), `--lm-chrome-band` (3.75rem), and `--lm-dock-width` (17rem, 15rem fullscreen). Tactical restates the dock width, the 10px panel inset, and the 10px panel pad on `.milume-widget`.
+Shared chrome scale on `.landmarks` is `--lm-space-*` (4px base), `--lm-chrome-inset` (0.5rem), `--lm-chrome-gap` (0.25rem), `--lm-chrome-band` (3.75rem), and `--lm-dock-width` (17rem in the regular widget and in full screen). Tactical restates the dock width, the 10px panel inset, and the 10px panel pad on `.milume-widget`.
 
 The tool cluster (`landmarks__chrome-tools`) reserves the top band and stays centered. Docks start below that band plus the gap. Wide layout puts Layers (Selections, Landmarks) on the left and Explore (View, Color by) plus Info on the right (`landmarks__chrome-dock--*`). Max-height accounts for the band. Narrow (`landmarks--narrow`, width under 640px) stacks Info, then Explore, then Layers in one top-left dock. There is no side rail, right dock, or minimap. On the narrow stack, Info is capped near 45% and Layers flex-fills and scrolls. Zoom lives in the top tool cluster (in, out, reset), not a separate bottom cluster.
 
