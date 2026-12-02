@@ -127,7 +127,7 @@
       "tact-surface": {
         "role": "neutral",
         "displayName": "Veil Surface",
-        "canonical": "rgb(242 242 242 / 97%)",
+        "canonical": "rgb(250 250 250 / 97%)",
         "tonalRamp": [
           "oklch(15% 0 90)",
           "oklch(28% 0 90)",
@@ -422,7 +422,7 @@
       "refersTo": "card-panel",
       "description": "Top-level float. Veil, 4px blur, lift, and corner brackets.",
       "html": "<div class=\"ds-panel\"><span class=\"ds-panel-label\">Layers</span></div>",
-      "css": ".ds-panel {\n  min-width: 17rem; min-height: 7.5rem; padding: 10px; border-radius: 0;\n  border: 1px solid rgba(26, 26, 26, 0.14);\n  background-color: rgb(242 242 242 / 97%);\n  background-image:\n    linear-gradient(rgba(26, 26, 26, 0.78), rgba(26, 26, 26, 0.78)),\n    linear-gradient(rgba(26, 26, 26, 0.78), rgba(26, 26, 26, 0.78)),\n    linear-gradient(rgba(26, 26, 26, 0.78), rgba(26, 26, 26, 0.78)),\n    linear-gradient(rgba(26, 26, 26, 0.78), rgba(26, 26, 26, 0.78)),\n    linear-gradient(rgba(26, 26, 26, 0.78), rgba(26, 26, 26, 0.78)),\n    linear-gradient(rgba(26, 26, 26, 0.78), rgba(26, 26, 26, 0.78)),\n    linear-gradient(rgba(26, 26, 26, 0.78), rgba(26, 26, 26, 0.78)),\n    linear-gradient(rgba(26, 26, 26, 0.78), rgba(26, 26, 26, 0.78));\n  background-size: 10px 1px, 1px 10px, 10px 1px, 1px 10px, 10px 1px, 1px 10px, 10px 1px, 1px 10px;\n  background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;\n  background-repeat: no-repeat;\n  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);\n  backdrop-filter: blur(4px); color: #1a1a1a;\n}\n.ds-panel-label {\n  font-family: \"IBM Plex Mono\", ui-monospace, monospace; font-size: 12px; font-weight: 400;\n  font-variant: small-caps; letter-spacing: 0.14em; color: #1a1a1a;\n}"
+      "css": ".ds-panel {\n  min-width: 17rem; min-height: 7.5rem; padding: 10px; border-radius: 0;\n  border: 1px solid rgba(26, 26, 26, 0.14);\n  background-color: rgb(250 250 250 / 97%);\n  background-image:\n    linear-gradient(rgba(26, 26, 26, 0.78), rgba(26, 26, 26, 0.78)),\n    linear-gradient(rgba(26, 26, 26, 0.78), rgba(26, 26, 26, 0.78)),\n    linear-gradient(rgba(26, 26, 26, 0.78), rgba(26, 26, 26, 0.78)),\n    linear-gradient(rgba(26, 26, 26, 0.78), rgba(26, 26, 26, 0.78)),\n    linear-gradient(rgba(26, 26, 26, 0.78), rgba(26, 26, 26, 0.78)),\n    linear-gradient(rgba(26, 26, 26, 0.78), rgba(26, 26, 26, 0.78)),\n    linear-gradient(rgba(26, 26, 26, 0.78), rgba(26, 26, 26, 0.78)),\n    linear-gradient(rgba(26, 26, 26, 0.78), rgba(26, 26, 26, 0.78));\n  background-size: 10px 1px, 1px 10px, 10px 1px, 1px 10px, 10px 1px, 1px 10px, 10px 1px, 1px 10px;\n  background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;\n  background-repeat: no-repeat;\n  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);\n  backdrop-filter: blur(4px); color: #1a1a1a;\n}\n.ds-panel-label {\n  font-family: \"IBM Plex Mono\", ui-monospace, monospace; font-size: 12px; font-weight: 400;\n  font-variant: small-caps; letter-spacing: 0.14em; color: #1a1a1a;\n}"
     },
     {
       "name": "Tact switch",
@@ -446,7 +446,7 @@
       "refersTo": "menu-item-highlighted",
       "description": "Menu row. Highlight uses the same gold fill as an active hit.",
       "html": "<div class=\"ds-menu\" role=\"menu\"><div class=\"ds-menu-item\" role=\"menuitem\">Hide</div><div class=\"ds-menu-item ds-menu-item-on\" role=\"menuitem\" data-highlighted=\"true\">Rename</div></div>",
-      "css": ".ds-menu {\n  display: flex; flex-direction: column; gap: 2px; min-width: 13rem;\n  padding: 8px 6px; border-radius: 0; border: 1px solid rgba(26, 26, 26, 0.14);\n  background: rgb(242 242 242 / 97%); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);\n  backdrop-filter: blur(4px);\n}\n.ds-menu-item {\n  border-radius: 0; background: transparent; color: #1a1a1a;\n  font-family: \"IBM Plex Mono\", ui-monospace, monospace; font-size: 12px; padding: 6px 8px;\n}\n.ds-menu-item:hover, .ds-menu-item-on { background: #edb54a; color: #111111; box-shadow: none; }"
+      "css": ".ds-menu {\n  display: flex; flex-direction: column; gap: 2px; min-width: 13rem;\n  padding: 8px 6px; border-radius: 0; border: 1px solid rgba(26, 26, 26, 0.14);\n  background: rgb(250 250 250 / 97%); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);\n  backdrop-filter: blur(4px);\n}\n.ds-menu-item {\n  border-radius: 0; background: transparent; color: #1a1a1a;\n  font-family: \"IBM Plex Mono\", ui-monospace, monospace; font-size: 12px; padding: 6px 8px;\n}\n.ds-menu-item:hover, .ds-menu-item-on { background: #edb54a; color: #111111; box-shadow: none; }"
     },
     {
       "name": "Section header",

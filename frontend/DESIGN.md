@@ -10,7 +10,7 @@ colors:
   tact-muted-dark: "#d0d0d0"
   tact-tone: "rgba(26, 26, 26, 0.1)"
   tact-tone-dark: "rgba(242, 242, 242, 0.16)"
-  tact-surface: "rgb(242 242 242 / 97%)"
+  tact-surface: "rgb(250 250 250 / 97%)"
   tact-surface-dark: "rgb(0 0 0 / 65%)"
   tact-edge: "rgba(26, 26, 26, 0.14)"
   tact-edge-dark: "rgba(255, 255, 255, 0.14)"
@@ -193,7 +193,7 @@ Light is the unmarked mode in `tactical.css`. Dark reassigns the same names.
 - **Veil Ink** (`#1a1a1a` light, `#f2f2f2` dark): `--tact-ink`. Body color, `--foreground`, `--lm-text`, and `--primary`.
 - **Veil Muted** (`#3a3a3a` light, `#d0d0d0` dark): `--tact-muted`. Labels, idle tabs, and `--muted-foreground`.
 - **Veil Tone** (`rgba(26, 26, 26, 0.1)` light, `rgba(242, 242, 242, 0.16)` dark): `--tact-tone`. Hover hits, open layer rows, and the shaded band.
-- **Veil Surface** (`rgb(242 242 242 / 97%)` light, `rgb(0 0 0 / 65%)` dark): `--tact-surface` and `--tact-veil`. Float fill and `--popover`. The light surface comment in `tactical.css` states that `#f2f2f2` at 97% composites to `#f2f2f2` on white, with ink at 15.55:1 and muted at 10.16:1.
+- **Veil Surface** (`rgb(250 250 250 / 97%)` light, `rgb(0 0 0 / 65%)` dark): `--tact-surface` and `--tact-veil`. Float fill and `--popover`. The light surface comment in `tactical.css` states that `#fafafa` at 97% composites to `#fafafa` on white, with ink at 16.67:1 and muted at 10.90:1.
 - **Veil Edge** (`rgba(26, 26, 26, 0.14)` light, `rgba(255, 255, 255, 0.14)` dark): `--tact-edge`. The 1px float border.
 - **Bracket Rule** (`rgba(26, 26, 26, 0.78)` light, `rgba(242, 242, 242, 0.78)` dark): `--tact-rule`. Corner strokes and the hotkey chip border. `--lm-sub-rule` mixes this rule at 40% with transparent.
 - **Track** (`rgba(26, 26, 26, 0.28)` light, `rgba(242, 242, 242, 0.28)` dark): `--tact-track`. Slider track, tick marks, and the load-card progress track.
