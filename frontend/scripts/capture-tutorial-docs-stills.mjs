@@ -55,8 +55,8 @@ async function closeFloatingPanels(page) {
   }
 }
 
-async function captureVolumePair(browser, relDir, name, setup, { shot = "landmarks" } = {}) {
-  const outDir = join(assets, relDir);
+async function captureVolumePair(browser, relDir, name, setup, { shot = "landmarks", outDir } = {}) {
+  outDir = outDir ?? join(assets, relDir);
   mkdirSync(outDir, { recursive: true });
   for (const theme of ["dark", "light"]) {
     const page = await browser.newPage({ viewport: VIEWPORT });
@@ -93,11 +93,10 @@ async function openInspectCube(page) {
     null,
     { timeout: 300_000 },
   );
-  const points = page.getByTestId("layer-toggle-points");
-  if ((await points.getAttribute("aria-pressed")) === "true") await points.click();
-  const labels = page.getByTestId("layer-toggle-labels");
+  const bar = page.getByTestId("context-inspect-toolbar");
+  const labels = bar.getByTestId("layer-toggle-labels");
   if ((await labels.getAttribute("aria-pressed")) !== "true") await labels.click();
-  const image = page.getByTestId("layer-toggle-image");
+  const image = bar.getByTestId("layer-toggle-image");
   if ((await image.getAttribute("aria-pressed")) !== "true") await image.click();
   await page.waitForFunction(
     () => {
@@ -119,20 +118,75 @@ async function prepareClusterMap(page) {
   await page.waitForTimeout(400);
 }
 
+const INSPECT_CALLOUTS = [
+  '[data-testid="context-inspect-toolbar"] [aria-label="Camera"]',
+  '[data-testid="context-inspect-toolbar"] [aria-label="Move"]',
+  '[data-testid="context-inspect-toolbar"] [data-testid="layer-toggle-image"]',
+  '[data-testid="context-inspect-toolbar"] [data-testid="layer-toggle-labels"]',
+];
+
+async function numberCallouts(page, selectors) {
+  const missing = await page.evaluate((selectors) => {
+    const root = document.querySelector(".landmarks");
+    root.querySelectorAll(".docs-callout").forEach((n) => n.remove());
+    const rr = root.getBoundingClientRect();
+    const missing = [];
+    selectors.forEach((sel, i) => {
+      const el = root.querySelector(sel);
+      if (!el) {
+        missing.push(sel);
+        return;
+      }
+      const b = el.getBoundingClientRect();
+      const cx = b.left + b.width / 2 - rr.left;
+      const stem = document.createElement("div");
+      stem.className = "docs-callout";
+      stem.style.cssText = `position:absolute;left:${cx - 1}px;top:${b.bottom - rr.top}px;width:2px;height:16px;background:#e8590c;z-index:99998;pointer-events:none;`;
+      const dot = document.createElement("div");
+      dot.className = "docs-callout";
+      dot.textContent = String(i + 1);
+      dot.style.cssText = `position:absolute;left:${cx - 11}px;top:${b.bottom - rr.top + 14}px;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#fff;font:700 12px/22px ui-sans-serif,system-ui,sans-serif;text-align:center;z-index:99999;pointer-events:none;`;
+      root.appendChild(stem);
+      root.appendChild(dot);
+    });
+    return missing;
+  }, selectors);
+  if (missing.length) console.warn("missing callouts", missing);
+}
+
 async function main() {
+  const only = new Set((process.env.ONLY || "").split(",").filter(Boolean));
+  const want = (name) => !only.size || only.has(name);
   const browser = await chromium.launch({
     headless: true,
     args: ["--enable-webgl", "--ignore-gpu-blocklist"],
   });
   try {
-    await captureVolumePair(browser, "spatialdata-3d", "still-map-clusters", async (page) => {
-      await prepareClusterMap(page);
-    });
+    if (want("map")) {
+      await captureVolumePair(browser, "spatialdata-3d", "still-map-clusters", async (page) => {
+        await prepareClusterMap(page);
+      });
+    }
 
-    await captureVolumePair(browser, "spatialdata-3d", "still-inspect-cube", async (page) => {
-      await prepareClusterMap(page);
-      await openInspectCube(page);
-    }, { shot: "cube" });
+    if (want("cube")) {
+      await captureVolumePair(browser, "spatialdata-3d", "still-inspect-cube", async (page) => {
+        await prepareClusterMap(page);
+        await openInspectCube(page);
+      }, { shot: "cube" });
+    }
+
+    if (want("inspect")) {
+      const inspectAssets = join(root, "website", "content", "assets", "tools", "inspect-3d");
+      await captureVolumePair(browser, "", "still-pill", async (page) => {
+        await prepareClusterMap(page);
+        await openInspectCube(page);
+      }, { outDir: inspectAssets });
+      await captureVolumePair(browser, "", "still-toolbar", async (page) => {
+        await prepareClusterMap(page);
+        await openInspectCube(page);
+        await numberCallouts(page, INSPECT_CALLOUTS);
+      }, { outDir: inspectAssets });
+    }
   } finally {
     await browser.close();
   }

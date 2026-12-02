@@ -87,7 +87,7 @@ The left panel lists every selection and landmark.
 
 </div>
 
-See [Methods](../api/landmarks.md#methods) for `set_color`, `set_raster_basis` and the rest.
+See [Methods](../api/landmarks.md#methods) for `set_raster_basis`, `set_render_mode`, and `w.color`.
 
 ## Related
 

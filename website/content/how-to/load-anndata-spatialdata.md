@@ -32,7 +32,7 @@ Install the platform reader once:
 pip install spatialdata-io
 ```
 
-Then read with the loader for your platform and pass the object to `peek`. milume infers the table, cell polygons, and 3D image when they are present. Override with `table=`, `image=`, `labels=`, or `shapes=` when needed ([constructor parameters](../reference/api/landmarks.md#constructor-parameters)).
+Then read with the loader for your platform and pass the object to `peek`. milume infers the table, cell polygons, and 3D image when they are present. Override with `table=`, `image=`, or `shapes=` when needed ([constructor parameters](../reference/api/landmarks.md#constructor-parameters)).
 
 ### Pyxa
 

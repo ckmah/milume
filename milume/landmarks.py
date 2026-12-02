@@ -306,9 +306,13 @@ data, adata
 spatial_key
     ``obsm`` key for x/y coordinates (default ``"spatial"``).
 color
-    ``obs`` column or ``var_names`` gene for point colour. When omitted,
-    the first detected categorical column is used. Assign ``w.color = key``
-    later to recolour; unknown keys raise before anything changes.
+    What colours the points: an ``obs`` column (categorical or numeric),
+    one gene name, a list of gene names, or an ``obsm`` embedding key.
+    When omitted, the first detected categorical column is used.
+    Assign ``w.color = key`` later to recolour. An unknown name raises
+    ``ColorKeyError``. A gene outside this widget's catalog, or a
+    category column with more than 128 levels, raises ``ColorValueError``.
+    The widget stays as it was when either one raises.
 genes
     Genes offered for view-only colouring. ``None`` (default) offers every
     ``var_name`` and sends each gene's values only when it is first coloured.
@@ -400,7 +404,7 @@ class _PseudospaceFloat(traitlets.Float):
 
 
 class ColorKeyError(traitlets.TraitError, KeyError):
-    """``color`` names neither an ``obs`` column nor a gene; exported as ``milume.ColorKeyError``."""
+    """``color`` names neither an ``obs`` column, a gene, nor an embedding key; exported as ``milume.ColorKeyError``."""
 
 
 class ColorValueError(traitlets.TraitError, ValueError):
