@@ -1,0 +1,58 @@
+name: Science verify
+
+# Re-run scripts/verify_*.py when a recipe or a verify script changes, and nightly.
+# A mismatch or a non-zero script fails the job.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "demos/recipes/**"
+      - "scripts/verify_*.py"
+      - ".github/workflows/science-verify.yml"
+  schedule:
+    - cron: "30 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: ./.github/actions/node-modules
+
+      - name: Build the widget bundle
+        run: npm run build
+        working-directory: frontend
+
+      - name: Install Python deps
+        run: uv sync --group dev
+
+      - name: Run science verify scripts
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          scripts=(scripts/verify_*.py)
+          if [[ ${#scripts[@]} -eq 0 ]]; then
+            echo "science-verify: no scripts/verify_*.py" >&2
+            exit 1
+          fi
+          for script in "${scripts[@]}"; do
+            echo "science-verify: $script"
+            uv run python "$script"
+          done

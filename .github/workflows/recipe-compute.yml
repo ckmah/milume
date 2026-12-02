@@ -46,3 +46,33 @@ jobs:
       - uses: ./.github/actions/recipe-export
         with:
           mode: produce
+
+  nightly-issue:
+    needs: compute
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the nightly failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          repo="${{ github.repository }}"
+          title="Nightly recipe-compute failed"
+          body="Scheduled recipe-compute run failed: ${RUN_URL}"
+          gh label create ci-failure \
+            --repo "$repo" \
+            --color B60205 \
+            --description "Auto-filed by nightly CI" \
+            --force
+          number="$(gh issue list --repo "$repo" --state open --label ci-failure --limit 50 \
+            --json number,title \
+            --jq '.[] | select(.title == "Nightly recipe-compute failed") | .number' | head -n 1)"
+          if [[ -n "$number" ]]; then
+            gh issue edit "$number" --repo "$repo" --body "$body"
+          else
+            gh issue create --repo "$repo" --title "$title" --label ci-failure --body "$body"
+          fi
