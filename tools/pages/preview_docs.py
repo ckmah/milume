@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Rewrite an assembled docs tree so it serves under a PR preview path."""
-
 from __future__ import annotations
 
 import re
@@ -21,15 +19,12 @@ TEXT_SUFFIXES = {
 }
 _HEAD = re.compile(r"<head\b[^>]*>", re.IGNORECASE)
 _ROBOTS = '<meta name="robots" content="noindex, nofollow">'
-_SENTINEL = "\ue000"
 
 
 def rewrite_text(text: str, owner: str, repo: str, pr: str) -> str:
     host = f"https://{owner}.github.io/{repo}/"
     preview = f"https://{owner}.github.io/{repo}/pr/{pr}/docs/"
-    # str.replace does not rescan the inserted text. Hold the preview prefix
-    # out of the second replace so a later run does not nest pr/<n>/docs/.
-    text = text.replace(preview, _SENTINEL).replace(host, preview).replace(_SENTINEL, preview)
+    text = preview.join(piece.replace(host, preview) for piece in text.split(preview))
     for quote in ('"', "'"):
         old = f"{quote}/{repo}/"
         new = f"{quote}/{repo}/pr/{pr}/docs/"

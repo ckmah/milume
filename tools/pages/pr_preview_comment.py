@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Upsert the sticky preview comment on a pull request."""
-
 from __future__ import annotations
 
 import argparse

@@ -5,9 +5,6 @@
 #   publish_gh_pages.sh preview <pr> <dir> docs
 #   publish_gh_pages.sh delete <pr>
 #   publish_gh_pages.sh sweep
-# site replaces the branch root except pr/ and dashboard/.
-# preview replaces pr/<n>/ except docs/. preview docs replaces only pr/<n>/docs/.
-# delete and sweep remove pr/<n>/.
 # Retries the whole fetch/commit/push so a concurrent writer does not drop files.
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -167,7 +164,6 @@ apply_changes() {
 }
 
 message_for() {
-  # $1 is the PR number for preview/delete. $2 is the preview slot, if any.
   local pr="${1:-}" slot="${2:-}"
   case "$MODE" in
     site) echo "chore(pages): publish site" ;;

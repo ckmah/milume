@@ -1,5 +1,3 @@
-"""Preview slot isolation, docs URL rewrite, and sticky comment links."""
-
 from __future__ import annotations
 
 import importlib.util
