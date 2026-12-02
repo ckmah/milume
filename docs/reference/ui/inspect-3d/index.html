@@ -1602,8 +1602,8 @@
 
 <h2 id="inspect-toolbar">Inspect toolbar<a class="headerlink" href="#inspect-toolbar" title="Permanent link">&para;</a></h2>
 <figure class="ml-hero ml-hero--still" markdown="0">
-<img class="ml-only-dark" src="../../../assets/tools/inspect-3d/still-toolbar.dark.png" alt="The Inspect toolbar under the cube. Amber callouts: 1 camera Top / Iso / Side, 2 Move and Reset view, 3 Image, 4 Labels, 5 Points (Cross-section sits to their right)." loading="lazy">
-<img class="ml-only-light" src="../../../assets/tools/inspect-3d/still-toolbar.light.png" alt="The Inspect toolbar under the cube. Amber callouts: 1 camera Top / Iso / Side, 2 Move and Reset view, 3 Image, 4 Labels, 5 Points (Cross-section sits to their right)." loading="lazy">
+<img class="ml-only-dark" src="../../../assets/tools/inspect-3d/still-toolbar.dark.png" alt="The Inspect toolbar under the cube. Amber callouts: 1 camera Top / Iso / Side, 2 Move, 3 Image, 4 Labels (Cross-section sits to their right). There is no Points control." loading="lazy">
+<img class="ml-only-light" src="../../../assets/tools/inspect-3d/still-toolbar.light.png" alt="The Inspect toolbar under the cube. Amber callouts: 1 camera Top / Iso / Side, 2 Move, 3 Image, 4 Labels (Cross-section sits to their right). There is no Points control." loading="lazy">
 </figure>
 
 <div class="ml-controls">
@@ -1642,11 +1642,6 @@
 <td>Show or hide the cell meshes. Right-click for their opacity.</td>
 </tr>
 <tr>
-<td><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="12" r="10"></circle></svg> <span class="ml-badge">5</span></td>
-<td>Points</td>
-<td>Show or hide the points layer.</td>
-</tr>
-<tr>
 <td><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="M2 12h20"></path><path d="M21 16v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3"></path><path d="M3 8V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3"></path></svg></td>
 <td>Cross-section</td>
 <td>Slide a cut plane through the cube.</td>
@@ -1660,7 +1655,7 @@
 <img class="ml-loop-poster" src="../../../assets/tools/inspect-3d/loop-cross-section.dark.poster.webp" alt="The pointer drags the cut slider: a cross-section plane sweeps through the cube and back; cell outlines stay visible on the cut." width="960" height="600" loading="lazy">
 </figure>
 
-<p>See <a href="../../api/landmarks/#synced-traitlets">Synced traitlets</a> for Inspect fields, and <a href="../../api/landmarks/#constructor-parameters">Constructor parameters</a> for <code>image=</code> / <code>shapes=</code> on <code>milume.peek</code>. With several 3D images, pass <code>image=</code> to pick one. Stores without per-slice cell polygons (e.g. Xenium / CosMx) open Inspect image-only, with no cells; 2D image plus polygon rendering is tracked in <a href="https://github.com/ckmah/milume/issues/122">#122</a>.</p>
+<p>See <a href="../../api/landmarks/#synced-traitlets">Synced traitlets</a> for Inspect fields, and <a href="../../api/landmarks/#constructor-parameters">Constructor parameters</a> for <code>image=</code>, <code>shapes=</code>, and <code>channels=</code> on <code>milume.peek</code>. With several 3D images, pass <code>image=</code> to pick one. Stores without per-slice cell polygons (e.g. Xenium / CosMx) open Inspect image-only, with no cells. The 2D map can draw a SpatialData tissue image under the scatter. Cell outlines are in the Inspect cube.</p>
 <p>Cell meshes run in an inline Web Worker. Strict notebook Content-Security-Policies must allow <code>worker-src blob:</code> (the defaults in JupyterLab and VS Code already do).</p>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <div class="ml-cards" markdown="0">

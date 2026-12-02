@@ -17,7 +17,7 @@ Main notebook entry point for interactive landmarks. Constructs
 
 - **data, adata** — AnnData with spatial coordinates, or SpatialData (volume inferred). `milume.peek` names this argument `data`; `LandmarksWidget` names the same argument `adata`.
 - **spatial_key** — `obsm` key for x/y coordinates (default `"spatial"`).
-- **color** — `obs` column or `var_names` gene for point colour. When omitted, the first detected categorical column is used. Assign `w.color = key` later to recolour; unknown keys raise before anything changes.
+- **color** — What colours the points: an `obs` column (categorical or numeric), one gene name, a list of gene names, or an `obsm` embedding key. When omitted, the first detected categorical column is used. Assign `w.color = key` later to recolour. An unknown name raises `ColorKeyError`. A gene outside this widget's catalog, or a category column with more than 128 levels, raises `ColorValueError`. The widget stays as it was when either one raises.
 - **genes** — Genes offered for view-only colouring. `None` (default) offers every `var_name` and sends each gene's values only when it is first coloured. A name or list restricts the catalog and preloads it when it packs under 64 MiB; larger lists load on demand too, with a warning.
 - **table, image, shapes** — SpatialData-only overrides for the inferred table, multiscale image, and the shapes element of per-slice cell polygons (`cell_id` and `Z_um` columns) the Inspect cube meshes. `False` leaves one out.
 - **channels** — SpatialData-only channel names to show on open (e.g. `["DAPI"]`). Unknown names raise `ValueError` listing the available names. For 3D images only one channel is allowed in this version.
@@ -69,7 +69,7 @@ w = milume.peek(sdata)  # table, image, cell polygons inferred
 
 - **data, adata** — AnnData with spatial coordinates, or SpatialData (volume inferred). `milume.peek` names this argument `data`; `LandmarksWidget` names the same argument `adata`.
 - **spatial_key** — `obsm` key for x/y coordinates (default `"spatial"`).
-- **color** — `obs` column or `var_names` gene for point colour. When omitted, the first detected categorical column is used. Assign `w.color = key` later to recolour; unknown keys raise before anything changes.
+- **color** — What colours the points: an `obs` column (categorical or numeric), one gene name, a list of gene names, or an `obsm` embedding key. When omitted, the first detected categorical column is used. Assign `w.color = key` later to recolour. An unknown name raises `ColorKeyError`. A gene outside this widget's catalog, or a category column with more than 128 levels, raises `ColorValueError`. The widget stays as it was when either one raises.
 - **genes** — Genes offered for view-only colouring. `None` (default) offers every `var_name` and sends each gene's values only when it is first coloured. A name or list restricts the catalog and preloads it when it packs under 64 MiB; larger lists load on demand too, with a warning.
 - **table, image, shapes** — SpatialData-only overrides for the inferred table, multiscale image, and the shapes element of per-slice cell polygons (`cell_id` and `Z_um` columns) the Inspect cube meshes. `False` leaves one out.
 - **channels** — SpatialData-only channel names to show on open (e.g. `["DAPI"]`). Unknown names raise `ValueError` listing the available names. For 3D images only one channel is allowed in this version.

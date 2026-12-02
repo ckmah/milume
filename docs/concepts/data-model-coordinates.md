@@ -23,7 +23,7 @@ milume reads the unit from reader or NGFF metadata and falls back to cell spacin
 
 ### What Python sees: synced state
 
-Only a few named values cross between Python and the browser after the widget opens: `selections`, `landmarks`, the focused selection, and the Inspect window (`inspect_cx`, `inspect_cy`, `inspect_open`, `volume_cut`). A selection is an analysis region. You read its cells as `obs_names` with `get_obs_names`, never as row positions, so the result survives subsetting and reordering. A landmark is a durable annotation in the same coordinates, and it round-trips through a GeoDataFrame. In marimo, wrap the widget in `mo.ui.anywidget` so cells that read these values re-run when they change.
+Only a few named values cross between Python and the browser after the widget opens: `selections`, `landmarks`, `pseudospace` (one float per cell, written by the browser), the focused selection, and the Inspect window (`inspect_cx`, `inspect_cy`, `inspect_open`, `volume_cut`). A selection is an analysis region. You read its cells as `obs_names` with `get_obs_names`, never as row positions, so the result survives subsetting and reordering. A landmark is a durable annotation in the same coordinates, and it round-trips through a GeoDataFrame. In marimo, wrap the widget in `mo.ui.anywidget` so cells that read these values re-run when they change.
 
 ## Related
 

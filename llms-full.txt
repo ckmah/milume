@@ -39,7 +39,7 @@ milume reads the unit from reader or NGFF metadata and falls back to cell spacin
 
 ### What Python sees: synced state
 
-Only a few named values cross between Python and the browser after the widget opens: `selections`, `landmarks`, the focused selection, and the Inspect window (`inspect_cx`, `inspect_cy`, `inspect_open`, `volume_cut`). A selection is an analysis region. You read its cells as `obs_names` with `get_obs_names`, never as row positions, so the result survives subsetting and reordering. A landmark is a durable annotation in the same coordinates, and it round-trips through a GeoDataFrame. In marimo, wrap the widget in `mo.ui.anywidget` so cells that read these values re-run when they change.
+Only a few named values cross between Python and the browser after the widget opens: `selections`, `landmarks`, `pseudospace` (one float per cell, written by the browser), the focused selection, and the Inspect window (`inspect_cx`, `inspect_cy`, `inspect_open`, `volume_cut`). A selection is an analysis region. You read its cells as `obs_names` with `get_obs_names`, never as row positions, so the result survives subsetting and reordering. A landmark is a durable annotation in the same coordinates, and it round-trips through a GeoDataFrame. In marimo, wrap the widget in `mo.ui.anywidget` so cells that read these values re-run when they change.
 
 ## Related
 
@@ -98,7 +98,7 @@ How the 2D map and the Inspect cube draw large data in a notebook: points vs ras
 
 The map is a single deck.gl canvas in flat, orthographic coordinates. Cells, selections, landmarks, drafts and neighborhood overlays all draw on it, so they can't drift apart when you pan or zoom. Marker size comes from the median distance between neighboring cells. Neighborhood expansion (k-NN or radius) runs in the browser from the coordinates. It needs no neighbor graph from Python.
 
-The 2D map doesn't draw the tissue image or cell outlines yet. Those appear in the Inspect cube.
+A SpatialData tissue image can draw under the scatter: a 2D image, or a Z-band max projection for 3D. Cell outlines are drawn in the Inspect cube.
 
 ### Points and raster
 
@@ -115,7 +115,7 @@ At startup only gene names reach the browser. A gene's column is fetched from th
 
 ### The Inspect cube reads one window
 
-Inspect places a 300 µm square on the map and opens a cube of that window through the full depth of the image. The browser reads only that box from one level of the image pyramid over the widget's own connection, and never reads tables or expression that way. Cells in the window are built into meshes in a Web Worker and colored from the category panel. The cube's Points layer (cell centres) is off by default.
+Inspect places a 300 µm square on the map and opens a cube of that window through the full depth of the image. The browser reads only that box from one level of the image pyramid over the widget's own connection, and never reads tables or expression that way. Cells in the window are built into meshes in a Web Worker and colored from the category panel. The Inspect cube toolbar has no Points control.
 
 <figure class="ml-hero ml-hero--still" markdown="0">
 <img class="ml-only-dark" src="../assets/tools/inspect-3d/still-pill.dark.png" alt="The Inspect cube open: the top pill shows Exit, Inspect with the window size in µm, Save window, and full screen; the bottom toolbar has camera presets and layer toggles." loading="lazy">
@@ -364,8 +364,8 @@ Click an empty area of the widget so it has keyboard focus, then press <kbd>I</k
 Use the cross-section sliders in the Inspect toolbar to move the cut plane. Saved inspect selections appear in the Selections list like lasso regions.
 
 <figure class="ml-hero ml-hero--still" markdown="0">
-<img class="ml-only-dark" src="../assets/tutorials/spatialdata-3d/still-inspect-cube.dark.png" alt="Inspect cube on Pyxa small: DAPI image and cell outline meshes with the Points layer off." loading="lazy">
-<img class="ml-only-light" src="../assets/tutorials/spatialdata-3d/still-inspect-cube.light.png" alt="Inspect cube on Pyxa small: DAPI image and cell outline meshes with the Points layer off." loading="lazy">
+<img class="ml-only-dark" src="../assets/tutorials/spatialdata-3d/still-inspect-cube.dark.png" alt="Inspect cube on Pyxa small: DAPI image and cell outline meshes." loading="lazy">
+<img class="ml-only-light" src="../assets/tutorials/spatialdata-3d/still-inspect-cube.light.png" alt="Inspect cube on Pyxa small: DAPI image and cell outline meshes." loading="lazy">
 </figure>
 
 ## 5. Enrichment on an Inspect selection
@@ -483,7 +483,7 @@ Install the platform reader once:
 pip install spatialdata-io
 ```
 
-Then read with the loader for your platform and pass the object to `peek`. milume infers the table, cell polygons, and 3D image when they are present. Override with `table=`, `image=`, `labels=`, or `shapes=` when needed ([constructor parameters](../reference/api/landmarks.md#constructor-parameters)).
+Then read with the loader for your platform and pass the object to `peek`. milume infers the table, cell polygons, and 3D image when they are present. Override with `table=`, `image=`, or `shapes=` when needed ([constructor parameters](../reference/api/landmarks.md#constructor-parameters)).
 
 ### Pyxa
 
@@ -861,7 +861,7 @@ Main notebook entry point for interactive landmarks. Constructs
 
 - **data, adata** — AnnData with spatial coordinates, or SpatialData (volume inferred). `milume.peek` names this argument `data`; `LandmarksWidget` names the same argument `adata`.
 - **spatial_key** — `obsm` key for x/y coordinates (default `"spatial"`).
-- **color** — `obs` column or `var_names` gene for point colour. When omitted, the first detected categorical column is used. Assign `w.color = key` later to recolour; unknown keys raise before anything changes.
+- **color** — What colours the points: an `obs` column (categorical or numeric), one gene name, a list of gene names, or an `obsm` embedding key. When omitted, the first detected categorical column is used. Assign `w.color = key` later to recolour. An unknown name raises `ColorKeyError`. A gene outside this widget's catalog, or a category column with more than 128 levels, raises `ColorValueError`. The widget stays as it was when either one raises.
 - **genes** — Genes offered for view-only colouring. `None` (default) offers every `var_name` and sends each gene's values only when it is first coloured. A name or list restricts the catalog and preloads it when it packs under 64 MiB; larger lists load on demand too, with a warning.
 - **table, image, shapes** — SpatialData-only overrides for the inferred table, multiscale image, and the shapes element of per-slice cell polygons (`cell_id` and `Z_um` columns) the Inspect cube meshes. `False` leaves one out.
 - **channels** — SpatialData-only channel names to show on open (e.g. `["DAPI"]`). Unknown names raise `ValueError` listing the available names. For 3D images only one channel is allowed in this version.
@@ -913,7 +913,7 @@ w = milume.peek(sdata)  # table, image, cell polygons inferred
 
 - **data, adata** — AnnData with spatial coordinates, or SpatialData (volume inferred). `milume.peek` names this argument `data`; `LandmarksWidget` names the same argument `adata`.
 - **spatial_key** — `obsm` key for x/y coordinates (default `"spatial"`).
-- **color** — `obs` column or `var_names` gene for point colour. When omitted, the first detected categorical column is used. Assign `w.color = key` later to recolour; unknown keys raise before anything changes.
+- **color** — What colours the points: an `obs` column (categorical or numeric), one gene name, a list of gene names, or an `obsm` embedding key. When omitted, the first detected categorical column is used. Assign `w.color = key` later to recolour. An unknown name raises `ColorKeyError`. A gene outside this widget's catalog, or a category column with more than 128 levels, raises `ColorValueError`. The widget stays as it was when either one raises.
 - **genes** — Genes offered for view-only colouring. `None` (default) offers every `var_name` and sends each gene's values only when it is first coloured. A name or list restricts the catalog and preloads it when it packs under 64 MiB; larger lists load on demand too, with a warning.
 - **table, image, shapes** — SpatialData-only overrides for the inferred table, multiscale image, and the shapes element of per-slice cell polygons (`cell_id` and `Z_um` columns) the Inspect cube meshes. `False` leaves one out.
 - **channels** — SpatialData-only channel names to show on open (e.g. `["DAPI"]`). Unknown names raise `ValueError` listing the available names. For 3D images only one channel is allowed in this version.
@@ -1297,8 +1297,72 @@ milume.__version__
 ## Unreleased { #unreleased }
 
 !!! note "Not on PyPI yet"
-    Version **2.1.0** is on the release branch. `pip install milume` still gives
-    **2.0.0** until the release is published.
+    Version **2.2.0** is not on PyPI. `pip install milume` installs **2.1.0**.
+
+`w.color` takes an obs column, a gene, a list of genes, or an `obsm` key.
+Pass `channels=` to `milume.peek` to choose which SpatialData image channels
+are visible on open. An unknown name raises before the widget renders.
+Demo AnnData loads with `ml.datasets` or the alias `ml.ds`. `w.pseudospace`
+is one float per cell along the ordered landmark group, or `None` when that
+group is off.
+
+**Added**
+
+- A SpatialData tissue image can draw under the scatter, with per-layer
+  visibility, opacity, contrast, and a channel color.
+- The left dock can keep Selections, Landmarks, and Layers open together.
+  The right side has cat, num, genes, and embed.
+- The map has a scale bar. It reads µm when the data has a micrometre scale,
+  or mm from 1000 µm, and px otherwise. The depth rail is at the bottom
+  left. On a wide map the bar sits at the bottom, left of the bottom-right
+  minimap. It stays up when the canvas rulers are on or off.
+- Cells have an opacity slider. The default is 0.8. Size and the cells
+  switch are separate.
+
+**Changed**
+
+- Panels are flat glass with square corners and corner brackets. Dark glass
+  is black at 65% opacity. Light glass is near-white
+  (`rgb(250 250 250 / 97%)`) so the text contrast is higher. Gold marks a
+  control that is on. Section titles are 12px uppercase. The widget follows
+  the notebook theme.
+- Full screen uses the same panel layout and spacing as the regular widget.
+- The z range selector (depth rail) sits at the bottom left, so it no longer
+  crowds the minimap.
+- Buttons and toggles scale down while pressed. Menus and tooltips open on
+  a spring. Dock groups rise in a stagger. Reduced motion snaps those moves.
+- The buffer popup is labeled **Buffer**. The sign sentence is the tooltip.
+  The track ends show − and +.
+- Layers and Explore rows share one grid. Drag a landmark in the pseudospace
+  group to change its order.
+- The Inspect cube draws the visible image channels together, and keeps them
+  when you switch the camera view.
+- The Layers image row names the channels that are on.
+
+**Fixed**
+
+- Cell meshes draw in the Inspect cube with the volume. A thin single-channel
+  slab keeps the image mode you picked, so Additive stays Additive. Reset
+  image puts the mode back to Additive.
+- Cube contrast follows the drag. Reset image restores the contrast window
+  from when the cube opened.
+- The gene picker keeps a typed name that is already in the list.
+- The Inspect cube does not redraw while idle or while only a layer menu is
+  open, and other widget updates do not reload the volume. The picture stays
+  the same.
+
+**Deprecated**
+
+- Assigning `w.active_category` or `w.active_genes` warns. Both stay through
+  2.x and are removed in 3.0. Assign `w.color` instead.
+
+**Removed**
+
+- The Inspect cube toolbar no longer has a Points control.
+- Top-level colour sync traits such as `color_mode` and `gene_names` are
+  gone. Read and assign `w.color`.
+
+## 2.1.0 (October 29, 2026) { #v2.1.0 }
 
 Genes load on demand, the install is lighter, and docs follow a Diátaxis layout.
 The public Python API matches 2.0.0. Internal widget traits changed as noted under
@@ -1643,15 +1707,16 @@ w.color  # obs column, gene, gene list, or obsm key (e.g. "X_pca")
 
 ## Color tabs
 
-The right panel has three pill tabs. They have no icons, so the table names each tab.
+The right panel pills are cat (when the data has category columns), num, genes, and embed. They have no icons, so the table names each tab.
 
 <div class="ml-controls" markdown>
 
 | | Tab | What it colors by |
 |---|---|---|
-| <span class="ml-badge">1</span> | category | An `obs` category column. Expand it (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>) to toggle single subcategories. |
-| <span class="ml-badge">2</span> | genes | Expression of the picked genes, with ridgeline densities and a blend legend. Pick genes in the field under the legend. |
-| <span class="ml-badge">3</span> | embed | An embedding (for example `X_pca`) mapped to RGB, with an RGB-cube legend. Choose the embedding from the dropdown. |
+| <span class="ml-badge">1</span> | cat | An `obs` category column, when the data has any. Expand it (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>) to toggle single subcategories. |
+| <span class="ml-badge">2</span> | num | A numeric `obs` column. |
+| <span class="ml-badge">3</span> | genes | Expression of the picked genes, with ridgeline densities and a blend legend. Pick genes in the field under the legend. |
+| <span class="ml-badge">4</span> | embed | An embedding (for example `X_pca`) mapped to RGB, with an RGB-cube legend. Choose the embedding from the dropdown. |
 
 </div>
 
@@ -1713,7 +1778,7 @@ The left panel lists every selection and landmark.
 
 </div>
 
-See [Methods](../api/landmarks.md#methods) for `set_color`, `set_raster_basis` and the rest.
+See [Methods](../api/landmarks.md#methods) for `set_raster_basis`, `set_render_mode`, and `w.color`.
 
 ## Related
 
@@ -1776,8 +1841,8 @@ Press <kbd>I</kbd> or click <svg xmlns="http://www.w3.org/2000/svg" width="16" h
 ## Inspect toolbar
 
 <figure class="ml-hero ml-hero--still" markdown="0">
-<img class="ml-only-dark" src="../../assets/tools/inspect-3d/still-toolbar.dark.png" alt="The Inspect toolbar under the cube. Amber callouts: 1 camera Top / Iso / Side, 2 Move and Reset view, 3 Image, 4 Labels, 5 Points (Cross-section sits to their right)." loading="lazy">
-<img class="ml-only-light" src="../../assets/tools/inspect-3d/still-toolbar.light.png" alt="The Inspect toolbar under the cube. Amber callouts: 1 camera Top / Iso / Side, 2 Move and Reset view, 3 Image, 4 Labels, 5 Points (Cross-section sits to their right)." loading="lazy">
+<img class="ml-only-dark" src="../../assets/tools/inspect-3d/still-toolbar.dark.png" alt="The Inspect toolbar under the cube. Amber callouts: 1 camera Top / Iso / Side, 2 Move, 3 Image, 4 Labels (Cross-section sits to their right). There is no Points control." loading="lazy">
+<img class="ml-only-light" src="../../assets/tools/inspect-3d/still-toolbar.light.png" alt="The Inspect toolbar under the cube. Amber callouts: 1 camera Top / Iso / Side, 2 Move, 3 Image, 4 Labels (Cross-section sits to their right). There is no Points control." loading="lazy">
 </figure>
 
 <div class="ml-controls" markdown>
@@ -1789,7 +1854,6 @@ Press <kbd>I</kbd> or click <svg xmlns="http://www.w3.org/2000/svg" width="16" h
 | <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg> | Reset view | Return the cube camera to its default. |
 | <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></svg> <span class="ml-badge">3</span> | Image | Show or hide the image layer. Right-click for palette, contrast, alpha, gamma and projection. |
 | <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="M13.172 2a2 2 0 0 1 1.414.586l6.71 6.71a2.4 2.4 0 0 1 0 3.408l-4.592 4.592a2.4 2.4 0 0 1-3.408 0l-6.71-6.71A2 2 0 0 1 6 9.172V3a1 1 0 0 1 1-1z"></path><path d="M2 7v6.172a2 2 0 0 0 .586 1.414l6.71 6.71a2.4 2.4 0 0 0 3.191.193"></path><circle cx="10.5" cy="6.5" r=".5" fill="currentColor"></circle></svg> <span class="ml-badge">4</span> | Labels | Show or hide the cell meshes. Right-click for their opacity. |
-| <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="12" r="10"></circle></svg> <span class="ml-badge">5</span> | Points | Show or hide the points layer. |
 | <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="M2 12h20"></path><path d="M21 16v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3"></path><path d="M3 8V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3"></path></svg> | Cross-section | Slide a cut plane through the cube. |
 
 </div>
@@ -1801,7 +1865,7 @@ Press <kbd>I</kbd> or click <svg xmlns="http://www.w3.org/2000/svg" width="16" h
 <img class="ml-loop-poster" src="../../assets/tools/inspect-3d/loop-cross-section.dark.poster.webp" alt="The pointer drags the cut slider: a cross-section plane sweeps through the cube and back; cell outlines stay visible on the cut." width="960" height="600" loading="lazy">
 </figure>
 
-See [Synced traitlets](../api/landmarks.md#synced-traitlets) for Inspect fields, and [Constructor parameters](../api/landmarks.md#constructor-parameters) for `image=` / `shapes=` on `milume.peek`. With several 3D images, pass `image=` to pick one. Stores without per-slice cell polygons (e.g. Xenium / CosMx) open Inspect image-only, with no cells; 2D image plus polygon rendering is tracked in [#122](https://github.com/ckmah/milume/issues/122).
+See [Synced traitlets](../api/landmarks.md#synced-traitlets) for Inspect fields, and [Constructor parameters](../api/landmarks.md#constructor-parameters) for `image=`, `shapes=`, and `channels=` on `milume.peek`. With several 3D images, pass `image=` to pick one. Stores without per-slice cell polygons (e.g. Xenium / CosMx) open Inspect image-only, with no cells. The 2D map can draw a SpatialData tissue image under the scatter. Cell outlines are in the Inspect cube.
 
 Cell meshes run in an inline Web Worker. Strict notebook Content-Security-Policies must allow `worker-src blob:` (the defaults in JupyterLab and VS Code already do).
 

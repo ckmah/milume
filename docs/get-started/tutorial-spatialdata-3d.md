@@ -75,8 +75,8 @@ Click an empty area of the widget so it has keyboard focus, then press <kbd>I</k
 Use the cross-section sliders in the Inspect toolbar to move the cut plane. Saved inspect selections appear in the Selections list like lasso regions.
 
 <figure class="ml-hero ml-hero--still" markdown="0">
-<img class="ml-only-dark" src="../assets/tutorials/spatialdata-3d/still-inspect-cube.dark.png" alt="Inspect cube on Pyxa small: DAPI image and cell outline meshes with the Points layer off." loading="lazy">
-<img class="ml-only-light" src="../assets/tutorials/spatialdata-3d/still-inspect-cube.light.png" alt="Inspect cube on Pyxa small: DAPI image and cell outline meshes with the Points layer off." loading="lazy">
+<img class="ml-only-dark" src="../assets/tutorials/spatialdata-3d/still-inspect-cube.dark.png" alt="Inspect cube on Pyxa small: DAPI image and cell outline meshes." loading="lazy">
+<img class="ml-only-light" src="../assets/tutorials/spatialdata-3d/still-inspect-cube.light.png" alt="Inspect cube on Pyxa small: DAPI image and cell outline meshes." loading="lazy">
 </figure>
 
 ## 5. Enrichment on an Inspect selection

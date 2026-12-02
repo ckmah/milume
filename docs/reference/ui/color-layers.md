@@ -16,15 +16,16 @@ w.color  # obs column, gene, gene list, or obsm key (e.g. "X_pca")
 
 ## Color tabs
 
-The right panel has three pill tabs. They have no icons, so the table names each tab.
+The right panel pills are cat (when the data has category columns), num, genes, and embed. They have no icons, so the table names each tab.
 
 <div class="ml-controls" markdown>
 
 | | Tab | What it colors by |
 |---|---|---|
-| <span class="ml-badge">1</span> | category | An `obs` category column. Expand it (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>) to toggle single subcategories. |
-| <span class="ml-badge">2</span> | genes | Expression of the picked genes, with ridgeline densities and a blend legend. Pick genes in the field under the legend. |
-| <span class="ml-badge">3</span> | embed | An embedding (for example `X_pca`) mapped to RGB, with an RGB-cube legend. Choose the embedding from the dropdown. |
+| <span class="ml-badge">1</span> | cat | An `obs` category column, when the data has any. Expand it (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>) to toggle single subcategories. |
+| <span class="ml-badge">2</span> | num | A numeric `obs` column. |
+| <span class="ml-badge">3</span> | genes | Expression of the picked genes, with ridgeline densities and a blend legend. Pick genes in the field under the legend. |
+| <span class="ml-badge">4</span> | embed | An embedding (for example `X_pca`) mapped to RGB, with an RGB-cube legend. Choose the embedding from the dropdown. |
 
 </div>
 
@@ -86,7 +87,7 @@ The left panel lists every selection and landmark.
 
 </div>
 
-See [Methods](../api/landmarks.md#methods) for `set_color`, `set_raster_basis` and the rest.
+See [Methods](../api/landmarks.md#methods) for `set_raster_basis`, `set_render_mode`, and `w.color`.
 
 ## Related
 
