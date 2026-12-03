@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
@@ -478,6 +478,159 @@ test("verify wall-clock cap stops a hanging step and names it", async () => {
 test("check:widget-design-tokens rejects banned slate/cyan literals", () => {
   const r = run("check-widget-design-tokens.mjs", []);
   assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+const WRITER_GROUP = "pages-push-refs/heads/main";
+// Job names that are required checks on main (ruleset 25597767). A shared
+// concurrency group cancels older pending runs before any job starts.
+const REQUIRED_CHECK_JOBS = new Set([
+  "demo-pins",
+  "gate",
+  "e2e-scope",
+  "ci-legs",
+  "public-api",
+  "pr-hygiene",
+  "ui-pr-policy",
+  "agent-policy-tests",
+  "pages-ok",
+  "tests-ok",
+]);
+
+function workflowConcurrency(text) {
+  const head = text.slice(0, text.search(/^jobs:\s*$/m));
+  const block = head.match(/^concurrency:\n((?:  .*\n)*)/m);
+  if (!block) return null;
+  const group = block[1].match(/^  group:\s*(.*?)\s*$/m);
+  const cancel = block[1].match(/^  cancel-in-progress:\s*(.*?)\s*$/m);
+  return { group: group?.[1] ?? null, cancel: cancel?.[1] ?? null };
+}
+
+function workflowJobs(text) {
+  const jobs = [];
+  let current = null;
+  for (const line of text.slice(text.search(/^jobs:\s*$/m)).split("\n")) {
+    const name = line.match(/^  ([A-Za-z0-9_-]+):\s*$/);
+    if (name) {
+      if (current) jobs.push(current);
+      current = { name: name[1], lines: [] };
+    } else if (current) current.lines.push(line);
+  }
+  if (current) jobs.push(current);
+  return jobs;
+}
+
+function jobConcurrency(job) {
+  const text = `\n${job.lines.join("\n")}\n`;
+  const block = text.match(/\n    concurrency:\n((?:      .*\n)*)/);
+  if (!block) return null;
+  const group = block[1].match(/^      group:\s*(.*?)\s*$/m);
+  const cancel = block[1].match(/^      cancel-in-progress:\s*(.*?)\s*$/m);
+  return { group: group?.[1] ?? null, cancel: cancel?.[1] ?? null };
+}
+
+function groupForPullRequest(template, prNumber) {
+  if (!template.includes("github.event.pull_request.number")) return template;
+  return template.replace(/\$\{\{.*\}\}/, String(prNumber));
+}
+
+// GitHub keeps one running run and one pending run per group. A newer pending
+// run cancels the previous pending run. cancel-in-progress also cancels the
+// running run. The newest run in the group stays.
+function queueRuns(runs, cancelInProgress) {
+  const slots = new Map();
+  const dropped = [];
+  for (const run of runs) {
+    const slot = slots.get(run.group) ?? { running: null, pending: null };
+    if (slot.pending) {
+      dropped.push(slot.pending.id);
+      slot.pending = null;
+    }
+    if (slot.running && cancelInProgress) {
+      dropped.push(slot.running.id);
+      slot.running = null;
+    }
+    if (slot.running) slot.pending = run;
+    else slot.running = run;
+    slots.set(run.group, slot);
+  }
+  const kept = [];
+  for (const slot of slots.values()) {
+    if (slot.running) kept.push(slot.running.id);
+    if (slot.pending) kept.push(slot.pending.id);
+  }
+  return { kept, dropped };
+}
+
+test("pages-ok is not in the shared gh-pages concurrency group", () => {
+  const sameGroup = queueRuns(
+    [
+      { id: "busy", group: WRITER_GROUP },
+      { id: "508", group: WRITER_GROUP },
+      { id: "509", group: WRITER_GROUP },
+    ],
+    false,
+  );
+  assert.deepEqual(sameGroup.dropped, ["508"]);
+  assert.deepEqual(sameGroup.kept, ["busy", "509"]);
+
+  const workflows = readdirSync(join(repoRoot, ".github/workflows")).filter((name) => name.endsWith(".yml"));
+  const pages = readFileSync(join(repoRoot, ".github/workflows/pages.yml"), "utf8");
+  const pagesConc = workflowConcurrency(pages);
+  assert.ok(pagesConc, "pages.yml needs a per-PR concurrency group");
+  assert.equal(pagesConc.group, "pages-${{ github.event.pull_request.number || github.ref }}");
+  assert.equal(pagesConc.cancel, "${{ github.event_name == 'pull_request' }}");
+
+  const queued = queueRuns(
+    [
+      { id: "busy", group: groupForPullRequest(pagesConc.group, 508) },
+      { id: "508", group: groupForPullRequest(pagesConc.group, 508) },
+      { id: "509", group: groupForPullRequest(pagesConc.group, 509) },
+    ],
+    false,
+  );
+  assert.deepEqual(queued.dropped, []);
+  assert.ok(queued.kept.includes("508"));
+  assert.ok(queued.kept.includes("509"));
+
+  const samePr = queueRuns(
+    [
+      { id: "old-head", group: groupForPullRequest(pagesConc.group, 508) },
+      { id: "latest-head", group: groupForPullRequest(pagesConc.group, 508) },
+    ],
+    true,
+  );
+  assert.deepEqual(samePr.kept, ["latest-head"]);
+  assert.deepEqual(samePr.dropped, ["old-head"]);
+
+  const pagesJobs = workflowJobs(pages);
+  const pagesOk = pagesJobs.find((job) => job.name === "pages-ok");
+  assert.ok(pagesOk);
+  assert.match(pagesOk.lines.join("\n"), /needs:\s*\[paths, build\]/);
+  assert.match(pagesOk.lines.join("\n"), /if:\s*always\(\)/);
+  assert.equal(jobConcurrency(pagesOk), null);
+
+  for (const name of workflows) {
+    const text = readFileSync(join(repoRoot, ".github/workflows", name), "utf8");
+    const conc = workflowConcurrency(text);
+    const jobs = workflowJobs(text);
+    if (conc?.group === WRITER_GROUP) {
+      const gated = jobs.filter((job) => REQUIRED_CHECK_JOBS.has(job.name)).map((job) => job.name);
+      assert.deepEqual(gated, [], `${name} workflow concurrency ${WRITER_GROUP} gates ${gated.join(", ")}`);
+    }
+    for (const job of jobs) {
+      if (!job.lines.some((line) => line.includes("publish_gh_pages.sh"))) continue;
+      const lock = jobConcurrency(job);
+      assert.ok(lock, `${name}:${job.name} pushes gh-pages without a job concurrency group`);
+      assert.equal(lock.group, WRITER_GROUP, `${name}:${job.name}`);
+      assert.equal(lock.cancel, "false", `${name}:${job.name}`);
+      assert.equal(REQUIRED_CHECK_JOBS.has(job.name), false);
+    }
+    for (const job of jobs) {
+      if (!REQUIRED_CHECK_JOBS.has(job.name)) continue;
+      const lock = jobConcurrency(job);
+      if (lock) assert.notEqual(lock.group, WRITER_GROUP, `${name}:${job.name}`);
+    }
+  }
 });
 
 test("check:shot-spec: new or re-shot rows need a capture script or N/A: <reason>", () => {
