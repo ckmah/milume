@@ -12,11 +12,10 @@ permissions:
   contents: read
   actions: read
 
-# pages.yml (every trigger) and preview publish/remove/sweep
-# share this group. cancel-in-progress is false so one writer cannot cancel another.
+# Queue for the build and pages-ok. gh-pages writes lock on the publish jobs.
 concurrency:
-  group: pages-push-refs/heads/main
-  cancel-in-progress: false
+  group: pages-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   paths:
@@ -139,6 +138,9 @@ jobs:
   publish-site:
     needs: build
     if: github.event_name != 'pull_request' && needs.build.result == 'success'
+    concurrency:
+      group: pages-push-refs/heads/main
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -163,6 +165,9 @@ jobs:
       github.event_name == 'pull_request'
       && github.event.pull_request.head.repo.full_name == github.repository
       && needs.build.result == 'success'
+    concurrency:
+      group: pages-push-refs/heads/main
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: write
