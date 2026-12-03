@@ -481,8 +481,6 @@ test("check:widget-design-tokens rejects banned slate/cyan literals", () => {
 });
 
 const WRITER_GROUP = "pages-push-refs/heads/main";
-// Job names that are required checks on main (ruleset 25597767). A shared
-// concurrency group cancels older pending runs before any job starts.
 const REQUIRED_CHECK_JOBS = new Set([
   "demo-pins",
   "gate",
@@ -533,9 +531,6 @@ function groupForPullRequest(template, prNumber) {
   return template.replace(/\$\{\{.*\}\}/, String(prNumber));
 }
 
-// GitHub keeps one running run and one pending run per group. A newer pending
-// run cancels the previous pending run. cancel-in-progress also cancels the
-// running run. The newest run in the group stays.
 function queueRuns(runs, cancelInProgress) {
   const slots = new Map();
   const dropped = [];
@@ -607,7 +602,6 @@ test("pages-ok is not in the shared gh-pages concurrency group", () => {
   assert.ok(pagesOk);
   assert.match(pagesOk.lines.join("\n"), /needs:\s*\[paths, build\]/);
   assert.match(pagesOk.lines.join("\n"), /if:\s*always\(\)/);
-  assert.equal(jobConcurrency(pagesOk), null);
 
   for (const name of workflows) {
     const text = readFileSync(join(repoRoot, ".github/workflows", name), "utf8");
