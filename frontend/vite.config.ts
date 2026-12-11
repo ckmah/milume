@@ -24,6 +24,21 @@ const entries =
 const singleWidget = Object.keys(entries).length === 1;
 
 const devWidget = process.env.DEV_WIDGET;
+
+// The slider spec and the design-system harness each start a dev server.
+// Vite publishes optimized deps by renaming one `deps` directory. A second
+// server renaming that same directory answers the first page with
+// 504 Outdated Optimize Dep, and the page stays blank. Key the cache by port.
+function designSystemCacheName(argv: string[]): string {
+  let port: string | undefined;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--port") port = argv[i + 1];
+    else if (arg.startsWith("--port=")) port = arg.slice("--port=".length);
+  }
+  return port ? `design-system-${port}` : "design-system";
+}
+
 /** landmarks-volume harness data: toy (CI), xsmall/small (HF Pyxa), or colon A2 (local hero). */
 const volumeProfile =
   process.env.MILUME_VOLUME_PROFILE === "small"
@@ -174,7 +189,7 @@ export default defineConfig(({ command }) => {
         devWidget === "landmarks-volume"
           ? `landmarks-volume-${volumeProfile}`
           : devWidget === "design-system"
-            ? "design-system"
+            ? designSystemCacheName(process.argv)
             : (devWidget ?? "landmarks"),
       ),
       // Missing OME-Zarr keys must 404. SPA fallback serves index.html (200),
