@@ -18,7 +18,7 @@ Scientific workflows that use milume to explore and interact with spatial data. 
 
 ### [Comparing neighborhood niches](https://molab.marimo.io/github/ckmah/milume/blob/main/demos/recipes/squidpy_color.py)
 
-How do niche calls change with neighborhood size? Run Squidpy niches at two neighborhood settings, then color the map by each result to see which structure holds up.
+How do niche calls change with neighborhood size? Run Squidpy niches at three neighborhood sizes, then color the map by each result to see which structure holds up.
 
 [molab](https://molab.marimo.io/github/ckmah/milume/blob/main/demos/recipes/squidpy_color.py) · [Source](https://github.com/ckmah/milume/blob/main/demos/recipes/squidpy_color.py)
 

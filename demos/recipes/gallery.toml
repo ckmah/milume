@@ -5,7 +5,7 @@
 [[recipe]]
 slug = "squidpy_color"
 title = "Comparing neighborhood niches"
-blurb = "How do niche calls change with neighborhood size? Run Squidpy niches at two neighborhood settings, then color the map by each result to see which structure holds up."
+blurb = "How do niche calls change with neighborhood size? Run Squidpy niches at three neighborhood sizes, then color the map by each result to see which structure holds up."
 
 [[recipe]]
 slug = "squidpy_svg"
