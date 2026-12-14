@@ -6,4 +6,4 @@ Test workflows run only for pull requests that target `main`. Stacks land via th
 
 ## Docs recipes
 
-To add a marimo notebook that becomes a static docs recipe page plus a molab link, follow [Writing a recipe](docs/writing-a-recipe.md).
+A recipe is a marimo notebook in `demos/recipes/` plus a card on the Recipes gallery. Build the notebook, try it from a branch molab link, and let CI run it headless. Clarence runs it on molab by hand. Follow [Writing a recipe](docs/writing-a-recipe.md).

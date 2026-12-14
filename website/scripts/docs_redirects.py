@@ -55,7 +55,7 @@ def write_docs_redirects(site_root: Path, *, redirects_path: Path | None = None)
         target_index = to_dir / "index.html"
         if not target_index.is_file():
             raise SystemExit(
-                f"redirect target missing ({target_index}); run export-recipes before redirects"
+                f"redirect target missing ({target_index}); build the docs site before redirects"
             )
 
         canonical = urljoin(SITE_DOCS_URL, to_rel)

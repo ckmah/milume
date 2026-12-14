@@ -9,7 +9,6 @@ function isWidgetThemeRoot(el: HTMLElement): boolean {
   return (
     el.classList.contains("landmarks") ||
     el.classList.contains("milume-widget") ||
-    el.classList.contains("milume-recipe-studio-host") ||
     el.hasAttribute("data-theme") ||
     el.hasAttribute("data-mode") ||
     el.hasAttribute("data-md-color-scheme")
