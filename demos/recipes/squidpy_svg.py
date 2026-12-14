@@ -262,13 +262,13 @@ def intro(
     [Yan, Hua & Li (2025)](https://doi.org/10.1038/s41467-025-56080-w) sort spatially variable genes into kinds, including **overall** and **cell-type-specific**. You don't need a different method for each kind. You need one test, fed three different things.
     ///
 
-    We use one mouse ileum slice from [Xu et al. (2026)](https://doi.org/10.1016/j.chom.2026.01.018) (MERFISH, {n_cells} cells). All-cell and leftover scores use the {n_scored} genes detected in at least {floor} of all cells. Within a cell type, the floor is {floor} of the cells in that selection. The pooled enterocytes clear {n_within} genes.
+    We use one mouse ileum slice from [Xu et al. (2026)](https://doi.org/10.1016/j.chom.2026.01.018) (MERFISH, {n_cells} cells). All-cell and leftover scores use the {n_scored} genes detected in at least {floor} of all cells. Within a cell type, the floor is {floor} of the cells in that cell type. The pooled enterocytes clear {n_within} genes.
 
     The test is **Moran's I** ([Moran 1950](https://doi.org/10.2307/2332142), via [Squidpy](https://doi.org/10.1038/s41592-021-01346-7)). It asks whether neighboring cells have similar expression. Think of a seating chart. Moran's I is high when people who sit together wear the same color. We ask it three ways:
 
     1. **All cells.** Is the gene patterned anywhere?
     2. **Leftover expression.** Remove what each cell's own type and its spatial domain predict, then test what's left. The {n_domains} spatial domains are Squidpy neighborhood clusters on cell type, the same call as the niche recipe, labelled spatial domain. Positional labels such as Enterocyte (bottom), (mid), and (top) stay as Xu annotated them. Using domain as a covariate follows [Liu & Li (2026)](https://doi.org/10.1038/s41588-026-02813-6).
-    3. **One cell type.** Select the cell type in the widget before coloring a cell-type-specific gene. That selection is the context.
+    3. **One cell type.** Select the cell type in the widget before coloring a cell-type-specific gene. That cell type is the context.
 
     /// warning | Enterocyte subtypes are positions
     Xu et al. split enterocytes into bottom, mid and top by where they sit along the villus, not by an independent marker. Those labels already carry the villus gradient. When the leftover score regresses out cell type, it also regresses out position, so zonated genes like Apob lose most of their score by construction rather than because they lack a pattern. The same goes for testing within "Enterocyte (top)" alone: that slice covers only a thin band of the villus, so a gradient has little room to show. To see zonation, select all three enterocyte subtypes together, then color Apob.
@@ -317,9 +317,9 @@ def result(MIN_DETECT, adata, mo, np, plt, scores, w):
     color = str(w.color)
     gene = color if color in set(scores["gene"]) else None
     named = color if color in set(map(str, adata.var_names)) else None
-    selections = list(w.selections or [])
+    landmarks = [lm for lm in list(w.landmarks or []) if isinstance(lm, dict)]
     focused = str(w.selected_kind) == "type"
-    focus_names = list(w.get_obs_names("focus")) if focused else []
+    focus_names = list(w.cells_in("focus")) if focused else []
     keep_selected = None
     if focus_names:
         selected = adata[focus_names]
@@ -387,12 +387,11 @@ def result(MIN_DETECT, adata, mo, np, plt, scores, w):
     quiet = []
     if below_selection:
         blocks.append(mo.md(f"{named} is detected in under {MIN_DETECT:.0%} of the selected cells, so the within-type panel is omitted."))
-    elif named is not None and selections:
+    elif named is not None and landmarks:
         focus = set(focus_names) if focused else None
-        for sel in selections:
-            sel_id = str(sel["id"])
-            label = str(sel.get("name") or sel_id)
-            names = list(w.get_obs_names(sel_id))
+        for lm in landmarks:
+            label = str(lm.get("name") or lm.get("id"))
+            names = list(w.cells_in(label))
             if focus is not None:
                 names = [name for name in names if name in focus]
             sub, expr = _values(names)
@@ -415,7 +414,7 @@ def result(MIN_DETECT, adata, mo, np, plt, scores, w):
     for label in quiet:
         blocks.append(mo.md(f"{named} is not detected in {label}, so that panel is omitted."))
     if not blocks:
-        blocks.append(mo.md("Select a cell type in the widget, then color a gene. Draw a lasso to compare regions."))
+        blocks.append(mo.md("Select a cell type in the widget, then color a gene. Draw a landmark to compare regions."))
     mo.vstack(blocks) if len(blocks) > 1 else blocks[0]
     return
 

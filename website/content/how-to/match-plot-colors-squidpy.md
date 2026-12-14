@@ -4,7 +4,7 @@ Color the Landmarks map from Squidpy niche labels and reuse the same hex colors 
 
 ## Goal
 
-Run Squidpy neighborhood niches on a selection, assign `w.color` to the niche column Squidpy writes, and read colors back with `w.category_colors`.
+Run Squidpy neighborhood niches on a landmark, assign `w.color` to the niche column Squidpy writes, and read colors back with `w.category_colors`.
 
 ## Steps
 

@@ -1,5 +1,5 @@
 # Shot list for the prepared squidpy_svg page.
-# column: Landmarks color trait. selection_count: drawn selections.
+# column: Landmarks color trait. selection_count: drawn landmarks (legacy shot key).
 # view: `fit` is the bounds center at the engine fit zoom.
 recipe: squidpy_svg
 page: /docs/how-to/recipes/squidpy_svg/index.html
