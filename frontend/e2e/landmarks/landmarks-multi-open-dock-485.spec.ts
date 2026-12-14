@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { test } from "../fixtures";
 import { bootLandmarksHarness, getZoom, setModel, waitForEngine } from "../helpers";
 
-const SECTIONS = ["Selections", "Landmarks", "Layers"] as const;
+const SECTIONS = ["Neighborhoods", "Landmarks", "Layers"] as const;
 
 function header(page: Page, label: (typeof SECTIONS)[number]) {
   return page.getByTestId(`panel-section-${label.toLowerCase()}`);
@@ -52,13 +52,13 @@ test.describe("multi-open left dock (#485)", () => {
     await bootLandmarksHarness(page);
     for (const label of SECTIONS) await expectSection(page, label, true);
 
-    await header(page, "Selections").click();
-    await expectSection(page, "Selections", false);
+    await header(page, "Neighborhoods").click();
+    await expectSection(page, "Neighborhoods", false);
     await expectSection(page, "Landmarks", true);
     await expectSection(page, "Layers", true);
 
-    await header(page, "Selections").click();
-    await expectSection(page, "Selections", true);
+    await header(page, "Neighborhoods").click();
+    await expectSection(page, "Neighborhoods", true);
     await expectSection(page, "Landmarks", true);
     await expectSection(page, "Layers", true);
   });
@@ -71,7 +71,7 @@ test.describe("multi-open left dock (#485)", () => {
 
     await header(page, "Landmarks").click();
     await expectSection(page, "Landmarks", true);
-    await expectSection(page, "Selections", false);
+    await expectSection(page, "Neighborhoods", false);
     await expectSection(page, "Layers", false);
   });
 
@@ -86,7 +86,7 @@ test.describe("multi-open left dock (#485)", () => {
 
     await page.getByTestId("toggle-minimise-panels").click();
     await expect(page.locator(".milume-widget.landmarks")).not.toHaveClass(/landmarks--minimise/);
-    await expectSection(page, "Selections", true);
+    await expectSection(page, "Neighborhoods", true);
     await expectSection(page, "Landmarks", false);
     await expectSection(page, "Layers", true);
   });

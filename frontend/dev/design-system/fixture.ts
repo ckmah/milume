@@ -105,6 +105,7 @@ export function harnessModel(
     selected_index: -1,
     selected_type_indices: [],
     landmarks: [pointLandmark],
+    neighborhoods: [],
     selections: [selection],
     volume: {
       image_url: "fixture://image",
