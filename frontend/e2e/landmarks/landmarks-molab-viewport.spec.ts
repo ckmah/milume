@@ -69,15 +69,10 @@ test.describe("molab viewport stress (deferred layout, CSS scale)", () => {
       },
     });
     await expect
-      .poll(async () => ((await getModel(page, "selections")) as unknown[])?.length ?? 0)
+      .poll(async () => ((await getModel(page, "landmarks")) as { type?: string }[])?.length ?? 0)
       .toBeGreaterThan(0);
-    await expect
-      .poll(async () => {
-        const o = await page.evaluate(() =>
-          (window as any).__landmarksEngine.getNeighborhoodOverlay(),
-        );
-        return o.seedRoleCount as number;
-      })
-      .toBeGreaterThan(0);
+    const committed = ((await getModel(page, "landmarks")) as { type?: string; vertices?: unknown[] }[]).at(-1);
+    expect(committed?.type).toBe("shape");
+    expect(committed?.vertices?.length ?? 0).toBeGreaterThan(2);
   });
 });

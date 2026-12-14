@@ -28,11 +28,11 @@ test("cells visibility, micrometre diameter, image sliders, and scale bar", asyn
   });
   await stabilizeUi(page);
 
-  const selectionsHeader = page.getByTestId("panel-section-selections");
-  if (!(await selectionsHeader.getByRole("button", { name: "Collapse Selections" }).count())) {
-    await selectionsHeader.click();
+  const landmarksHeader = page.getByTestId("panel-section-landmarks");
+  if (!(await landmarksHeader.getByRole("button", { name: "Collapse Landmarks" }).count())) {
+    await landmarksHeader.click();
   }
-  const selectionMenu = page.getByTestId("selection-row").first().getByRole("button", { name: "Layer actions" });
+  const selectionMenu = page.getByTestId("landmark-row").first().getByRole("button", { name: "Layer actions" });
   const dock = page.locator(".landmarks__chrome-dock--left");
   const [selectionMenuBox, dockBox] = await Promise.all([
     selectionMenu.boundingBox(),

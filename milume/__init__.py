@@ -39,9 +39,8 @@ Main notebook entry point for interactive landmarks. Constructs
 Returns
 -------
 LandmarksWidget
-    Widget handle ``w``. Synced traitlets include ``w.selections`` and
-    ``w.landmarks``; join to ``adata`` with
-    `get_obs_names(region)`.
+    Widget handle ``w``. Landmarks and neighborhood rules on a SpatialData
+    are written into that object. Join cells with `cells_in(name)`.
 
 Examples
 --------

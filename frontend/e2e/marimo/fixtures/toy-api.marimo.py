@@ -7,7 +7,7 @@
 # ]
 # ///
 
-"""Python API e2e target: color, selections and the Inspect cube set from Python; a reactive cell reads them back."""
+"""Python API e2e target: color, a landmark and the Inspect cube set from Python; a reactive cell reads them back."""
 
 import marimo
 
@@ -38,7 +38,15 @@ def _(mo, peek, sdata):
     w = peek(sdata, color="cell_type")
     # Set from Python before display: must reach the browser model.
     w.color = "cell_id"
-    w.selections = [{"id": "api-sel", "point_indices": [0]}]
+    xy = sdata.tables["table"].obsm["spatial"]
+    w.landmarks = [{
+        "uid": "api-sel",
+        "id": "api-sel",
+        "name": "api-sel",
+        "type": "point",
+        "vertices": [[float(xy[0, 0]), float(xy[0, 1])]],
+        "buffer_width": 1e-3,
+    }]
     # Opens the Inspect cube at the volume centre (#215): the browser loads it over volume_get.
     w.inspect_open = True
     widget = mo.ui.anywidget(w)
@@ -55,7 +63,7 @@ def _(widget):
 def _(mo, w, widget):
     # Reading widget.value makes this cell re-run when the browser changes a trait.
     _ = widget.value
-    _n = len(w.get_obs_names("api-sel"))
+    _n = len(w.cells_in("api-sel"))
     mo.md(f"api-probe n={_n} color={w.color} inspect_open={w.inspect_open}")
     return
 

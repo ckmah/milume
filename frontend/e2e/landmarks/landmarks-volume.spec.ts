@@ -20,7 +20,7 @@ import {
  * hovers a window square, a press places it (a drag moves it) and the release
  * opens the immersive cube, which covers the map; Esc closes it. The Inspect
  * context bar drives the cube. The Inspect pill (top, in place of the tool
- * pill) holds Save, which keeps the window as an inspect Selection, and Exit. Because the map is covered while the cube is open, tests that move
+ * pill) holds Save, which keeps the window as a square landmark (`size_um` and `cut`), and Exit. Because the map is covered while the cube is open, tests that move
  * the window close the cube first (`moveWindow`). The cube's `data-*` mirrors are
  * read from its `.volume-cube__view` inside the Cube dialog.
  *
@@ -36,12 +36,27 @@ const inspectOpen = JSON.parse(
 const cubeWindow = (page: Page) => page.getByRole("dialog", { name: "Cube" });
 const preview = (page: Page) => page.getByTestId("inspect-preview");
 const cutOf = async (page: Page) => (await getModel(page, "volume_cut")) as number[];
-const selectionsOf = async (page: Page) => (await getModel(page, "selections")) as any[];
+/** Square landmarks saved from Inspect, with `window` derived from the vertices. */
+const inspectOf = async (page: Page) => {
+  const marks = ((await getModel(page, "landmarks")) as any[]).filter((lm) => typeof lm.size_um === "number");
+  return marks.map((lm) => {
+    const verts = (lm.vertices ?? []) as number[][];
+    const xs = verts.map((v) => v[0] ?? 0);
+    const ys = verts.map((v) => v[1] ?? 0);
+    const window = {
+      cx: xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0,
+      cy: ys.length ? (Math.min(...ys) + Math.max(...ys)) / 2 : 0,
+      size_um: lm.size_um as number,
+      cut: (lm.cut as number[]) ?? [],
+    };
+    return { ...lm, window };
+  });
+};
 /** The top pill while in Inspect (in place of the tool pill): Exit, the window's status, Save. */
 const inspectPill = (page: Page) => page.getByTestId("inspect-pill");
 
 const saveButton = (page: Page) => inspectPill(page).getByRole("button", { name: "Save window" });
-/** Inspect collapses the docks: reopen the left one (Selections) from its peek tab. It floats over the cube. */
+/** Inspect collapses the docks: reopen the left one from its peek tab. It floats over the cube. */
 async function openSelectionsDock(page: Page) {
   const left = page.locator(".landmarks__chrome-dock--left");
   if ((await left.getAttribute("data-collapsed")) === "true") {
@@ -49,8 +64,8 @@ async function openSelectionsDock(page: Page) {
   }
   await expect(left).toHaveAttribute("data-collapsed", "false");
 }
-/** The Selections panel's row for selection `index`. */
-const selectionRow = (page: Page, index: number) => page.getByTestId("selection-row").nth(index);
+/** The Landmarks panel's row for landmark `index`. */
+const selectionRow = (page: Page, index: number) => page.getByTestId("landmark-row").nth(index);
 /** The focused element, through shadow roots: its aria-label and whether it sits in `[data-testid=testId]`. */
 async function focused(page: Page, testId: string) {
   return page.evaluate((testId) => {
@@ -64,9 +79,9 @@ async function focused(page: Page, testId: string) {
 }
 /** Save the live window from the Inspect pill; the new entry's index (it is focused). */
 async function save(page: Page) {
-  const before = (await selectionsOf(page)).length;
+  const before = (await inspectOf(page)).length;
   await saveButton(page).click();
-  await expect.poll(async () => (await selectionsOf(page)).length).toBe(before + 1);
+  await expect.poll(async () => (await inspectOf(page)).length).toBe(before + 1);
   return Number(await getModel(page, "selected_index"));
 }
 const layerToggle = (page: Page, layer: "image" | "labels") =>
@@ -609,8 +624,8 @@ test.describe("Landmarks inspect cube", () => {
     expect(Number(await getModel(page, "inspect_cx"))).toBeGreaterThan(0);
     expect((await page.evaluate(() => (window as any).__landmarksEngine.getInspectOverlay())).placed).not.toBeNull();
     // A click only places the window: no selection, no Selections row.
-    expect(await selectionsOf(page)).toEqual([]);
-    await expect(page.getByTestId("selection-row")).toHaveCount(0);
+    expect(await inspectOf(page)).toEqual([]);
+    await expect(page.getByTestId("landmark-row")).toHaveCount(0);
 
     await page.keyboard.press("Escape");
     await expect(cubeWindow(page)).toHaveCount(0);
@@ -626,7 +641,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect(cubeWindow(page).locator(".volume-cube__view")).toHaveAttribute("data-refining", "false");
     expect(await placed()).toEqual([inspectOpen.inspect_cx, inspectOpen.inspect_cy]);
     // A click never happened: nothing was saved as a selection.
-    expect(await selectionsOf(page)).toEqual([]);
+    expect(await inspectOf(page)).toEqual([]);
 
     // `w.inspect_cx = …` moves the map's square and the open cube.
     await setModel(page, { inspect_cx: 100 });
@@ -762,102 +777,115 @@ test.describe("Landmarks inspect cube", () => {
     await expect(page.getByRole("toolbar", { name: "Drawing tools" })).toBeVisible();
   });
 
-  test("a saved inspect window is named by its top category and cell count", async ({ page }) => {
+  test("a saved inspect window is a square landmark named landmark 1", async ({ page }) => {
     await openCubeAtCentre(page);
     await page.getByTestId("inspect-pill").getByRole("button", { name: "Save window" }).click();
-    await expect.poll(async () => (await selectionsOf(page)).length).toBe(1);
-    // The default window holds all three toy cells; two are type1. The count is the
-    // selection's total members, the label the category with the most.
-    const [sel] = await selectionsOf(page);
-    expect(sel.id).toBe("type1 · 3");
-    // From the members themselves: the count is `point_indices.length`, the label
-    // the active categorical's most frequent code among them.
-    const majority = await page.evaluate(
-      ({ indices }) => {
-        const engine = (window as any).__landmarksEngine;
-        const model = (window as any).__landmarksModel;
-        const n = engine.getPoints().length;
-        const cols = model.get("_category_columns") as { name: string; labels: string[] }[];
-        const ci = cols.findIndex((c) => c.name === model.get("active_category"));
-        const bytes = Uint8Array.from(atob(model.get("_category_codes")), (ch) => ch.charCodeAt(0));
-        const codes = new Int32Array(bytes.buffer);
-        const counts = new Map<number, number>();
-        for (const i of indices) counts.set(codes[ci * n + i]!, (counts.get(codes[ci * n + i]!) ?? 0) + 1);
-        const [best] = [...counts].sort((a, b) => b[1] - a[1])[0]!;
-        return cols[ci]!.labels[best];
-      },
-      { indices: sel.point_indices as number[] },
-    );
-    expect(sel.id).toBe(`${majority} · ${sel.point_indices.length}`);
+    await expect.poll(async () => (await inspectOf(page)).length).toBe(1);
+    const [sel] = await inspectOf(page);
+    expect(sel.id).toBe("landmark 1");
+    expect(sel.type).toBe("shape");
+    expect(sel.vertices).toHaveLength(4);
+    expect(sel.size_um).toBe(Number(await getModel(page, "inspect_size_um")));
+    expect(sel.cut).toHaveLength(6);
   });
 
-  test("a name already taken gets a numeric suffix", async ({ page }) => {
-    await setModel(page, { selections: [{ id: "type1 · 3", type: "points", point_indices: [0, 1, 2] }] });
+  test("a landmark id already taken takes the next number", async ({ page }) => {
+    await setModel(page, {
+      landmarks: [
+        {
+          id: "landmark 1",
+          name: "landmark 1",
+          uid: "seed",
+          type: "shape",
+          size_um: 10,
+          vertices: [
+            [0, 0],
+            [10, 0],
+            [10, 10],
+            [0, 10],
+          ],
+          cut: [0, 1, 0, 1, 0, 1],
+        },
+      ],
+    });
     await openCubeAtCentre(page);
     expect(await save(page)).toBe(1);
-    expect((await selectionsOf(page)).map((s) => s.id)).toEqual(["type1 · 3", "type1 · 3 (2)"]);
+    expect((await inspectOf(page)).map((s) => s.id)).toEqual(["landmark 1", "landmark 2"]);
   });
 
-  test("there is no history strip; the saved window is a Selections row with a thumbnail", async ({ page }) => {
+  test("there is no history strip; the saved window is a Landmarks row", async ({ page }) => {
     await openCubeAtCentre(page);
     await page.getByTestId("inspect-pill").getByRole("button", { name: "Save window" }).click();
-    await expect.poll(async () => (await selectionsOf(page)).length).toBe(1);
+    await expect.poll(async () => (await inspectOf(page)).length).toBe(1);
     await expect(cubeWindow(page).getByLabel("Inspect history")).toHaveCount(0);
     await openSelectionsDock(page);
-    const row = page.getByTestId("selection-row").first();
+    const row = page.getByTestId("landmark-row").first();
     await expect(row).toBeVisible();
-    await expect(row.getByTestId("selection-thumb")).toBeVisible();
+    await expect(row).toContainText("landmark 1");
   });
 
-  test("hovering a selection row shows its count, window and category bars", async ({ page }) => {
+  test("a saved landmark keeps its size and cut", async ({ page }) => {
     await openCubeAtCentre(page);
     await page.getByTestId("inspect-pill").getByRole("button", { name: "Save window" }).click();
-    await expect.poll(async () => (await selectionsOf(page)).length).toBe(1);
+    await expect.poll(async () => (await inspectOf(page)).length).toBe(1);
     await openSelectionsDock(page);
-    await page.getByTestId("selection-row").first().hover();
-    const card = page.getByTestId("selection-card");
-    await expect(card).toBeVisible();
-    await expect(card).toContainText("3 cells");
-    await expect(card).toContainText("µm");
-    await expect(card.getByTestId("selection-card-bar").first()).toBeVisible();
-    // A cut through the whole stack is no depth cut; a Z cut shows its range.
-    await expect(card).not.toContainText("Depth");
-    const [sel] = await selectionsOf(page);
+    await expect(page.getByTestId("landmark-row").first()).toContainText("landmark 1");
+    const [sel] = await inspectOf(page);
     expect(sel.window.cut).toHaveLength(6);
     const cut = [...sel.window.cut];
     cut[4] = 10;
     cut[5] = 40;
-    await setModel(page, { selections: [{ ...sel, window: { ...sel.window, cut } }] });
-    await expect(card).toContainText("Depth 10–40 µm");
+    const { window: _window, ...stored } = sel;
+    await setModel(page, { landmarks: [{ ...stored, cut }] });
+    await expect.poll(async () => (await inspectOf(page))[0].cut.slice(4)).toEqual([10, 40]);
   });
 
-  test("a lasso row's hover card gives its cells' extent in µm", async ({ page }) => {
-    await setModel(page, { selections: [{ id: "picked", type: "points", point_indices: [0, 2] }] });
-    await openSelectionsDock(page);
-    await selectionRow(page, 0).hover();
-    const card = page.getByTestId("selection-card");
-    await expect(card).toContainText("2 cells");
-    const text = (await card.textContent()) ?? "";
-    const m = text.match(/x (-?\d+)–(-?\d+) · y (-?\d+)–(-?\d+) µm/);
-    expect(m).not.toBeNull();
+  test("a shape landmark stores the square around two cells", async ({ page }) => {
     const pts = await page.evaluate(() => (window as any).__landmarksEngine.getPoints() as [number, number][]);
     const [a, b] = [pts[0]!, pts[2]!];
-    const want = [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1])];
-    m!.slice(1).forEach((v, i) => expect(Math.abs(Number(v) - want[i]!)).toBeLessThanOrEqual(1));
+    const minX = Math.min(a[0], b[0]);
+    const maxX = Math.max(a[0], b[0]);
+    const minY = Math.min(a[1], b[1]);
+    const maxY = Math.max(a[1], b[1]);
+    await setModel(page, {
+      landmarks: [
+        {
+          id: "picked",
+          name: "picked",
+          uid: "picked",
+          type: "shape",
+          vertices: [
+            [minX, minY],
+            [maxX, minY],
+            [maxX, maxY],
+            [minX, maxY],
+          ],
+        },
+      ],
+    });
+    await openSelectionsDock(page);
+    await expect(selectionRow(page, 0)).toContainText("picked");
+    const [lm] = (await getModel(page, "landmarks")) as { vertices: number[][] }[];
+    const xs = lm.vertices.map((v) => v[0]!);
+    const ys = lm.vertices.map((v) => v[1]!);
+    expect(Math.min(...xs)).toBeCloseTo(minX);
+    expect(Math.max(...xs)).toBeCloseTo(maxX);
+    expect(Math.min(...ys)).toBeCloseTo(minY);
+    expect(Math.max(...ys)).toBeCloseTo(maxY);
   });
 
   test("clicking an inspect row restores its window and opens the cube", async ({ page }) => {
     await reloadWith(page, "window=100");
     const box = await openCubeAtCentre(page);
     await page.getByTestId("inspect-pill").getByRole("button", { name: "Save window" }).click();
-    await expect.poll(async () => (await selectionsOf(page)).length).toBe(1);
-    const saved = (await selectionsOf(page))[0].window;
+    await expect.poll(async () => (await inspectOf(page)).length).toBe(1);
+    const saved = (await inspectOf(page))[0].window;
     await moveWindow(page, box, [0.3, 0.3], [0.35, 0.3]);
     // One Esc closes the cube and leaves Inspect; the row click re-enters it.
     await page.keyboard.press("Escape");
     await expect(inspectPill(page)).toHaveCount(0);
     await openSelectionsDock(page);
-    await page.getByTestId("selection-row").first().click();
+    await page.getByTestId("landmark-row").first().click();
     await expect(cubeWindow(page)).toBeVisible();
     await expect.poll(async () => Number(await getModel(page, "inspect_cx"))).toBe(saved.cx);
   });
@@ -1101,18 +1129,21 @@ test.describe("Landmarks inspect cube", () => {
     const at = await screenAt(page, box, [230, 150]);
     await page.mouse.click(at.x, at.y);
     await expect(cubeWindow(page)).toBeVisible();
-    expect(await selectionsOf(page)).toEqual([]);
+    expect(await inspectOf(page)).toEqual([]);
     // Python seeds a committed Z cut; the Save gesture is what is under test.
     const z1 = 40;
     await setModel(page, { volume_cut: [0, 256, 0, 256, 0, z1] });
     await expect.poll(async () => (await cutOf(page))[5]).toBe(z1);
 
     expect(await save(page)).toBe(0);
-    const [sel] = await selectionsOf(page);
-    expect(sel.type).toBe("inspect");
+    const [sel] = await inspectOf(page);
+    expect(sel.type).toBe("shape");
+    expect(sel.size_um).toBe(300);
     const cx = Number(await getModel(page, "inspect_cx"));
     const cy = Number(await getModel(page, "inspect_cy"));
-    expect(sel.window).toEqual({ cx, cy, size_um: 300, cut: await cutOf(page) });
+    expect(sel.window.cx).toBeCloseTo(cx);
+    expect(sel.window.cy).toBeCloseTo(cy);
+    expect(sel.window).toMatchObject({ size_um: 300, cut: await cutOf(page) });
     expect(sel.window.cut[5]).toBe(z1);
     const inside = await page.evaluate((w) => {
       const pts = (window as any).__landmarksEngine.getPoints() as [number, number][];
@@ -1121,14 +1152,13 @@ test.describe("Landmarks inspect cube", () => {
       );
     }, sel.window);
     expect(inside).toHaveLength(2);
-    expect([...sel.point_indices].sort()).toEqual(inside.sort());
-    expect(await getModel(page, "selected_kind")).toBe("selection");
+    expect(await getModel(page, "selected_kind")).toBe("landmark");
     expect(await getModel(page, "selected_index")).toBe(0);
     expect((await page.evaluate(() => (window as any).__inspectEvents as any[])).at(-1)).toEqual({
       type: "commit",
       index: 0,
     });
-    // The new entry's Selections row is the current one.
+    // The new landmark row is the current one.
     await expect(selectionRow(page, 0)).toHaveAttribute("aria-current", "true");
   });
 
@@ -1136,15 +1166,15 @@ test.describe("Landmarks inspect cube", () => {
     await reloadWith(page, "window=100");
     await openCubeAtCentre(page);
     const cx0 = Number(await getModel(page, "inspect_cx"));
-    const rows = page.getByTestId("selection-row");
+    const rows = page.getByTestId("landmark-row");
     // A click only opens the dock.
-    expect(await selectionsOf(page)).toEqual([]);
+    expect(await inspectOf(page)).toEqual([]);
     await expect(saveButton(page)).toBeEnabled();
     await expect(saveButton(page)).toHaveText("Save");
     await expect(saveButton(page)).toHaveAttribute("data-saved", "false");
 
     await saveButton(page).click();
-    await expect.poll(async () => (await selectionsOf(page)).length).toBe(1);
+    await expect.poll(async () => (await inspectOf(page)).length).toBe(1);
     await expect(rows).toHaveCount(1);
     await expect(saveButton(page)).toHaveText("Saved");
     await expect(saveButton(page)).toBeDisabled();
@@ -1163,7 +1193,7 @@ test.describe("Landmarks inspect cube", () => {
     await openSelectionsDock(page);
     await selectionRow(page, 0).click();
     await expect(saveButton(page)).toHaveText("Saved");
-    expect(await selectionsOf(page)).toHaveLength(2);
+    expect(await inspectOf(page)).toHaveLength(2);
   });
 
   test("Save right after a move stores the new window's cut", async ({ page }) => {
@@ -1190,7 +1220,7 @@ test.describe("Landmarks inspect cube", () => {
       at("mouseup", 0.56, 0);
       (document.querySelector('[aria-label="Save window"]') as HTMLButtonElement).click();
     }, box);
-    const [sel] = await selectionsOf(page);
+    const [sel] = await inspectOf(page);
     expect(sel.window.cx).toBeGreaterThan(cx0);
     expect(sel.window.cut[0]).toBe(0); // open: the volume's edge
     expect(sel.window.cut[1]).toBeCloseTo(sel.window.cx + size / 2 - trim, 3);
@@ -1210,7 +1240,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect.poll(async () => page.evaluate(() => (window as any).__landmarksModel?.get("inspect_cx"))).toBe(nextCx);
     await expect(saveButton(page)).toBeEnabled();
     const index = await save(page);
-    const sel = (await selectionsOf(page))[index];
+    const sel = (await inspectOf(page))[index];
     expect(sel.window.cx).toBe(nextCx);
     expect(sel.window.cy).toBe(cy0);
   });
@@ -1218,13 +1248,13 @@ test.describe("Landmarks inspect cube", () => {
   test("presses move the live window, never a saved entry", async ({ page }) => {
     const box = await openCubeAtCentre(page);
     expect(await save(page)).toBe(0);
-    const saved = (await selectionsOf(page))[0];
+    const saved = (await inspectOf(page))[0];
     // A drag starting inside the saved (focused) square moves only the live window.
     await moveWindow(page, box, [0.5, 0.5], [0.56, 0.52]);
     await expect.poll(async () => Number(await getModel(page, "inspect_cx"))).toBeGreaterThan(saved.window.cx);
     await moveWindow(page, box, [0.3, 0.4], [0.3, 0.4]);
     await page.waitForTimeout(600); // past the cut's settle commit: nothing may reach the entry
-    expect(await selectionsOf(page)).toEqual([saved]);
+    expect(await inspectOf(page)).toEqual([saved]);
   });
 
   test("a release over the chrome ends the press; Esc, a lost release or blur end it too", async ({ page }) => {
@@ -1252,7 +1282,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect(cubeWindow(page)).toBeVisible();
     await page.mouse.move(overChrome.x - 40, overChrome.y + 30, { steps: 3 });
     expect(await cx()).toBe(released);
-    expect(await selectionsOf(page)).toEqual([]);
+    expect(await inspectOf(page)).toEqual([]);
 
     // Esc between press and release: later moves drag nothing, and the cube does not open.
     await page.keyboard.press("Escape");
@@ -2265,20 +2295,19 @@ test.describe("Landmarks inspect cube", () => {
     expect(chunkRequests).toEqual([]);
   });
 
-  test("deleting an inspect selection removes its row; the last one closes the dock", async ({ page }) => {
+  test("deleting an inspect landmark removes its row; the last one closes the cube", async ({ page }) => {
     await openCubeAtCentre(page);
     expect(await save(page)).toBe(0);
     await openSelectionsDock(page);
-    const rows = page.getByTestId("selection-row");
+    const rows = page.getByTestId("landmark-row");
     await expect(rows).toHaveCount(1);
-    // Once refined, the row carries a snapshot of the cube.
-    await expect(selectionRow(page, 0).getByTestId("selection-thumb")).toBeVisible();
-    await setModel(page, { selections: [], selected_kind: "", selected_index: -1 });
+    await expect(selectionRow(page, 0)).toContainText("landmark 1");
+    await setModel(page, { landmarks: [], selected_kind: "", selected_index: -1 });
     await expect(rows).toHaveCount(0);
     await expect(cubeWindow(page)).toHaveCount(0);
   });
 
-  test("a row gets its thumbnail when Save lands after the cube has settled", async ({ page }) => {
+  test("a saved landmark row shows its name after the cube has settled", async ({ page }) => {
     await openCubeAtCentre(page);
     const view = cubeWindow(page).locator(".volume-cube__view");
     await expect(view).toHaveAttribute("data-refining", "false");
@@ -2286,41 +2315,33 @@ test.describe("Landmarks inspect cube", () => {
     await page.waitForTimeout(1500); // settle: past the cube's last frame, so Save cannot ride on one
     expect(await save(page)).toBe(0);
     await openSelectionsDock(page);
-    await expect(selectionRow(page, 0).getByTestId("selection-thumb")).toBeVisible();
+    await expect(selectionRow(page, 0)).toContainText("landmark 1");
+    expect((await inspectOf(page))[0].size_um).toBeGreaterThan(0);
   });
 
-  test("a row's snapshot follows its entry: a reused id re-snapshots", async ({ page }) => {
-    // A 100 µm window, so two places show different parts of the toy volume.
+  test("a second save at a new place stores a different centre and reuses the id", async ({ page }) => {
     await reloadWith(page, "window=100");
-    // No active categorical, so a new entry is "inspect 1" whatever it holds (named by
-    // category, two different windows would not share an id).
     await setModel(page, { active_category: "" });
     const box = await openCubeAtCentre(page);
     const view = cubeWindow(page).locator(".volume-cube__view");
     await expect(view).toHaveAttribute("data-refining", "false");
     await expect(view).toHaveAttribute("data-pan", "0,0");
-    await page.waitForTimeout(1200); // past SNAPSHOT_SETTLE_MS
     expect(await save(page)).toBe(0);
-    expect((await selectionsOf(page))[0].id).toBe("inspect 1");
-    await page.waitForTimeout(1200);
-    const before = await selectionRow(page, 0).getByTestId("selection-thumb").getAttribute("src");
-    expect(before).toBeTruthy();
-    const id = (await selectionsOf(page))[0].id;
+    const first = (await inspectOf(page))[0];
+    expect(first.id).toBe("landmark 1");
 
-    // Delete it, then save a new entry elsewhere under the same (reused) id.
-    await setModel(page, { selections: [], selected_kind: "", selected_index: -1 });
+    await setModel(page, { landmarks: [], selected_kind: "", selected_index: -1 });
     await expect(cubeWindow(page)).toHaveCount(0);
     await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.3);
     await expect(cubeWindow(page)).toBeVisible();
     await expect(view).toHaveAttribute("data-refining", "false");
     await expect(view).toHaveAttribute("data-pan", "0,0");
-    await page.waitForTimeout(1200);
     expect(await save(page)).toBe(0);
-    expect((await selectionsOf(page))[0].id).toBe(id);
+    const second = (await inspectOf(page))[0];
+    expect(second.id).toBe(first.id);
+    expect(second.window.cx).not.toBeCloseTo(first.window.cx);
     await openSelectionsDock(page);
-    const thumb = selectionRow(page, 0).getByTestId("selection-thumb");
-    await expect(thumb).toBeVisible();
-    await expect.poll(async () => await thumb.getAttribute("src")).not.toBe(before);
+    await expect(selectionRow(page, 0)).toContainText("landmark 1");
   });
 
   test("hover shows a live coarse preview that slides without refetching", async ({ page }) => {

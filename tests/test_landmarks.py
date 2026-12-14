@@ -37,26 +37,41 @@ def test_constructor_rejects_missing_or_empty_adata():
 
 
 @pytest.mark.parametrize(
-    ("selection", "expected"),
+    ("landmark", "expected"),
     [
-        ({"type": "polygon", "vertices": SQUARE}, ["c0"]),
-        ({"type": "rectangle", "cx": 0.0, "cy": 0.0, "width": 1.0, "height": 1.0, "angle": 0.0}, ["c0"]),
-        # Promoted neighbourhoods freeze membership: indices win over a hull that misses.
-        ({"type": "points", "point_indices": [0, 2], "vertices": [[10, 10], [11, 10], [11, 11]]}, ["c0", "c2"]),
+        ({"type": "shape", "vertices": SQUARE}, ["c0"]),
+        (
+            {
+                "type": "shape",
+                "vertices": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]],
+            },
+            ["c0"],
+        ),
     ],
-    ids=["polygon", "rectangle", "point_indices"],
+    ids=["polygon", "square"],
 )
-def test_get_obs_names_by_selection_shape(selection, expected):
+def test_cells_in_shape_landmark(landmark, expected):
     adata = adata_xy([0.0, 2.0, 2.0], [0.0, 2.0, 0.0])
     w = LandmarksWidget(adata)
-    w.selections = [{"id": "s", **selection}]
-    names = w.get_obs_names("s")
+    w.landmarks = [{"uid": "s", "name": "s", "id": "s", **landmark}]
+    names = w.cells_in("s")
     assert isinstance(names, pd.Index)
     assert list(names) == expected
     with pytest.raises(KeyError, match="missing"):
-        w.get_obs_names("missing")
+        w.cells_in("missing")
     with pytest.raises(KeyError):
-        w.get_obs_names("all")
+        w.cells_in("all")
+
+
+def test_assigning_selections_warns_and_becomes_a_shape_landmark():
+    adata = adata_xy([0.0, 2.0, 2.0], [0.0, 2.0, 0.0])
+    w = LandmarksWidget(adata)
+    with pytest.warns(DeprecationWarning, match="LandmarksWidget.selections"):
+        w.selections = [{"id": "s", "type": "polygon", "vertices": SQUARE}]
+    assert w.selections == []
+    assert w.landmarks[-1]["type"] == "shape"
+    with pytest.warns(DeprecationWarning, match="cells_in"):
+        assert list(w.get_obs_names("s")) == ["c0"]
 
 
 def test_select_type_resets_union_from_python():
@@ -140,21 +155,20 @@ def test_browser_sync_remove_one_group_set_state():
     assert w.selected_type_indices == [1]
 
 
-def test_focus_region_follows_focused_selection():
+def test_focus_region_follows_focused_landmark():
     adata = adata_xy([0.0, 2.0, 2.0], [0.0, 2.0, 0.0])
     w = LandmarksWidget(adata)
-    w.selections = [
-        {"id": "s0", "type": "points", "point_indices": [0]},
-        {"id": "s1", "type": "points", "point_indices": [1, 2]},
+    w.landmarks = [
+        {"uid": "s0", "name": "s0", "id": "s0", "type": "point", "vertices": [[0.0, 0.0]], "buffer_width": 0.1},
+        {"uid": "s1", "name": "s1", "id": "s1", "type": "point", "vertices": [[2.0, 2.0]], "buffer_width": 0.1},
     ]
-    w.selected_kind = "selection"
+    w.selected_kind = "landmark"
     w.selected_index = 0
-    assert list(w.get_obs_names("focus")) == ["c0"]
+    assert list(w.cells_in("focus")) == ["c0"]
     w.selected_index = 1
-    assert set(w.get_obs_names("focus")) == {"c1", "c2"}
-    assert list(w.get_obs_names("focus")) == list(w.get_obs_names("s1"))
+    assert list(w.cells_in("focus")) == ["c1"]
     w.selected_kind = ""
-    assert w.get_obs_names("focus").empty
+    assert w.cells_in("focus").empty
 
 
 def test_focus_region_is_type_union():
@@ -167,9 +181,9 @@ def test_focus_region_is_type_union():
     w.selected_kind = "type"
     w.selected_index = 0
     w.selected_type_indices = [0]
-    assert list(w.get_obs_names("focus")) == ["c0", "c2"]
+    assert list(w.cells_in("focus")) == ["c0", "c2"]
     w.selected_type_indices = [0, 1]
-    assert set(w.get_obs_names("focus")) == {"c0", "c1", "c2", "c3"}
+    assert set(w.cells_in("focus")) == {"c0", "c1", "c2", "c3"}
 
 
 def test_category_colors_match_the_legend():
@@ -190,11 +204,18 @@ def test_peek_builds_a_landmarks_widget():
     assert isinstance(w, LandmarksWidget)
 
 
-def test_hidden_selection_still_returns_its_cells():
+def test_hidden_landmark_still_returns_its_cells():
     adata = adata_xy([0.0, 2.0, 2.0], [0.0, 2.0, 0.0])
     w = LandmarksWidget(adata)
-    w.selections = [{"id": "s", "type": "points", "point_indices": [0, 2], "hidden": True}]
-    assert list(w.get_obs_names("s")) == ["c0", "c2"]
-    w.selected_kind = "selection"
+    w.landmarks = [{
+        "uid": "s",
+        "name": "s",
+        "id": "s",
+        "type": "shape",
+        "vertices": [[-1.0, -1.0], [3.0, -1.0], [3.0, 1.0], [-1.0, 1.0]],
+        "hidden": True,
+    }]
+    assert set(w.cells_in("s")) == {"c0", "c2"}
+    w.selected_kind = "landmark"
     w.selected_index = 0
-    assert list(w.get_obs_names("focus")) == ["c0", "c2"]
+    assert set(w.cells_in("focus")) == {"c0", "c2"}

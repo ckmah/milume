@@ -29,6 +29,7 @@ _TRAIT_RECORD = {
     "color": "trait ColorSpec",
     "active_category": "deprecated trait Unicode",
     "active_genes": "deprecated trait List",
+    "selections": "deprecated trait List",
 }
 
 

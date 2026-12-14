@@ -60,20 +60,22 @@ def test_rendering_controls_are_not_constructor_kwargs():
         LandmarksWidget(adata, point_size=2.0)
 
 
-def test_selection_membership_is_written_to_obs_by_name():
+def test_landmark_membership_is_joined_by_obs_name():
     from milume import LandmarksWidget
 
     adata = _adata()
     w = LandmarksWidget(adata, color="cell_type")
-    w.selections = [
+    w.landmarks = [
         {
+            "uid": "selection-1",
+            "name": "selection 1",
             "id": "selection 1",
-            "type": "polygon",
+            "type": "shape",
             "vertices": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]],
         }
     ]
-    assert list(w.get_obs_names("selection 1")) == ["c0"]
-    adata.obs["in_sel"] = adata.obs_names.isin(w.get_obs_names("selection 1"))
+    assert list(w.cells_in("selection 1")) == ["c0"]
+    adata.obs["in_sel"] = adata.obs_names.isin(w.cells_in("selection 1"))
     assert adata.obs["in_sel"].tolist() == [True, False, False, False]
 
 
@@ -86,19 +88,21 @@ def test_integer_coordinates_are_accepted():
     np.testing.assert_array_equal(w._data_x, adata.obsm["spatial"][:, 0])
 
 
-def test_get_obs_names_needs_no_table():
+def test_cells_in_needs_no_spatialdata_table():
     from milume import LandmarksWidget
 
     adata = _adata()
     w = LandmarksWidget(adata, color="cell_type")
-    w.selections = [
+    w.landmarks = [
         {
+            "uid": "selection-1",
+            "name": "selection 1",
             "id": "selection 1",
-            "type": "polygon",
+            "type": "shape",
             "vertices": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]],
         }
     ]
-    assert list(w.get_obs_names("selection 1")) == ["c0"]
+    assert list(w.cells_in("selection 1")) == ["c0"]
 
 
 def test_write_obs_joins_scores_by_obs_name():

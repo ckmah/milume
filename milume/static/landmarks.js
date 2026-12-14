@@ -4239,9 +4239,8 @@ export function mountEngine({
   }
 
   /**
-   * Save the placed window as a new inspect Selection (a fixed snapshot of the
-   * window, its cut and the points in the square) and focus it. Returns its
-   * index, or null without a placed window or a 3D image.
+   * Save the placed window as a square shape landmark with size_um and cut.
+   * Returns its index, or null without a placed window or a 3D image.
    */
   function saveInspect() {
     if (!volumeWindow || !inspectHasVolume()) return null;
@@ -4249,19 +4248,31 @@ export function mountEngine({
     const raw = model.get("volume_cut");
     const cut =
       Array.isArray(raw) && raw.length === 6 && raw.every((v) => typeof v === "number") ? [...raw] : [];
-    const selections = [...(model.get("selections") || [])];
-    const members = inspectMemberIndices(cx, cy, size);
-    selections.push(
-      withHood({
-        id: selectionName(members, "inspect", selections),
-        type: "inspect",
-        point_indices: members,
-        window: { cx, cy, size_um: size, cut },
-      }),
-    );
-    const index = selections.length - 1;
-    model.set("selections", selections);
-    model.set("selected_kind", "selection");
+    const half = size / 2;
+    const landmarks = [...(model.get("landmarks") || [])];
+    const name = nextLandmarkId(landmarks);
+    landmarks.push({
+      uid: newUid(),
+      id: name,
+      name,
+      type: "shape",
+      vertices: [
+        [cx - half, cy - half],
+        [cx + half, cy - half],
+        [cx + half, cy + half],
+        [cx - half, cy + half],
+      ],
+      line_style: "solid",
+      color: COLORS[landmarks.length % COLORS.length],
+      tension: 0,
+      buffer_width: 0,
+      buffer_side: "both",
+      size_um: size,
+      cut,
+    });
+    const index = landmarks.length - 1;
+    setLandmarks(model, landmarks);
+    model.set("selected_kind", "landmark");
     model.set("selected_index", index);
     model.save_changes();
     emitInspect({ type: "commit", index });
@@ -4925,7 +4936,11 @@ export function mountEngine({
   function cellLayerFocus() {
     const kind = model.get("selected_kind");
     const index = model.get("selected_index");
-    if (kind === "type" || kind === "selection") return { kind, index };
+    if (kind === "type" || kind === "selection" || kind === "neighborhood") return { kind, index };
+    if (kind === "landmark") {
+      const lm = (model.get("landmarks") || [])[index];
+      if (lm && lm.neighborhood === "knn") return { kind, index };
+    }
     return null;
   }
 
@@ -4945,6 +4960,8 @@ export function mountEngine({
       model.get("type_neighborhoods") || [],
       legendLabels(model) || [],
       model.get("active_category") || "",
+      model.get("landmarks") || [],
+      model.get("neighborhoods") || [],
     );
   }
 
@@ -4996,25 +5013,63 @@ export function mountEngine({
     return out;
   }
 
-  /** Commit a drawn region as indices-only (no durable geometry). */
-  function commitPointSelection(tempGeom) {
-    const pts = getPointsData();
-    const indices = selectionMemberIndices(
-      { ...tempGeom, point_indices: undefined, hidden: false },
-      pts,
-    );
-    if (!indices.length) return false;
-    const selections = [...(model.get("selections") || [])];
-    selections.push(
-      withHood({
-        id: selectionName(indices, "selection", selections),
-        type: "points",
-        point_indices: indices,
-      }),
-    );
-    model.set("selections", selections);
-    model.set("selected_kind", "selection");
-    model.set("selected_index", selections.length - 1);
+  function newUid() {
+    return globalThis.crypto?.randomUUID?.() || `uid-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }
+
+  function shapeVerticesFromGeom(tempGeom) {
+    if (tempGeom.type === "polygon" || tempGeom.type === "lasso") {
+      return (tempGeom.vertices || []).map((v) => [Number(v[0]), Number(v[1])]);
+    }
+    if (tempGeom.type === "rectangle") {
+      const hw = Number(tempGeom.width) / 2;
+      const hh = Number(tempGeom.height) / 2;
+      const cx = Number(tempGeom.cx);
+      const cy = Number(tempGeom.cy);
+      return [
+        [cx - hw, cy - hh],
+        [cx + hw, cy - hh],
+        [cx + hw, cy + hh],
+        [cx - hw, cy + hh],
+      ];
+    }
+    if (tempGeom.type === "ellipse") {
+      const cx = Number(tempGeom.cx);
+      const cy = Number(tempGeom.cy);
+      const rx = Number(tempGeom.rx);
+      const ry = Number(tempGeom.ry);
+      const out = [];
+      for (let i = 0; i < 64; i++) {
+        const t = (2 * Math.PI * i) / 64;
+        out.push([cx + rx * Math.cos(t), cy + ry * Math.sin(t)]);
+      }
+      return out;
+    }
+    return [];
+  }
+
+  /** Lasso, polygon, rectangle and ellipse become a shape landmark. */
+  function commitShapeLandmark(tempGeom, extra) {
+    const vertices = shapeVerticesFromGeom(tempGeom);
+    if (vertices.length < 3) return false;
+    const landmarks = [...(model.get("landmarks") || [])];
+    const name = nextLandmarkId(landmarks);
+    landmarks.push({
+      uid: newUid(),
+      id: name,
+      name,
+      type: "shape",
+      vertices,
+      line_style: "solid",
+      color: COLORS[landmarks.length % COLORS.length],
+      tension: 0,
+      buffer_width: model.get("default_buffer_width") ?? 0,
+      buffer_side: DEFAULT_BUFFER_SIDE,
+      ...(extra || {}),
+    });
+    setLandmarks(model, landmarks);
+    model.set("selected_kind", "landmark");
+    model.set("selected_index", landmarks.length - 1);
     resetToSelectMode();
     model.save_changes();
     return true;
@@ -5038,119 +5093,103 @@ export function mountEngine({
       const sel = (model.get("selections") || [])[focus.index];
       return selectionMemberIndices(sel || {}, pts);
     }
+    if (focus.kind === "landmark") {
+      return landmarkMemberIndices((model.get("landmarks") || [])[focus.index], pts);
+    }
+    if (focus.kind === "neighborhood") {
+      const rule = (model.get("neighborhoods") || [])[focus.index];
+      if (!rule || !rule.seeds) return [];
+      if (rule.seeds.kind === "landmark") {
+        const uid = String(rule.seeds.uid || "");
+        const lm = (model.get("landmarks") || []).find(
+          (item) => String(item.uid || "") === uid || String(item.id || "") === uid,
+        );
+        return landmarkMemberIndices(lm, pts);
+      }
+      if (rule.seeds.kind === "cell_type") {
+        const labels = legendLabels(model) || [];
+        const want = new Set((rule.seeds.categories || []).map(String));
+        const codes = new Set();
+        labels.forEach((label, i) => {
+          if (want.has(String(label))) codes.add(i);
+        });
+        return pts.reduce((acc, _p, i) => {
+          if (codes.has(categoryCodeAt(i))) acc.push(i);
+          return acc;
+        }, []);
+      }
+    }
     return [];
   }
 
-  /** Client-side promote: freeze seed∪neighbors into a points selection. */
+  function landmarkMemberIndices(lm, pts) {
+    if (!lm || lm.hidden) return [];
+    if (lm.type === "point") {
+      const v = (lm.vertices || [])[0];
+      if (!v) return [];
+      const radius = Number(lm.buffer_width) > 0 ? Number(lm.buffer_width) : 1;
+      const r2 = radius * radius;
+      const out = [];
+      for (let i = 0; i < pts.length; i++) {
+        const dx = pts[i].x - v[0];
+        const dy = pts[i].y - v[1];
+        if (dx * dx + dy * dy <= r2) out.push(i);
+      }
+      return out;
+    }
+    if (lm.type === "shape") {
+      return selectionMemberIndices({ type: "polygon", vertices: lm.vertices, hidden: false }, pts);
+    }
+    return [];
+  }
+
+  /** Save the live kNN or radius rule. Landmark seeds stay kNN. */
   function promoteNeighborhoodClient() {
     const focus = cellLayerFocus();
-    if (!focus) return;
+    if (!focus || focus.kind === "neighborhood") return;
     const hood = neighborhoodFor(focus);
-    if (!hood || hood.neighborhood === "off") return;
-    const pts = getPointsData();
-    const seeds = seedIndicesFor(focus);
-    if (!seeds.length) return;
-    if (!spatialIndex) refreshSpatialIndex();
-    const k = Math.min(Number(hood.neighborhood_k) || 12, maxNeighborhoodK());
-    let r = Number(hood.neighborhood_radius) || 0;
-    const rMax = maxNeighborhoodRadius();
-    if (rMax > 0) r = Math.min(r, rMax);
-    const result = queryNeighbors(spatialIndex, pts, seeds, {
-      mode: hood.neighborhood,
-      k,
-      radius: r,
-      edges: false,
-    });
-    const seen = new Set(seeds);
-    for (const j of result.neighbors) seen.add(j);
-    const point_indices = Array.from(seen).sort((a, b) => a - b);
-    if (!point_indices.length) return;
-    const selections = [...(model.get("selections") || [])];
-    let label;
+    if (!hood || (hood.neighborhood !== "knn" && hood.neighborhood !== "radius")) return;
+    let seeds = null;
+    let mode = hood.neighborhood;
     if (focus.kind === "type") {
       const labels = legendLabels(model) || [];
       const typeIx = typeFocusIndices(model);
       const names = (typeIx.length ? typeIx : [focus.index])
         .map((ti) => String(labels[ti] || ""))
         .filter(Boolean);
-      label = names.length > 1 ? names.join("+") : names[0] || "type";
+      if (!names.length) return;
+      seeds = {
+        kind: "cell_type",
+        column: model.get("active_category") || "",
+        categories: names,
+      };
+    } else if (focus.kind === "landmark") {
+      const lm = (model.get("landmarks") || [])[focus.index];
+      if (!lm) return;
+      mode = "knn";
+      seeds = { kind: "landmark", uid: String(lm.uid || lm.id || "") };
     } else {
-      label = String(selections[focus.index]?.id || "selection");
+      return;
     }
-    selections.push(
-      withHood({
-        id: selectionName(point_indices, "selection", selections),
-        type: "points",
-        point_indices,
-        neighborhood: "off",
-        label: `neighborhood:${label}`,
-      }),
-    );
-    model.set("selections", selections);
-    model.set("selected_kind", "selection");
-    model.set("selected_index", selections.length - 1);
+    const rules = [...(model.get("neighborhoods") || [])];
+    const name = `neighborhood ${rules.length + 1}`;
+    rules.push({
+      uid: newUid(),
+      name,
+      seeds,
+      mode,
+      k: Math.min(Number(hood.neighborhood_k) || 12, maxNeighborhoodK()),
+      r: Number(hood.neighborhood_radius) || 0,
+    });
+    model.set("neighborhoods", rules);
+    model.set("selected_kind", "neighborhood");
+    model.set("selected_index", rules.length - 1);
     model.save_changes();
     setDeckLayers();
   }
 
-  /** Client-side promote: points inside the focused landmark's buffer → selection. */
-  function promoteBufferClient() {
-    const focus = landmarkFocus();
-    if (!focus) return;
-    const landmarks = model.get("landmarks") || [];
-    const lm = landmarks[focus.index];
-    if (!lm) return;
-    const width = Number(lm.buffer_width || 0);
-    if (!(width > 0)) return;
-    const pts = getPointsData();
-    const point_indices = [];
-    if (lm.type === "point") {
-      const v = (lm.vertices || [])[0];
-      if (!v) return;
-      const r2 = width * width;
-      for (let i = 0; i < pts.length; i++) {
-        const dx = pts[i].x - v[0];
-        const dy = pts[i].y - v[1];
-        if (dx * dx + dy * dy <= r2) point_indices.push(i);
-      }
-    } else {
-      const poly = bufferPolygonData(lm);
-      if (!poly) return;
-      if (Array.isArray(poly) && poly[0] && poly[0].outer) {
-        for (let i = 0; i < pts.length; i++) {
-          if (pointInBufferPolys(pts[i], poly)) point_indices.push(i);
-        }
-      } else if (poly.length >= 3) {
-        const ring = poly.map((p) => [p.x, p.y]);
-        for (let i = 0; i < pts.length; i++) {
-          if (pointInRing(pts[i], ring)) point_indices.push(i);
-        }
-      }
-    }
-    if (!point_indices.length) return;
-    pushLandmarkUndo();
-    const selections = [...(model.get("selections") || [])];
-    selections.push(
-      withHood({
-        id: selectionName(point_indices, "selection", selections),
-        type: "points",
-        point_indices,
-        neighborhood: "off",
-        label: `buffer:${String(lm.id || "landmark")}`,
-      }),
-    );
-    model.set("selections", selections);
-    // The buffer has been promoted to a selection; reset it so the source
-    // landmark's corridor doesn't linger as a duplicate visual.
-    setLandmarks(
-      model,
-      landmarks.map((item, i) => (i === focus.index ? { ...item, buffer_width: 0 } : item)),
-    );
-    model.set("selected_kind", "selection");
-    model.set("selected_index", selections.length - 1);
-    model.save_changes();
-    setDeckLayers();
-  }
+  /** Buffer promotion is gone. A landmark's cells are its shape or its buffer. */
+  function promoteBufferClient() {}
 
   /**
    * Remap a baked distance field to the visible soft-gradient canvas for current r.
@@ -5457,7 +5496,7 @@ export function mountEngine({
       return;
     }
     if (currentMode === "polygon") {
-      commitPointSelection({
+      commitShapeLandmark({
         type: "polygon",
         vertices: draft.map((p) => [p.x, p.y]),
       });
@@ -5469,8 +5508,11 @@ export function mountEngine({
       return;
     }
     const landmarks = [...(model.get("landmarks") || [])];
+    const name = nextLandmarkId(landmarks);
     const item = {
-      id: nextLandmarkId(landmarks),
+      uid: newUid(),
+      id: name,
+      name,
       type: currentMode,
       vertices: draft.map((p) => [p.x, p.y]),
       line_style: "solid",
@@ -5981,7 +6023,7 @@ export function mountEngine({
         if (!last || last.px !== pt.px || last.py !== pt.py) lassoPath.push(pt);
       }
       if (shouldCommitLasso(lassoPath)) {
-        commitPointSelection({
+        commitShapeLandmark({
           type: "lasso",
           vertices: lassoPath.map((p) => [p.x, p.y]),
         });
@@ -5999,7 +6041,7 @@ export function mountEngine({
         const height = Math.abs(b.y - a.y);
         if (width > 1e-6 && height > 1e-6) {
           if (currentMode === "rectangle") {
-            commitPointSelection({
+            commitShapeLandmark({
               type: "rectangle",
               cx,
               cy,
@@ -6008,7 +6050,7 @@ export function mountEngine({
               angle: 0,
             });
           } else {
-            commitPointSelection({
+            commitShapeLandmark({
               type: "ellipse",
               cx,
               cy,
@@ -6041,8 +6083,11 @@ export function mountEngine({
     // Point: place at mouseup position (not mousedown).
     if (currentMode === "point") {
       const landmarks = [...(model.get("landmarks") || [])];
+      const name = nextLandmarkId(landmarks);
       const item = {
-        id: nextLandmarkId(landmarks),
+        uid: newUid(),
+        id: name,
+        name,
         type: "point",
         vertices: [[pt.x, pt.y]],
         line_style: "solid",

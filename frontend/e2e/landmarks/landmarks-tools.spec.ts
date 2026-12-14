@@ -80,7 +80,7 @@ test.describe("LandmarksWidget tool completeness", () => {
     await page.mouse.up();
   }
 
-  test("point buffer promotes contained points to a selection", async ({
+  test("point buffer stays on the landmark and can seed a kNN neighborhood", async ({
     page,
   }) => {
     const { xMin, spanX, yMin, spanY } = await bounds(page);
@@ -104,27 +104,25 @@ test.describe("LandmarksWidget tool completeness", () => {
       selections: [],
     });
 
-    await page.getByTestId("promote-buffer").click();
-    await expect.poll(async () => (await selections(page)).length).toBe(1);
-    expect((await selections(page))[0].point_indices.length).toBeGreaterThan(0);
-    // Named by its top category and size ("<label> · <n>"), the harness having an active categorical.
-    const promoted = (await selections(page))[0];
-    expect(promoted.id).toMatch(new RegExp(` · ${promoted.point_indices.length}$`));
-    // The buffer is consumed by the promote.
-    expect((await landmarks(page))[0].buffer_width).toBe(0);
+    await expect(page.getByTestId("promote-buffer")).toHaveCount(0);
+    expect((await landmarks(page))[0].buffer_width).toBe(buffer);
+    await page.getByTestId("context-hood-knn-mode").click();
+    await page.getByTestId("promote-neighborhood").click();
+    await expect.poll(async () => ((await getModel(page, "neighborhoods")) as any[]).length).toBe(1);
+    const rule = ((await getModel(page, "neighborhoods")) as any[])[0];
+    expect(rule.seeds.kind).toBe("landmark");
+    expect(rule.mode).toBe("knn");
+    expect((await landmarks(page))[0].buffer_width).toBe(buffer);
   });
 
-  test("shape buffer side (out/in/both) shapes the promoted selection", async ({
-    page,
-  }) => {
+  test("shape buffer side stays on the landmark", async ({ page }) => {
     const { xMin, spanX, yMin, spanY } = await bounds(page);
     const tri = [
       [xMin + spanX * 0.35, yMin + spanY * 0.25],
       [xMin + spanX * 0.55, yMin + spanY * 0.25],
       [xMin + spanX * 0.45, yMin + spanY * 0.45],
     ];
-
-    async function promoteCount(side: string) {
+    for (const side of ["out", "in", "both"]) {
       await setModel(page, {
         landmarks: [
           {
@@ -142,20 +140,10 @@ test.describe("LandmarksWidget tool completeness", () => {
         selected_index: 0,
         selections: [],
       });
-      await page.getByTestId("promote-buffer").click();
-      await expect.poll(async () => (await selections(page)).length).toBe(1);
-      return (await selections(page))[0].point_indices.length as number;
+      expect((await landmarks(page))[0].buffer_side).toBe(side);
+      expect(await selections(page)).toEqual([]);
+      await expect(page.getByTestId("promote-buffer")).toHaveCount(0);
     }
-
-    const outCount = await promoteCount("out");
-    const inCount = await promoteCount("in");
-    const bothCount = await promoteCount("both");
-
-    // "both" spans the full [-width, +width] corridor, so it is a superset of
-    // (or equal to) either single-sided corridor for a convex shape.
-    expect(bothCount).toBeGreaterThanOrEqual(inCount);
-    expect(bothCount).toBeGreaterThanOrEqual(outCount);
-    expect(bothCount).toBeGreaterThan(0);
   });
 
   test("reverse and convert the selected landmark from the context toolbar", async ({

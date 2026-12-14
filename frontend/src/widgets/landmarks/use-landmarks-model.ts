@@ -9,6 +9,7 @@ import type {
   GeneColumn,
   GeneScaleMode,
   LandmarkItem,
+  NeighborhoodRule,
   SelectionItem,
   TypeNeighborhood,
 } from "./helpers";
@@ -18,12 +19,14 @@ import {
   applyActiveCategory,
   clearRasterQuery as clearRasterQueryTrait,
   deleteLandmark as deleteLandmarkTrait,
+  deleteNeighborhood as deleteNeighborhoodTrait,
   deleteSelection as deleteSelectionTrait,
   duplicateLandmark as duplicateLandmarkTrait,
   neighborhoodFor,
   patchLandmark as patchLandmarkTrait,
   patchNeighborhood as patchNeighborhoodTrait,
   renameLandmark as renameLandmarkTrait,
+  renameNeighborhood as renameNeighborhoodTrait,
   renameSelection as renameSelectionTrait,
   promoteBufferToSelection as promoteBufferToSelectionTrait,
   promoteNeighborhoodToSelection as promoteNeighborhoodToSelectionTrait,
@@ -106,6 +109,7 @@ export type LandmarksState = {
   mode: string;
   selections: SelectionItem[];
   landmarks: LandmarkItem[];
+  neighborhoods: NeighborhoodRule[];
   selected_kind: string;
   selected_index: number;
   selected_type_indices: number[];
@@ -166,6 +170,7 @@ const MODEL_KEYS: (keyof LandmarksState)[] = [
   "mode",
   "selections",
   "landmarks",
+  "neighborhoods",
   "selected_kind",
   "selected_index",
   "selected_type_indices",
@@ -270,9 +275,11 @@ export type LandmarksModel = Omit<LandmarksState, "color"> & {
   patchNeighborhood(patch: Record<string, unknown>): void;
   patchLandmark(patch: Record<string, unknown>): void;
   deleteSelection(index: number): void;
+  deleteNeighborhood(index: number): void;
   deleteLandmark(index: number): void;
   duplicateLandmark(index: number): void;
   renameSelection(index: number, name: string): void;
+  renameNeighborhood(index: number, name: string): void;
   renameLandmark(index: number, name: string): void;
   toggleLandmarkHidden(index: number): void;
   toggleSelectionHidden(index: number): void;
@@ -359,6 +366,7 @@ export function useLandmarksModel(model: AnyModel): LandmarksModel {
 
   return {
     ...state,
+    neighborhoods: state.neighborhoods ?? [],
     color,
     category_columns,
     category_codes,
@@ -438,6 +446,15 @@ export function useLandmarksModel(model: AnyModel): LandmarksModel {
         state.selected_index,
       );
     },
+    deleteNeighborhood(index) {
+      deleteNeighborhoodTrait(
+        model,
+        index,
+        state.neighborhoods,
+        state.selected_kind,
+        state.selected_index,
+      );
+    },
     deleteLandmark(index) {
       deleteLandmarkTrait(
         model,
@@ -452,6 +469,9 @@ export function useLandmarksModel(model: AnyModel): LandmarksModel {
     },
     renameSelection(index, name) {
       renameSelectionTrait(model, index, name, state.selections);
+    },
+    renameNeighborhood(index, name) {
+      renameNeighborhoodTrait(model, index, name, state.neighborhoods);
     },
     renameLandmark(index, name) {
       renameLandmarkTrait(model, index, name, state.landmarks);
@@ -586,6 +606,8 @@ export function useLandmarksModel(model: AnyModel): LandmarksModel {
         state.type_neighborhoods,
         legend_labels,
         active_category,
+        state.landmarks,
+        state.neighborhoods,
       );
     },
     selectedLandmark() {

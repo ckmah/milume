@@ -376,13 +376,13 @@ test.describe("LandmarksWidget", () => {
     await expect(page.getByTestId("context-inspect-no-volume")).toHaveText(
       "No 3D image: build the widget from a SpatialData with a 3D image",
     );
-    const before = await getModel(page, "selections");
+    const before = await getModel(page, "landmarks");
     const box = await canvasBox(page);
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
     await expect.poll(async () => getModel(page, "inspect_cx")).not.toBeNull();
     await expect(page.getByRole("dialog", { name: "Cube" })).toHaveCount(0);
     // Placement only: no inspect selection is committed.
-    expect(await getModel(page, "selections")).toEqual(before);
+    expect(await getModel(page, "landmarks")).toEqual(before);
     // The Inspect pill (armed: no cube to open) stands in for the tool pill; Exit leaves Inspect.
     const pill = page.getByTestId("inspect-pill");
     await expect(pill).toHaveAttribute("data-state", "armed");
@@ -454,18 +454,12 @@ test.describe("LandmarksWidget", () => {
     const dx = (x1 - x0) * 0.35;
     const dy = (y1 - y0) * 0.35;
     await setModel(page, {
-      selected_kind: "selection",
+      selected_kind: "type",
       selected_index: 0,
-      selections: [
+      type_neighborhoods: [
         {
-          id: "lasso-1",
-          type: "polygon",
-          vertices: [
-            [mx - dx, my - dy],
-            [mx + dx, my - dy],
-            [mx + dx, my + dy],
-            [mx - dx, my + dy],
-          ],
+          id: "Cortex",
+          column: "region",
           neighborhood: "knn",
           neighborhood_k: 4,
         },
@@ -477,14 +471,14 @@ test.describe("LandmarksWidget", () => {
       "aria-checked",
       "true",
     );
-    const selections = async () => (await getModel(page, "selections")) as any[];
+    const rules = async () => (await getModel(page, "neighborhoods")) as any[];
     await page.getByTestId("promote-neighborhood").click();
-    // The seeds plus their neighbours become a new, focused point selection.
-    await expect.poll(async () => (await selections()).length).toBe(2);
-    const promoted = (await selections())[1];
-    expect(promoted.type).toBe("points");
-    expect(promoted.point_indices.length).toBeGreaterThan(0);
-    expect(await getModel(page, "selected_index")).toBe(1);
+    await expect.poll(async () => (await rules()).length).toBe(1);
+    const promoted = (await rules())[0];
+    expect(promoted.seeds.kind).toBe("cell_type");
+    expect(promoted.mode).toBe("knn");
+    expect(promoted.k).toBe(4);
+    expect(await getModel(page, "selected_kind")).toBe("neighborhood");
   });
 
   test("toolbar: interaction order, lasso and landmark dropdowns, cube icon", async ({ page }) => {
@@ -599,7 +593,7 @@ test.describe("LandmarksWidget", () => {
     const box = await canvasBox(page);
     const target = () =>
       page.evaluate(() => (window as any).__landmarksEngine.getViewState()?.target as number[]);
-    const selectionCount = async () => ((await getModel(page, "selections")) as unknown[]).length;
+    const selectionCount = () => landmarkCount(page);
     const cx = box.x + box.width * 0.5;
     const cy = box.y + box.height * 0.5;
     const drag = async () => {
@@ -632,10 +626,10 @@ test.describe("LandmarksWidget", () => {
     expect(await target()).toEqual(settled);
   });
 
-  test("lasso stroke commits a selection; survives deck picking-canvas mouseleave", async ({
+  test("lasso stroke commits a shape landmark; survives deck picking-canvas mouseleave", async ({
     page,
   }) => {
-    const before = ((await getModel(page, "selections")) as unknown[]).length;
+    const before = await landmarkCount(page);
     await page.getByRole("button", { name: /Lasso/i }).click();
     await expect.poll(() => getModel(page, "mode")).toBe("lasso");
     const box = await canvasBox(page);
@@ -647,17 +641,16 @@ test.describe("LandmarksWidget", () => {
         });
       },
     });
-    await expect.poll(async () => ((await getModel(page, "selections")) as unknown[]).length).toBeGreaterThan(
-      before,
-    );
-    const sel = ((await getModel(page, "selections")) as { point_indices: number[] }[]).at(-1);
-    expect(sel?.point_indices?.length ?? 0).toBeGreaterThan(0);
+    await expect.poll(() => landmarkCount(page)).toBeGreaterThan(before);
+    const sel = await lastLandmark(page);
+    expect(sel?.type).toBe("shape");
+    expect(sel?.vertices?.length ?? 0).toBeGreaterThan(2);
   });
 
   test("lasso stroke survives picking-canvas mouseleave with foreign relatedTarget", async ({
     page,
   }) => {
-    const before = ((await getModel(page, "selections")) as unknown[]).length;
+    const before = await landmarkCount(page);
     await page.getByRole("button", { name: /Lasso/i }).click();
     const box = await canvasBox(page);
     await drawLassoStroke(page, box, {
@@ -675,17 +668,16 @@ test.describe("LandmarksWidget", () => {
         });
       },
     });
-    await expect.poll(async () => ((await getModel(page, "selections")) as unknown[]).length).toBeGreaterThan(
-      before,
-    );
-    const sel = ((await getModel(page, "selections")) as { point_indices: number[] }[]).at(-1);
-    expect(sel?.point_indices?.length ?? 0).toBeGreaterThan(0);
+    await expect.poll(() => landmarkCount(page)).toBeGreaterThan(before);
+    const sel = await lastLandmark(page);
+    expect(sel?.type).toBe("shape");
+    expect(sel?.vertices?.length ?? 0).toBeGreaterThan(2);
   });
 
   test("lasso stroke survives mouseleave when relatedTarget is the anywidget shadow host", async ({
     page,
   }) => {
-    const before = ((await getModel(page, "selections")) as unknown[]).length;
+    const before = await landmarkCount(page);
     await page.getByRole("button", { name: /Lasso/i }).click();
     const box = await canvasBox(page);
     await drawLassoStroke(page, box, {
@@ -707,22 +699,19 @@ test.describe("LandmarksWidget", () => {
         });
       },
     });
-    await expect.poll(async () => ((await getModel(page, "selections")) as unknown[]).length).toBeGreaterThan(
-      before,
-    );
+    await expect.poll(() => landmarkCount(page)).toBeGreaterThan(before);
   });
 
-  test("fast lasso drag commits a selection (not treated as a click)", async ({ page }) => {
-    const before = ((await getModel(page, "selections")) as unknown[]).length;
+  test("fast lasso drag commits a shape landmark (not treated as a click)", async ({ page }) => {
+    const before = await landmarkCount(page);
     await page.getByRole("button", { name: /Lasso/i }).click();
     await expect.poll(() => getModel(page, "mode")).toBe("lasso");
     const box = await canvasBox(page);
     await drawLassoStrokeFast(page, box);
-    await expect.poll(async () => ((await getModel(page, "selections")) as unknown[]).length).toBeGreaterThan(
-      before,
-    );
-    const sel = ((await getModel(page, "selections")) as { point_indices: number[] }[]).at(-1);
-    expect(sel?.point_indices?.length ?? 0).toBeGreaterThan(0);
+    await expect.poll(() => landmarkCount(page)).toBeGreaterThan(before);
+    const sel = await lastLandmark(page);
+    expect(sel?.type).toBe("shape");
+    expect(sel?.vertices?.length ?? 0).toBeGreaterThan(2);
     if (process.env.E2E_PR_EVIDENCE === "1") {
       await page.locator(".landmarks").first().screenshot({
         path: "/opt/cursor/artifacts/fast-lasso-after.png",
@@ -737,15 +726,14 @@ test.describe("LandmarksWidget", () => {
       root.style.transform = "scale(0.82)";
       root.style.transformOrigin = "top left";
     });
-    const before = ((await getModel(page, "selections")) as unknown[]).length;
+    const before = await landmarkCount(page);
     await page.getByRole("button", { name: /Lasso/i }).click();
     const box = await canvasBox(page);
     await drawLassoStroke(page, box, { inset: 0.18 });
-    await expect.poll(async () => ((await getModel(page, "selections")) as unknown[]).length).toBeGreaterThan(
-      before,
-    );
-    const sel = ((await getModel(page, "selections")) as { point_indices: number[] }[]).at(-1);
-    expect(sel?.point_indices?.length ?? 0).toBeGreaterThan(0);
+    await expect.poll(() => landmarkCount(page)).toBeGreaterThan(before);
+    const sel = await lastLandmark(page);
+    expect(sel?.type).toBe("shape");
+    expect(sel?.vertices?.length ?? 0).toBeGreaterThan(2);
   });
 
   test("rulers: labels sit on the data and follow a pan; a grid line at every tick above the map", async ({

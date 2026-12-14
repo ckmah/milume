@@ -8,19 +8,26 @@ import { getModel, onCi, setModelFromBrowser, waitForLandmarksWidget } from "./h
  * No UI gestures: traits are set from Python, or written to the model directly.
  */
 test.describe("marimo kernel — Python API", () => {
-  test("color and selections set in Python sync, and get_obs_names re-runs reactively", async ({ page }) => {
+  test("color and a landmark set in Python sync, and cells_in re-runs reactively", async ({ page }) => {
     test.slow(onCi(), "marimo kernel boot");
     await page.goto("/", { waitUntil: "domcontentloaded", timeout: 120_000 });
     await waitForLandmarksWidget(page);
 
     await expect.poll(() => getModel(page, "color")).toBe("cell_id");
     await expect
-      .poll(async () => ((await getModel(page, "selections")) as { id: string }[]).map((s) => s.id))
+      .poll(async () => ((await getModel(page, "landmarks")) as { name: string }[]).map((s) => s.name))
       .toEqual(["api-sel"]);
     await expect(page.getByText(/api-probe n=1 color=cell_id inspect_open=True/)).toBeVisible();
 
-    await setModelFromBrowser(page, { selections: [{ id: "api-sel", point_indices: [0, 1, 2] }] });
-    await expect(page.getByText(/api-probe n=3 color=cell_id inspect_open=True/)).toBeVisible({
+    const grown = await page.evaluate(() => {
+      const model = (window as any).__landmarksModel;
+      const [lm] = model.get("landmarks");
+      model.set("landmarks", [{ ...lm, buffer_width: 1e6 }]);
+      model.save_changes();
+      return true;
+    });
+    expect(grown).toBe(true);
+    await expect(page.getByText(/api-probe n=[2-9]\d* color=cell_id inspect_open=True/)).toBeVisible({
       timeout: onCi() ? 120_000 : 30_000,
     });
   });

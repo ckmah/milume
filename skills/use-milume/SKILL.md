@@ -3,7 +3,7 @@ name: use-milume
 description: >-
   Drive milume's LandmarksWidget from Python in a notebook: open it with
   milume.peek, recolour with w.color, read the cells in a region with
-  w.get_obs_names, match plot colours with category_colors, write
+  w.cells_in, match plot colours with category_colors, write
   landmarks to or from a GeoDataFrame / SpatialData, and open, move or close
   the 3D Inspect cube. Use when an agent writes
   notebook code against milume (AnnData or SpatialData spatial omics).
@@ -55,21 +55,25 @@ w.color = "cell_type"  # an obs column: categorical palette
 
 ## Cells in a region
 
-Selections are drawn in the browser; each has an `id` in `w.selections`. You
-can also write one from Python:
+A landmark or neighborhood is a named annotation. `w.cells_in(name)` returns
+the obs names inside it. A shape landmark is the polygon. A neighborhood is a
+saved rule, recalculated when you call `cells_in`.
 
 ```python
-w.selections = [
-    {"id": "crypt", "type": "rectangle", "cx": 50.0, "cy": 50.0,
-     "width": 40.0, "height": 40.0, "angle": 0.0},
+w.landmarks = [
+    {"id": "crypt", "name": "crypt", "type": "shape",
+     "vertices": [[30.0, 30.0], [70.0, 30.0], [70.0, 70.0], [30.0, 70.0]]},
 ]
-cells = w.get_obs_names("crypt")              # pd.Index of obs_names
+cells = w.cells_in("crypt")                   # pd.Index of obs_names
 adata.obs["in_crypt"] = adata.obs_names.isin(cells)
-focused = w.get_obs_names("focus")            # the focused selection or category groups
+focused = w.cells_in("focus")                 # the focused landmark, neighborhood, or category groups
 ```
 
-- `get_obs_names(region)` needs a selection id or `"focus"`. An unknown id
-  raises `KeyError`. A hidden selection still returns its cells.
+- `cells_in(name)` needs a landmark or neighborhood name (or its uid), or
+  `"focus"`. An unknown name raises `KeyError`. A hidden landmark still
+  returns its cells.
+- `w.selections` and `w.get_obs_names` warn and forward to landmarks and
+  `cells_in` through 3.0.
 - For every cell use `adata.obs_names`; there is no `"all"`.
 - Join by `obs_names`, never by position.
 
@@ -93,8 +97,8 @@ w.landmarks = geodataframe_to_landmarks(gdf)
 
 - Control points live in the JSON `vertices` column; `geometry` is a GIS proxy.
   Round-trip through these two functions, not through `geometry`.
-- The widget never writes SpatialData. Save with `sdata["landmarks"] = gdf`
-  yourself.
+- A zarr-backed widget writes landmarks and neighborhood rules into its
+  SpatialData on every edit. These two functions warn and stay through 3.0.
 - Needs the optional `geopandas` and `shapely`.
 
 ## Open, move and close the Inspect cube
@@ -130,7 +134,7 @@ Optional (`pip install squidpy scanpy leidenalg`). Full walkthrough with screens
 
 Contributors adding a recipe: [Writing a recipe](https://github.com/ckmah/milume/blob/main/docs/writing-a-recipe.md) (dev doc, not in the public nav).
 
-Neighborhood niches on a selection mask, then recolour by the column Squidpy
+Neighborhood niches on a landmark mask, then recolour by the column Squidpy
 writes (`nhood_niche_res=<resolution>`, e.g. `nhood_niche_res=0.5` when
 `resolutions=0.5`):
 
@@ -140,11 +144,11 @@ import scanpy as sc
 import squidpy as sq
 
 w_niche = milume.peek(adata, color="cell_type")
-w_niche.selections = [
-    {"id": "patch", "type": "rectangle", "cx": 50.0, "cy": 50.0,
-     "width": 70.0, "height": 70.0, "angle": 0.0},
+w_niche.landmarks = [
+    {"id": "patch", "name": "patch", "type": "shape",
+     "vertices": [[15.0, 15.0], [85.0, 15.0], [85.0, 85.0], [15.0, 85.0]]},
 ]
-mask = pd.Series(adata.obs_names.isin(w_niche.get_obs_names("patch")), index=adata.obs_names)
+mask = pd.Series(adata.obs_names.isin(w_niche.cells_in("patch")), index=adata.obs_names)
 sc.pp.neighbors(adata)
 sq.gr.spatial_neighbors_knn(adata, n_neighs=6)
 sq.gr.calculate_niche(
@@ -188,10 +192,11 @@ w_moran.color = adata.uns["moranI"]["I"].idxmax()
 | Name | Kind | What it is |
 | --- | --- | --- |
 | `w.color` | trait | obs column, gene, gene list (blend), or obsm embedding key; assign to recolour (raises ColorKeyError / ColorValueError). |
-| `w.selections` | trait | Drawn selections as dicts with id, name, geometry and point indices. |
-| `w.landmarks` | trait | Drawn landmarks (points, lines, splines, shapes) as dicts. |
+| `w.selections` | trait | Deprecated: geometry assignments become shape landmarks; removed in 3.0. |
+| `w.landmarks` | trait | Landmarks (point, line, spline, shape) as dicts with uid, name and vertices. Saved into SpatialData. |
+| `w.cells_in()` | method | pd.Index of obs_names in a landmark or neighborhood name, or 'focus'; KeyError on unknown names. |
 | `w.pseudospace` | trait | Per-cell position along the ordered pseudospace group, one float per adata.obs_names row (pd.Series(w.pseudospace, index=adata.obs_names)). None when grouping is off or the group has fewer than 2 landmarks. Outside cells are NaN. The browser writes it. Read it, don't set it. |
-| `w.selected_kind` | trait | Kind of the focused item: selection, landmark, type, or empty. |
+| `w.selected_kind` | trait | Kind of the focused item: landmark, neighborhood, type, or empty. |
 | `w.selected_index` | trait | Index of the focused item within its kind, or -1. |
 | `w.selected_type_indices` | trait | Focused category label indices when selected_kind is type. |
 | `w.inspect_cx` | trait | Inspect window centre x in spatial units, or None before placement; set it to move the window and the open cube. |
@@ -203,11 +208,11 @@ w_moran.color = adata.uns["moranI"]["I"].idxmax()
 | `w.active_category` | trait | Deprecated: derived from color; removed in 3.0. |
 | `w.active_genes` | trait | Deprecated: derived from color; removed in 3.0. |
 | `w.category_colors()` | method | Label to hex colour map of a categorical column as drawn. |
-| `w.clear_selections()` | method | Remove every selection. |
+| `w.clear_selections()` | method | Deprecated: clears the selections shim; removed in 3.0. |
 | `w.clear_landmarks()` | method | Remove every landmark. |
-| `w.clear()` | method | Remove all selections and landmarks. |
+| `w.clear()` | method | Remove every landmark and neighborhood. |
 | `w.select_type()` | method | Focus one category group of the active column. |
-| `w.get_obs_names()` | method | pd.Index of obs_names in a selection id or 'focus'; KeyError on unknown ids. |
+| `w.get_obs_names()` | method | Deprecated: use cells_in; removed in 3.0. |
 | `w.set_points()` | method | Move the scatter points to new x/y; colour is set with color. |
 | `w.set_expression()` | method | Replace the gene catalogue from a table. |
 | `w.set_render_mode()` | method | Switch between points and raster bins. |

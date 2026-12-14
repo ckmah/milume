@@ -111,14 +111,29 @@ def test_volume_contract_is_three_synced_traits():
     assert not {n for n in synced if n.startswith(("volume", "cube_"))} - NEW_TRAITS
 
 
-def test_inspect_selection_round_trips_through_get_obs_names(sdata):
+def test_inspect_square_round_trips_as_a_landmark(sdata):
+    import spatialdata as sd
+
+    from milume.annotations import read_landmarks, square_vertices
+
     w = LandmarksWidget(sdata, color="cell_type")
-    w.selections = [
-        {"id": "inspect-1", "type": "inspect", "point_indices": [0, 2],
-         "window": {"cx": 100.0, "cy": 120.0, "size_um": 80.0, "cut": []}},
+    x, y = float(w._data_x[0]), float(w._data_y[0])
+    w.landmarks = [
+        {
+            "uid": "inspect-1",
+            "name": "inspect-1",
+            "id": "inspect-1",
+            "type": "shape",
+            "vertices": square_vertices(x, y, 0.2),
+            "size_um": 80.0,
+            "cut": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+        }
     ]
-    names = list(w.get_obs_names("inspect-1"))
-    assert names == [str(w._obs_names[0]), str(w._obs_names[2])]
+    assert list(w.cells_in("inspect-1")) == [str(w._obs_names[0])]
+    loaded = read_landmarks(sd.read_zarr(w._sdata.path))
+    saved = next(lm for lm in loaded if lm["name"] == "inspect-1")
+    assert saved["size_um"] == pytest.approx(80.0)
+    assert saved["cut"] == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
 
 
 def test_contrast_limits_come_from_the_image(sdata):

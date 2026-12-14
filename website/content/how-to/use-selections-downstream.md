@@ -1,10 +1,10 @@
-# Use selections downstream
+# Use a landmark downstream
 
-Carry lasso, rectangle, and inspect selections into pandas, Scanpy, or other Python analysis.
+Carry a lasso, rectangle, ellipse, or saved Inspect square into pandas, Scanpy, or other Python analysis.
 
 ## Goal
 
-Turn the cells inside a map selection into an observation subset or a boolean column on `adata.obs`.
+Turn the cells inside a shape landmark into an observation subset or a boolean column on `adata.obs`.
 
 ## Steps
 
@@ -18,13 +18,13 @@ w = ml.peek(adata, color="cell_type")
 w
 ```
 
-2. Draw a selection in the browser ([Select regions](../reference/ui/select-regions.md)). Each edit updates `w.selections`.
+2. Draw a lasso, square, circle, or polygon ([Select regions](../reference/ui/select-regions.md)). Each edit updates `w.landmarks`.
 
-3. Read the latest selection id and the cell names it covers:
+3. Read the latest landmark name and the cell names it covers:
 
 ```python
-sel_id = w.selections[-1]["id"]
-hits = w.get_obs_names(sel_id)  # pd.Index of obs_names
+name = w.landmarks[-1]["name"]
+hits = w.cells_in(name)  # pd.Index of obs_names
 ```
 
 4. Join to observations by name (not row index):
@@ -44,10 +44,12 @@ summary = pd.DataFrame(
 )
 ```
 
-Use `w.get_obs_names("focus")` when the focused selection in the UI is the one you want ([Methods](../reference/api/landmarks.md#methods)).
+Use `w.cells_in("focus")` when the focused landmark or neighborhood in the UI is the one you want ([Methods](../reference/api/landmarks.md#methods)).
+
+`w.selections` and `w.get_obs_names` warn and forward to landmarks and `cells_in` through 3.0.
 
 ## Result
 
-`hits` and `adata_sel` (or `adata.obs["in_selection"]`) stay aligned with the map. Re-run steps 3–5 after you change selections in the widget.
+`hits` and `adata_sel` (or `adata.obs["in_selection"]`) stay aligned with the map. Re-run steps 3–5 after you edit the landmark.
 
-Landmarks (`w.landmarks`) are durable geometry; selections are analysis regions. Traitlets and edge cases are in the [LandmarksWidget API](../reference/api/landmarks.md).
+Traitlets and edge cases are in the [LandmarksWidget API](../reference/api/landmarks.md).

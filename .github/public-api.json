@@ -19,8 +19,9 @@
     },
     "traits": {
       "color": "trait ColorSpec",
-      "selections": "trait List",
+      "selections": "deprecated trait List",
       "landmarks": "trait List",
+      "cells_in": "method (name: 'str') -> \"'pd.Index'\"",
       "pseudospace": "trait List",
       "selected_kind": "trait Unicode",
       "selected_index": "trait Int",
@@ -53,6 +54,7 @@
       "mode": "trait Unicode",
       "neighbor_k_max": "trait Int",
       "neighbor_radius_max": "trait Float",
+      "neighborhoods": "trait List",
       "point_size": "trait Float",
       "points_data": "trait Unicode",
       "promote_buffer_tick": "trait Int",

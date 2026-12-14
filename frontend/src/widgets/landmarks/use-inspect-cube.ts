@@ -13,7 +13,7 @@ import {
   toRelativeCut,
 } from "./cube-cut";
 import { type EngineHandle, INSPECT_WINDOW_UM } from "./engine";
-import type { AnyModel, SelectionItem } from "./helpers";
+import type { AnyModel, LandmarkItem, SelectionItem } from "./helpers";
 import { type CubeSettings, type CubeSettingsPatch, useCubeSettings } from "./use-cube-settings";
 import type { LandmarksModel } from "./use-landmarks-model";
 
@@ -25,17 +25,36 @@ export type AdjustSection = "image" | "labels" | "cuts";
 /** An inspect Selection's window: centre and side (µm), and its cut (absolute µm, or `[]`). */
 export type InspectWindow = { cx: number; cy: number; size_um: number; cut: number[] };
 
-/** The entry's window when `sel` is an inspect Selection. */
+/** The square landmark's window when it was saved from Inspect (`size_um` and `cut`). */
+export function inspectWindowOfLandmark(item: LandmarkItem | undefined): InspectWindow | null {
+  if (!item || typeof item.size_um !== "number" || !item.vertices?.length) return null;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const v of item.vertices) {
+    const x = v[0] ?? 0;
+    const y = v[1] ?? 0;
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+  const cut = Array.isArray(item.cut) ? (item.cut as number[]) : [];
+  return { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, size_um: item.size_um, cut };
+}
+
+/** The entry's window when `sel` is a legacy inspect Selection. */
 export function inspectWindowOf(sel: SelectionItem | undefined): InspectWindow | null {
   if (!sel || sel.type !== "inspect") return null;
   const w = sel.window as InspectWindow | undefined;
   return w && typeof w.cx === "number" && typeof w.cy === "number" ? w : null;
 }
 
-/** The live window is already a saved inspect entry: nothing new to save. */
+/** The live window is already a saved inspect landmark: nothing new to save. */
 export function isWindowSaved(lm: LandmarksModel): boolean {
-  return lm.selections.some((sel) => {
-    const w = inspectWindowOf(sel);
+  return lm.landmarks.some((item) => {
+    const w = inspectWindowOfLandmark(item);
     return w != null && w.cx === lm.inspect_cx && w.cy === lm.inspect_cy && w.size_um === lm.inspect_size_um;
   });
 }
@@ -282,9 +301,9 @@ export function useInspectCube(facade: AnyModel, lm: LandmarksModel, engine: Eng
       const key = next.join(",");
       const current = facade.get("volume_cut");
       const cutChanged = !(Array.isArray(current) && current.join(",") === key);
-      const sels = (facade.get("selections") as SelectionItem[] | null) ?? [];
-      const index = facade.get("selected_kind") === "selection" ? Number(facade.get("selected_index")) : -1;
-      const entry = inspectWindowOf(index >= 0 && index < sels.length ? sels[index] : undefined);
+      const marks = (facade.get("landmarks") as LandmarkItem[] | null) ?? [];
+      const index = facade.get("selected_kind") === "landmark" ? Number(facade.get("selected_index")) : -1;
+      const entry = inspectWindowOfLandmark(index >= 0 && index < marks.length ? marks[index] : undefined);
       const live =
         entry != null &&
         entry.cx === facade.get("inspect_cx") &&
@@ -298,8 +317,8 @@ export function useInspectCube(facade: AnyModel, lm: LandmarksModel, engine: Eng
       }
       if (entryChanged) {
         facade.set(
-          "selections",
-          sels.map((s, i) => (i === index ? { ...s, window: { ...entry, cut: [...next] } } : s)),
+          "landmarks",
+          marks.map((item, i) => (i === index ? { ...item, cut: [...next] } : item)),
         );
       }
       facade.save_changes();
@@ -358,8 +377,8 @@ export function useInspectCube(facade: AnyModel, lm: LandmarksModel, engine: Eng
   // the window, so nothing happens. A row click on the focused entry restores
   // it again (`restoreTick`).
   const [restoreTick, requestRestore] = useReducer((n: number) => n + 1, 0);
-  const focused = lm.selected_kind === "selection" ? lm.selections[lm.selected_index] : undefined;
-  const focusedWin = inspectWindowOf(focused);
+  const focused = lm.selected_kind === "landmark" ? lm.landmarks[lm.selected_index] : undefined;
+  const focusedWin = inspectWindowOfLandmark(focused);
   const focusedId = focusedWin ? String(focused?.id ?? "") : null;
   const focusedIdRef = useRef<string | null>(null);
   useEffect(() => {
@@ -394,7 +413,7 @@ export function useInspectCube(facade: AnyModel, lm: LandmarksModel, engine: Eng
   // The dock closes when the last inspect entry goes (deleted anywhere). Only on
   // that transition: a window with no inspect entries (e.g. set from Python)
   // stays open.
-  const inspectCount = lm.selections.filter((s) => s.type === "inspect").length;
+  const inspectCount = lm.landmarks.filter((item) => typeof item.size_um === "number").length;
   const inspectCountRef = useRef(inspectCount);
   useEffect(() => {
     const before = inspectCountRef.current;
@@ -466,7 +485,7 @@ export function useInspectCube(facade: AnyModel, lm: LandmarksModel, engine: Eng
   const select = lm.select;
   const focusEntry = useCallback(
     (index: number) => {
-      select("selection", index);
+      select("landmark", index);
       requestRestore();
     },
     [select],

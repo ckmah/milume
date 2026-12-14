@@ -28,7 +28,7 @@ import milume
 w = milume.peek(adata, color="cell_type")
 ```
 
-Draw selections and landmarks, color by category or gene, expand neighborhoods, and
+Draw landmarks, save neighborhood rules, color by category or gene, and
 read everything back in Python. The name comes from *mille* (thousand, as in
 mille-feuille, layers) + *lume* (light).
 
@@ -95,9 +95,9 @@ import milume   # was: import spatial_rx
 ## Alongside other viewers
 
 Milume complements other viewers. Use `milume` to form intuition: layer images, cells,
-and transcripts in a notebook, select what stands out, and carry the selection straight
+and transcripts in a notebook, draw what stands out, and carry those cells straight
 into your analysis code. Use heavier viewers when you need to inspect in depth.
-Landmarks and selections round-trip as plain geometry and `obs_names`, so you can hand
+Landmarks and neighborhood rules round-trip through SpatialData and `obs_names`, so you can hand
 the same regions to any viewer.
 
 ## API
@@ -147,14 +147,14 @@ w = milume.peek(sio.cosmx(path), spatial_key="global")
 
 - From a SpatialData, the widget finds the table, the per-slice cell polygons it annotates, a 3D image, and their µm frame (override with `table=`, `image=`, `shapes=`; `contrast_limits=` for the image).
 - Press **I** (Inspect): the top toolbar turns into a dashed Inspect pill, hovering shows a live coarse preview of the tissue under the cursor, and a click places a 300 µm window; on release a full-resolution cube of it takes over the plot area, cells drawn as 3D meshes colored like the map, with your landmarks on top. Shift+drag in the cube (or the **Move** tool) slides the window across the tissue; a plain drag orbits. The bottom bar holds the camera (Top, Iso, Side), Move, Reset view, Image, Labels, and Cross-section. There is no Points control. Esc (or ×) closes the cube and leaves Inspect in one press. The side panels' peek tabs stay over the cube, so you can focus a category or Selection to color it.
-- **Save window** on the Inspect pill adds the window as an **inspect selection**, listed in the Selections panel with a thumbnail and named by its main category and size (e.g. `Epithelial · 214`); hover a row for its cell count and category mix, click it to reopen the window. Read the inspected cells back with `w.get_obs_names("<inspect id>")` or `w.selections`.
+- **Save window** on the Inspect pill adds the window as a square landmark (`size_um` and `cut`), listed under Landmarks (for example `landmark 1`). Click that row to reopen the window. Read the cells with `w.cells_in("landmark 1")`.
 - Hold **Space** to pan in any tool.
 
 Read results back in Python:
 
 | Need | Call |
 | --- | --- |
-| Cells in a selection | `w.get_obs_names(selection_id)` or `w.get_obs_names("focus")` (a `pd.Index`); `adata.obs[key] = adata.obs_names.isin(w.get_obs_names(selection_id))` |
+| Cells in a landmark or neighborhood | `w.cells_in(name)` or `w.cells_in("focus")` (a `pd.Index`); `adata.obs[key] = adata.obs_names.isin(w.cells_in(name))` |
 | Landmarks as geometry | `landmarks_to_geodataframe(w.landmarks)` |
 | Measure against landmarks | `distances`, `composition`, `along_positions` (+ `write_obs`) |
 | Compare a subset with the tissue | `enrichment(adata, obs_names, obs_key=...)` |

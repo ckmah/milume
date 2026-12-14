@@ -1,4 +1,4 @@
-"""LandmarksWidget: draw selections and landmarks on a deck.gl point scatter."""
+"""LandmarksWidget: draw landmarks on a deck.gl point scatter and save them to SpatialData."""
 
 from __future__ import annotations
 
@@ -39,7 +39,19 @@ from .landmarks_color import (
     normalize_color_value,
     warn_deprecated_trait,
 )
-from .selection import selection_by_id, selection_mask
+from .annotations import (
+    apply_annotations,
+    cells_mask,
+    coordinate_system_name,
+    flush_zarr,
+    needs_persist,
+    landmark_mask,
+    neighborhood_mask,
+    normalize_landmark,
+    read_landmarks,
+    read_neighborhoods,
+    selection_to_landmark,
+)
 
 if TYPE_CHECKING:
     import numpy as np
@@ -412,11 +424,12 @@ class ColorValueError(traitlets.TraitError, ValueError):
 
 
 class LandmarksWidget(AnyWidget):
-    """Draw selections and landmarks on AnnData spatial coordinates.
+    """Draw landmarks on AnnData or SpatialData coordinates.
 
     Interactive anywidget for spatial maps. Pass AnnData with
     ``obsm[spatial_key]`` or SpatialData (table and Inspect cube inferred).
-    Notebook entry point: `milume.peek`.
+    When the argument is a SpatialData, finished landmarks and neighborhood
+    rules are written into it. Notebook entry point: `milume.peek`.
     """
 
     _esm = widget_esm("landmarks")
@@ -424,8 +437,10 @@ class LandmarksWidget(AnyWidget):
 
     # --- Public notebook API (see ``_PUBLIC_TRAITS``) ---
     color = ColorSpec(default_value="").tag(sync=True)  # obs column, gene, gene list, or obsm key
+    # Deprecated: assigning geometry becomes shape landmarks. Removed in 3.0.
     selections = traitlets.List(traitlets.Dict(), default_value=[]).tag(sync=True)
     landmarks = traitlets.List(traitlets.Dict(), default_value=[]).tag(sync=True)
+    neighborhoods = traitlets.List(traitlets.Dict(), default_value=[]).tag(sync=True)
     pseudospace = traitlets.List(
         _PseudospaceFloat(), allow_none=True, default_value=None
     ).tag(sync=True)
@@ -694,6 +709,15 @@ class LandmarksWidget(AnyWidget):
         points = np.column_stack([nx, ny, value_a, z_arr.astype(np.float32)])
 
         self._adata = adata
+        self._sdata = source_sdata
+        self._spatial_key = spatial_key
+        self._coordinate_system = (
+            coordinate_system_name(source_sdata, adata, spatial_key) if source_sdata is not None else "global"
+        )
+        self._persisting = False
+        self._selection_shim = False
+        loaded_landmarks = read_landmarks(source_sdata) if source_sdata is not None else []
+        loaded_neighborhoods = read_neighborhoods(adata) if source_sdata is not None else []
         self._expr_frame = None
         self._x_scale = "linear"
         self._y_scale = "linear"
@@ -755,6 +779,8 @@ class LandmarksWidget(AnyWidget):
                 raster_status="",
                 neighbor_k_max=int(DEFAULT_K_MAX),
                 neighbor_radius_max=radius_max,
+                landmarks=loaded_landmarks,
+                neighborhoods=loaded_neighborhoods,
             )
         finally:
             self._color_derived_sync = False
@@ -770,6 +796,10 @@ class LandmarksWidget(AnyWidget):
             self._attach_volume(volume_source, contrast_limits, channels=channels)
         self._init_z_band_defaults(z_arr)
         self._refresh_color_options()
+        self.observe(self._on_annotations_changed, names=["landmarks", "neighborhoods", "pseudospace"])
+        self.observe(self._on_selections, names=["selections"])
+        if self._sdata is not None:
+            self._persist_annotations()
 
     def _attach_volume(
         self,
@@ -949,6 +979,7 @@ class LandmarksWidget(AnyWidget):
         self._data_x = x_arr
         self._data_y = y_arr
         self.points_data = _encode_f32(points)
+        self._persist_annotations()
 
     def set_expression(self, expr: Any) -> None:
         """Replace the gene catalog from a table (view-only).
@@ -1379,8 +1410,18 @@ class LandmarksWidget(AnyWidget):
         raise KeyError(f"{name!r} is not a categorical column of this widget")
 
     def clear_selections(self) -> None:
-        """Remove every selection from the widget."""
-        self.selections = []
+        """Deprecated. Selections are gone. This clears the shim trait only."""
+        warnings.warn(
+            "LandmarksWidget.clear_selections is deprecated and will be removed in 3.0; "
+            "assign ``clear_landmarks`` instead (selections are shape landmarks).",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        self._selection_shim = True
+        try:
+            self.selections = []
+        finally:
+            self._selection_shim = False
         if self.selected_kind == "selection":
             self.selected_kind = ""
             self.selected_index = -1
@@ -1393,9 +1434,12 @@ class LandmarksWidget(AnyWidget):
             self.selected_index = -1
 
     def clear(self) -> None:
-        """Remove all selections and landmarks."""
-        self.clear_selections()
-        self.clear_landmarks()
+        """Remove every landmark and neighborhood."""
+        self.landmarks = []
+        self.neighborhoods = []
+        if self.selected_kind in ("landmark", "neighborhood", "selection"):
+            self.selected_kind = ""
+            self.selected_index = -1
 
     def select_type(self, index: int) -> None:
         """Focus one category group in the active set (replaces a multi-select union).
@@ -1415,50 +1459,114 @@ class LandmarksWidget(AnyWidget):
                 self.selected_index = idx
                 self.selected_type_indices = [idx]
 
-    def get_obs_names(self, region: str) -> "pd.Index":
-        """``obs_names`` of the cells in ``region`` as a ``pd.Index``.
+    def cells_in(self, name: str) -> "pd.Index":
+        """``obs_names`` of the cells in a landmark or neighborhood.
 
-        ``region`` is a selection id from ``w.selections``, or ``"focus"`` for
-        the focused selection or category groups (empty when nothing is
-        focused). A hidden selection still returns its cells; hiding only
-        affects display. Raises ``KeyError`` for an unknown id. Write a column with
-        ``adata.obs[key] = adata.obs_names.isin(w.get_obs_names(region))``.
+        ``name`` is the annotation's display name (or its ``uid``), or
+        ``"focus"`` for the focused landmark, neighborhood, or category groups.
+        A hidden landmark still returns its cells. Raises ``KeyError`` for an
+        unknown name. Write a column with
+        ``adata.obs[key] = adata.obs_names.isin(w.cells_in(name))``.
         """
         names = pd.Index(self._obs_names)
-        if region == "focus":
+        if name == "focus":
             return names[self._focus_mask()]
-        if selection_by_id(list(self.selections), region) is None:
-            known = [str(s.get("id")) for s in self.selections]
-            raise KeyError(f"no selection {region!r}; known ids: {known} (or 'focus')")
-        mask = selection_mask(
-            list(self.selections),
+        mask = cells_mask(
+            name,
+            list(self.landmarks or []),
+            list(self.neighborhoods or []),
             self._data_x,
             self._data_y,
-            region,
-            x_scale=self._x_scale,
-            y_scale=self._y_scale,
+            self._adata.obs,
         )
+        if mask is None:
+            known = [str(lm.get("name") or lm.get("id")) for lm in self.landmarks or []]
+            known += [str(rule.get("name")) for rule in self.neighborhoods or []]
+            raise KeyError(f"no annotation {name!r}; known names: {known} (or 'focus')")
         return names[np.asarray(mask, dtype=bool)]
+
+    def get_obs_names(self, region: str) -> "pd.Index":
+        """Deprecated. Use ``cells_in``."""
+        warnings.warn(
+            "LandmarksWidget.get_obs_names is deprecated and will be removed in 3.0; "
+            "assign ``cells_in`` instead (obs names of a landmark or neighborhood).",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.cells_in(region)
+
+    def _on_selections(self, change: dict[str, Any]) -> None:
+        if self._selection_shim:
+            return
+        incoming = list(change.get("new") or [])
+        if not incoming:
+            return
+        warnings.warn(
+            "LandmarksWidget.selections is deprecated and will be removed in 3.0; "
+            "assign ``landmarks`` instead (lasso, polygon, rectangle and ellipse are shape landmarks).",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        converted = [lm for sel in incoming if (lm := selection_to_landmark(sel)) is not None]
+        self._selection_shim = True
+        try:
+            if converted:
+                self.landmarks = [normalize_landmark(lm) for lm in list(self.landmarks or [])] + converted
+            self.selections = []
+        finally:
+            self._selection_shim = False
+
+    def _on_annotations_changed(self, _change: dict[str, Any] | None = None) -> None:
+        self._persist_annotations()
+
+    def _persist_annotations(self) -> None:
+        sdata = getattr(self, "_sdata", None)
+        if sdata is None or self._persisting:
+            return
+        if not needs_persist(
+            sdata,
+            self._adata,
+            list(self.landmarks or []),
+            list(self.neighborhoods or []),
+            None if self.pseudospace is None else list(self.pseudospace),
+        ):
+            return
+        self._persisting = True
+        try:
+            write, delete = apply_annotations(
+                sdata,
+                self._adata,
+                list(self.landmarks or []),
+                list(self.neighborhoods or []),
+                coordinate_system=self._coordinate_system,
+                pseudospace=None if self.pseudospace is None else list(self.pseudospace),
+                x=self._data_x,
+                y=self._data_y,
+            )
+            flush_zarr(sdata, write, delete)
+        finally:
+            self._persisting = False
 
     def _focus_mask(self) -> "np.ndarray":
         n = int(self._data_x.shape[0])
         none = np.zeros(n, dtype=bool)
         kind = str(self.selected_kind or "")
-        if kind == "selection":
-            selections = list(self.selections or [])
-            idx = int(self.selected_index)
-            if idx < 0 or idx >= len(selections) or not selections[idx].get("id"):
+        idx = int(self.selected_index)
+        if kind == "landmark":
+            landmarks = list(self.landmarks or [])
+            if idx < 0 or idx >= len(landmarks):
                 return none
-            return np.asarray(
-                selection_mask(
-                    selections,
-                    self._data_x,
-                    self._data_y,
-                    str(selections[idx]["id"]),
-                    x_scale=self._x_scale,
-                    y_scale=self._y_scale,
-                ),
-                dtype=bool,
+            return landmark_mask(normalize_landmark(landmarks[idx]), self._data_x, self._data_y)
+        if kind == "neighborhood":
+            rules = list(self.neighborhoods or [])
+            if idx < 0 or idx >= len(rules):
+                return none
+            return neighborhood_mask(
+                rules[idx],
+                [normalize_landmark(lm) for lm in self.landmarks or []],
+                self._data_x,
+                self._data_y,
+                self._adata.obs,
             )
         if kind != "type":
             return none
@@ -1478,10 +1586,11 @@ class LandmarksWidget(AnyWidget):
 
 _PUBLIC_TRAITS: dict[str, str] = {
     "color": "obs column, gene, gene list (blend), or obsm embedding key; assign to recolour (raises ColorKeyError / ColorValueError).",
-    "selections": "Drawn selections as dicts with id, name, geometry and point indices.",
-    "landmarks": "Drawn landmarks (points, lines, splines, shapes) as dicts.",
+    "selections": "Deprecated: geometry assignments become shape landmarks; removed in 3.0.",
+    "landmarks": "Landmarks (point, line, spline, shape) as dicts with uid, name and vertices. Saved into SpatialData.",
+    "cells_in": "pd.Index of obs_names in a landmark or neighborhood name, or 'focus'; KeyError on unknown names.",
     "pseudospace": "Per-cell position along the ordered pseudospace group, one float per adata.obs_names row (pd.Series(w.pseudospace, index=adata.obs_names)). None when grouping is off or the group has fewer than 2 landmarks. Outside cells are NaN. The browser writes it. Read it, don't set it.",
-    "selected_kind": "Kind of the focused item: selection, landmark, type, or empty.",
+    "selected_kind": "Kind of the focused item: landmark, neighborhood, type, or empty.",
     "selected_index": "Index of the focused item within its kind, or -1.",
     "selected_type_indices": "Focused category label indices when selected_kind is type.",
     "inspect_cx": "Inspect window centre x in spatial units, or None before placement; set it to move the window and the open cube.",
@@ -1493,11 +1602,11 @@ _PUBLIC_TRAITS: dict[str, str] = {
     "active_category": "Deprecated: derived from color; removed in 3.0.",
     "active_genes": "Deprecated: derived from color; removed in 3.0.",
     "category_colors": "Label to hex colour map of a categorical column as drawn.",
-    "clear_selections": "Remove every selection.",
+    "clear_selections": "Deprecated: clears the selections shim; removed in 3.0.",
     "clear_landmarks": "Remove every landmark.",
-    "clear": "Remove all selections and landmarks.",
+    "clear": "Remove every landmark and neighborhood.",
     "select_type": "Focus one category group of the active column.",
-    "get_obs_names": "pd.Index of obs_names in a selection id or 'focus'; KeyError on unknown ids.",
+    "get_obs_names": "Deprecated: use cells_in; removed in 3.0.",
     "set_points": "Move the scatter points to new x/y; colour is set with color.",
     "set_expression": "Replace the gene catalogue from a table.",
     "set_render_mode": "Switch between points and raster bins.",

@@ -17,7 +17,7 @@ Both work in Python notebook environments (marimo primary, Jupyter secondary) wi
 
 ## Product Purpose
 
-Milume provides interactive notebook widgets for spatial omics exploration. Python owns analysis logic; the browser owns presentation. Named, typed traitlets keep widget state in sync with the notebook kernel so users can explore tissue coordinates, selections, and landmarks without re-running cells.
+Milume provides interactive notebook widgets for spatial omics exploration. Python owns analysis logic; the browser owns presentation. Named, typed traitlets keep widget state in sync with the notebook kernel so users can explore tissue coordinates, landmarks, and neighborhoods without re-running cells.
 
 Success means a notebook user can install the package, embed a widget, and get faithful, responsive spatial interaction tied to their AnnData object — with no build step on the consumer side.
 
@@ -28,7 +28,7 @@ Notebook-native toolkit: best-in-class marimo/Jupyter widgets for spatial omics,
 ## Operating Context
 
 - **Environment:** marimo (primary) and Jupyter notebooks; widgets render in the browser within notebook cells.
-- **Data model:** AnnData with coordinates in `obsm["spatial"]`, labels in `obs`, expression in `X`. Neighborhood expand runs client-side from coordinates (no required `obsp` graphs). Gene expression packs eagerly for view-only coloring. Interaction sync is landmarks/selections; other chrome state is client-local.
+- **Data model:** AnnData with coordinates in `obsm["spatial"]`, labels in `obs`, expression in `X`. Neighborhood expand runs client-side from coordinates (no required `obsp` graphs). Gene expression packs eagerly for view-only coloring. Interaction sync is landmarks and neighborhoods; other chrome state is client-local.
 - **Widget types:** React/shadcn widgets (bundled ahead of time) and vanilla JavaScript widgets (shipped as source). Canvas drawing for landmarks uses deck.gl orthographic layers via `mountEngine`.
 - **Development:** Widget authors work in `frontend/` and rebuild bundles; widget consumers install the published package only.
 - **Demos:** `demos/landmarks.py` with a molab badge for remote execution.
@@ -37,7 +37,7 @@ Notebook-native toolkit: best-in-class marimo/Jupyter widgets for spatial omics,
 
 **Shipped widgets**
 
-- `LandmarksWidget` — draw selections and landmarks on tissue coordinates (lasso, rectangle, ellipse; point, line, spline, shape); gene/color controls; selection hits via `get_obs_names(region)`; landmarks are durable SpatialData annotations per `docs/landmarks-spatialdata-contract.md` (M1).
+- `LandmarksWidget` — draw landmarks on tissue coordinates (point, line, spline, shape; lasso, rectangle and ellipse are shapes). Neighborhoods are saved `{seeds, mode, k|r}` rules. Cell hits via `cells_in(name)`. A SpatialData argument is updated on every annotation change per `docs/landmarks-spatialdata-contract.md`.
 
 **Technical constraints**
 
@@ -83,7 +83,7 @@ Do not fabricate testimonials, case studies, benchmarks, or customer logos. Scre
 3. **Zero consumer toolchain** — published bundles must work out of the box for `pip install milume` users.
 4. **Sync over re-run** — state crosses the Python/browser boundary through named traitlets, not opaque payloads or cell re-execution.
 5. **Accessible chrome** — widget UI targets WCAG 2.1 AA for controls, labels, and keyboard paths.
-6. **Data and tools first** — the tissue, cells, selections and landmarks are the content; drawing and analysis tools are the primary chrome. Visualization controls are secondary and stay folded because the defaults are good. (Confirmed by Clarence, 2026-10-29.)
+6. **Data and tools first** — the tissue, cells, landmarks and neighborhoods are the content; drawing and analysis tools are the primary chrome. Visualization controls are secondary and stay folded because the defaults are good. (Confirmed by Clarence, 2026-10-29.)
 
 ## Accessibility & Inclusion
 

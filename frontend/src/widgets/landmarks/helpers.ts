@@ -183,6 +183,17 @@ export type GeneColumn = {
   vmax?: number;
 };
 
+export type NeighborhoodRule = {
+  uid: string;
+  name: string;
+  seeds:
+    | { kind: "cell_type"; column?: string; categories?: string[] }
+    | { kind: "landmark"; uid: string };
+  mode?: string;
+  k?: number;
+  r?: number;
+};
+
 export type TypeNeighborhood = {
   id: string;
   column?: string;

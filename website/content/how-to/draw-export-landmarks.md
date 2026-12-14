@@ -4,7 +4,7 @@ Draw landmarks on the map, export them as vector data, and load edits back into 
 
 ## Goal
 
-Move landmarks between milume and GeoPandas (or any tool that reads GeoJSON/Shapefile via GeoDataFrame).
+Landmarks drawn on a SpatialData are written into that object (`milume_landmarks_points`, `milume_landmarks_shapes`, `milume_landmarks_lines`). The GeoDataFrame helpers below still work and warn. They are deprecated through 3.0.
 
 ## Steps
 
