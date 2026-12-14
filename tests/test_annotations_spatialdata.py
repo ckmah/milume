@@ -230,6 +230,61 @@ def test_round_trip_rename_and_delete_on_zarr(tmp_path):
     assert read_neighborhoods(again.tables["table"]) == []
 
 
+def test_edit_round_trip_writes_new_geometry_and_membership(tmp_path):
+    """A vertex and buffer edit auto-saves, and a reopened store shows both."""
+    from milume import LandmarksWidget
+
+    sdata = _sdata(tmp_path, backed=True)
+    w = LandmarksWidget(sdata)
+    w.landmarks = [{
+        "uid": "pt",
+        "name": "mark",
+        "type": "point",
+        "vertices": [[0.0, 0.0]],
+        "buffer_width": 0.1,
+    }]
+    assert list(w.cells_in("mark")) == ["c0"]
+
+    edited = dict(w.landmarks[0])
+    edited["vertices"] = [[8.0, 8.0]]
+    edited["buffer_width"] = 0.4
+    w.landmarks = [edited]
+    assert list(w.cells_in("mark")) == ["c3"]
+
+    import spatialdata as sd
+
+    reopened = sd.read_zarr(sdata.path)
+    loaded = read_landmarks(reopened)
+    assert loaded[0]["uid"] == "pt"
+    assert loaded[0]["vertices"][0] == pytest.approx([8.0, 8.0])
+    assert loaded[0]["buffer_width"] == pytest.approx(0.4)
+    column = membership_column("mark")
+    table = reopened.tables["table"]
+    assert not bool(table.obs.loc["c0", column])
+    assert bool(table.obs.loc["c3", column])
+    assert not bool(table.obs.loc["c1", column])
+
+
+def test_new_widget_reopens_autosaved_landmark(tmp_path):
+    """Draw on one widget, then a new widget on the reopened zarr keeps uid and cells."""
+    from milume import LandmarksWidget
+    import spatialdata as sd
+
+    sdata = _sdata(tmp_path, backed=True)
+    w = LandmarksWidget(sdata)
+    w.landmarks = [_lasso()]
+    uid = w.landmarks[0]["uid"]
+    cells = list(w.cells_in("crypt"))
+    assert uid == "lasso-uid"
+    assert cells == ["c0", "c1", "c2"]
+
+    reopened = sd.read_zarr(sdata.path)
+    w2 = LandmarksWidget(reopened)
+    assert w2.landmarks[0]["name"] == "crypt"
+    assert w2.landmarks[0]["uid"] == uid
+    assert list(w2.cells_in("crypt")) == cells
+
+
 def test_cells_mask_unknown_name_is_none():
     adata = _adata()
     xy = adata.obsm["spatial"]

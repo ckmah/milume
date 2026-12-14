@@ -43,7 +43,7 @@ Notebook-native toolkit: best-in-class marimo/Jupyter widgets for spatial omics,
 
 - Widget consumers must never need a frontend build toolchain; React bundles ship inside the installed package (`milume/static/`).
 - k-NN / radius neighborhood expand is client-side; no precomputed `obsp` graphs required.
-- Selections persist as `obs_names`, not positional indices.
+- Landmarks and neighborhood rules are written into the widget's SpatialData. `w.cells_in(name)` returns the obs names of a landmark or neighborhood.
 - Chrome follows notebook cell width; marker radius derives from median nearest-neighbor distance.
 
 **Terminology**
