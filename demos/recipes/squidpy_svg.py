@@ -2,17 +2,13 @@
 # requires-python = ">=3.11,<3.15"
 # dependencies = [
 #     "marimo>=0.25.1",
-#     "marimo-studio==0.4.1",
 #     "matplotlib>=3.8",
-#     "milume",
+#     "milume>=2.2.0",
 #     "numpy",
 #     "pandas",
 #     "scanpy>=1.10",
 #     "squidpy>=1.8.2,<1.9"
 # ]
-# [tool.marimo-studio]
-# default = "docs"
-# runtimes = ["server", "zero-python"]
 # ///
 """Is a gene patterned, or are its cells? One Moran's I, three inputs."""
 

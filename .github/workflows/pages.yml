@@ -42,30 +42,12 @@ jobs:
               - "pyproject.toml"
               - "uv.lock"
 
-  recipe-fetch:
+  build:
     needs: paths
     if: github.event_name != 'pull_request' || needs.paths.outputs.pages == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/recipe-export
-        with:
-          mode: consume
-
-  build:
-    needs: recipe-fetch
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: recipe-export
-          path: website/.cache/recipe-export
-
-      - name: Require stamped recipe export
-        run: python3 scripts/recipe_export_cache.py check
 
       - uses: astral-sh/setup-uv@v5
         with:
@@ -92,13 +74,9 @@ jobs:
         with:
           dir: frontend
 
-      - name: Playwright browser (recipe export prune + payload check)
-        uses: ./.github/actions/playwright-browser
-
       - name: Assemble landing + docs
         env:
           CF_BEACON_TOKEN: ${{ vars.CF_BEACON_TOKEN }}
-          MILUME_RECIPE_EXPORT_READY: "1"
         run: uv run bash website/scripts/assemble-pages.sh
 
       - name: Check links in built site
@@ -114,10 +92,6 @@ jobs:
             --root-dir ${{ github.workspace }}/_linkcheck
             --exclude-path _linkcheck/milume/hero
             '_linkcheck/milume/**/*.html'
-
-      - name: Install frontend deps
-        if: github.event_name == 'pull_request'
-        uses: ./.github/actions/node-modules
 
       - name: Playwright browser
         if: github.event_name == 'pull_request'

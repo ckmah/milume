@@ -10,7 +10,7 @@ from docs_redirects import REDIRECTS_FILE, load_redirect_map, write_docs_redirec
 ROOT = Path(__file__).resolve().parent.parent.parent
 
 EXPECTED_REDIRECTS = {
-    "integrations/squidpy-color": "how-to/recipes/squidpy_color/",
+    "integrations/squidpy-color": "recipes/",
     "install": "get-started/install/",
     "quickstart": "get-started/tutorial-explore-cells-2d/",
     "tools/measure": "reference/api/measure/",
@@ -27,7 +27,7 @@ def test_redirect_map_covers_phase1_moves() -> None:
 def test_redirect_map_lists_squidpy_integration() -> None:
     text = REDIRECTS_FILE.read_text(encoding="utf-8")
     assert "integrations/squidpy-color" in text
-    assert "how-to/recipes/squidpy_color" in text
+    assert '"how-to/recipes/squidpy_color" = "recipes/"' in text
 
 
 def test_write_docs_redirect_stubs(tmp_path: Path) -> None:

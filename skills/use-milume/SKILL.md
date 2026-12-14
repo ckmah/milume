@@ -126,7 +126,7 @@ v.inspect_open = False                     # closes the cube and exits Inspect; 
 ## Squidpy: niche and Moran's I
 
 Optional (`pip install squidpy scanpy leidenalg`). Full walkthrough with screenshots:
-[docs/how-to/recipes/](https://ckmah.github.io/milume/docs/how-to/recipes/).
+[docs/recipes/](https://ckmah.github.io/milume/docs/recipes/).
 
 Contributors adding a recipe: [Writing a recipe](https://github.com/ckmah/milume/blob/main/docs/writing-a-recipe.md) (dev doc, not in the public nav).
 

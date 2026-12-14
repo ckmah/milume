@@ -3,13 +3,15 @@
 # Keys are paths under docs/ (no leading slash). Values are directory URLs under docs/.
 
 [redirects]
-"integrations/squidpy-color" = "how-to/recipes/squidpy_color/"
+"integrations/squidpy-color" = "recipes/"
+"how-to/recipes" = "recipes/"
+"how-to/recipes/squidpy_color" = "recipes/"
+"how-to/recipes/squidpy_svg" = "recipes/"
 "install" = "get-started/install/"
 "quickstart" = "get-started/tutorial-explore-cells-2d/"
 "changelog" = "reference/changelog/"
 "api/landmarks" = "reference/api/landmarks/"
-"recipes" = "how-to/recipes/"
-"recipes/squidpy_color" = "how-to/recipes/squidpy_color/"
+"recipes/squidpy_color" = "recipes/"
 "tools" = "reference/ui/"
 "tools/navigate" = "reference/ui/navigate/"
 "tools/select-regions" = "reference/ui/select-regions/"

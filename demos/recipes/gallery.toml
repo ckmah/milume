@@ -1,0 +1,13 @@
+# One card per notebook in this directory. Thumbnails live at
+# website/content/assets/recipes/<slug>/{light,dark}.png.
+# molab and Source URLs are derived from the slug.
+
+[[recipe]]
+slug = "squidpy_color"
+title = "Comparing neighborhood niches"
+blurb = "How do niche calls change with neighborhood size? Run Squidpy niches at three neighborhood sizes, then color the map by each result to see which structure holds up."
+
+[[recipe]]
+slug = "squidpy_svg"
+title = "Spatial autocorrelation with priors"
+blurb = "Does a gene's spatial pattern come from expression or just cell layout? Compare Moran's I across all cells, after regressing out cell type, and within one cell type."

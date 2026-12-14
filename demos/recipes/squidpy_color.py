@@ -3,15 +3,11 @@
 # dependencies = [
 #     "leidenalg>=0.12",
 #     "marimo>=0.25.1",
-#     "marimo-studio==0.4.1",
 #     "matplotlib>=3.8",
-#     "milume",
+#     "milume>=2.2.0",
 #     "pyarrow>=15",
 #     "squidpy>=1.6"
 # ]
-# [tool.marimo-studio]
-# default = "docs"
-# runtimes = ["server", "zero-python"]
 # ///
 
 import marimo

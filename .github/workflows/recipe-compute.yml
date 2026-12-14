@@ -1,19 +1,30 @@
-# One squidpy export + verify per input hash. e2e-core, Pages, and recipe studio
-# restore this artifact instead of running the notebooks again.
+# Headless recipe notebooks. Path-filtered on pull requests, plus nightly.
+# A cell error fails the job. This does not run the notebook on molab.
 name: Recipe compute
 
 on:
   pull_request:
     branches: [main]
+    paths:
+      - "demos/recipes/**"
+      - "scripts/recipe_gallery.py"
+      - "scripts/run_recipe_notebooks.py"
+      - "scripts/check_recipe_molab.py"
+      - ".github/workflows/recipe-compute.yml"
   push:
     branches: [main]
+    paths:
+      - "demos/recipes/**"
+      - "scripts/recipe_gallery.py"
+      - "scripts/run_recipe_notebooks.py"
+      - "scripts/check_recipe_molab.py"
+      - ".github/workflows/recipe-compute.yml"
   schedule:
     - cron: "0 7 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
-  actions: write
 
 concurrency:
   group: recipe-compute-${{ github.sha }}
@@ -30,9 +41,6 @@ jobs:
         with:
           enable-cache: true
 
-      - name: Install Python deps
-        run: uv sync --group dev
-
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -40,12 +48,19 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - uses: ./.github/actions/node-modules
-        with:
-          dir: frontend
 
-      - uses: ./.github/actions/recipe-export
-        with:
-          mode: produce
+      - name: Build the widget bundle
+        run: npm run build
+        working-directory: frontend
+
+      - name: Install Python deps
+        run: uv sync --group dev
+
+      - name: Run recipe notebooks headlessly
+        run: uv run python scripts/run_recipe_notebooks.py
+
+      - name: molab URLs return 200
+        run: uv run python scripts/check_recipe_molab.py
 
   nightly-issue:
     needs: compute
