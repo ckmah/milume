@@ -125,8 +125,8 @@ def _(mo, w):
 def _(mo, w):
     mo.md(
         r"""
-        Draw **lassos** around each GALT cryptopatch aggregate on the map (Select tool). The next
-        cell replays fixed polygons for headless runs; in molab, your own lassos replace them
+        Draw a **shape landmark** around each GALT cryptopatch aggregate on the map. The next
+        cell replays fixed polygons for headless runs; in molab, your own landmarks replace them
         when you re-run after drawing.
         """
     )
@@ -136,10 +136,11 @@ def _(mo, w):
 @app.cell
 def _(w):
     # Western: +1 µm padded convex hull of annotated GALT. Eastern: inner 92.5% radial GALT hull (+3% pad).
-    w.selections = [
+    w.landmarks = [
         {
             "id": "galt-aggregates-west",
-            "type": "polygon",
+            "name": "galt-aggregates-west",
+            "type": "shape",
             "vertices": [
                 [-3993.47, 1335.52],
                 [-4013.97, 1290.09],
@@ -160,7 +161,8 @@ def _(w):
         },
         {
             "id": "galt-aggregates-east",
-            "type": "polygon",
+            "name": "galt-aggregates-east",
+            "type": "shape",
             "vertices": [
                 [-2992.42, 1752.03],
                 [-3028.2, 1748.27],
@@ -183,7 +185,7 @@ def _(w):
 
 @app.cell
 def _(adata, ml, w):
-    galt_hits = w.get_obs_names("galt-aggregates-west").union(w.get_obs_names("galt-aggregates-east"))
+    galt_hits = w.cells_in("galt-aggregates-west").union(w.cells_in("galt-aggregates-east"))
     enrich = ml.enrichment(adata, galt_hits, obs_key="cell_type")
     enrich
     return enrich, galt_hits
