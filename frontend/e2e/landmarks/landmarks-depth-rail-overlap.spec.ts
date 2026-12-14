@@ -49,7 +49,7 @@ test.describe("depth rail clears the Layers panel", () => {
   test.skip(!volumeHarness, "toy landmarks-volume harness only");
 
   test(
-    "bounding boxes do not intersect at desktop, narrow, expanded, and collapsed",
+    "bounding boxes do not intersect when the Layers panel is expanded or collapsed",
     { tag: "@isolated" },
     async ({ page }) => {
       await bootLandmarksVolumeHarness(page);
@@ -76,6 +76,8 @@ test.describe("depth rail clears the Layers panel", () => {
         const wrap = document.querySelector(".min-h-screen");
         wrap?.classList.remove("dark");
         wrap?.setAttribute("data-theme", "light");
+        document.documentElement.classList.remove("dark", "dark-theme");
+        document.documentElement.classList.add("light", "light-theme");
       });
       await expect(page.locator(".milume-widget.landmarks")).toHaveClass(/landmarks--light/);
       await assertRailClearOfLayers(page);
@@ -86,12 +88,20 @@ test.describe("depth rail clears the Layers panel", () => {
       await page.getByRole("button", { name: "Collapse left panel" }).click();
       await expect(page.locator(".landmarks__chrome-dock--left")).toHaveAttribute("data-collapsed", "true");
       await assertRailClearOfLayers(page);
+    },
+  );
 
+  test(
+    "narrow width does not place the depth rail on the Layers panel",
+    { tag: "@isolated" },
+    async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
-      await expect(page.locator(".milume-widget.landmarks")).toHaveClass(/landmarks--narrow/);
-      await expect(rail).toHaveCount(0);
-      await expect(panel).toBeVisible();
-      await assertRailClearOfLayers(page);
+      await bootLandmarksVolumeHarness(page);
+      await setModel(page, { show_rulers: true });
+      const root = page.locator(".milume-widget.landmarks");
+      await expect(root).toHaveClass(/landmarks--narrow/);
+      await expect(page.getByTestId("depth-rail")).toHaveCount(0);
+      await expect(page.locator(".landmarks__layers-panel")).toBeVisible();
     },
   );
 });
