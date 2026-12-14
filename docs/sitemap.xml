@@ -31,19 +31,13 @@
         <loc>https://ckmah.github.io/milume/docs/how-to/match-plot-colors-squidpy/</loc>
       </url>
       <url>
-        <loc>https://ckmah.github.io/milume/docs/how-to/recipes/</loc>
-      </url>
-      <url>
-        <loc>https://ckmah.github.io/milume/docs/how-to/recipes/squidpy_color/</loc>
-      </url>
-      <url>
-        <loc>https://ckmah.github.io/milume/docs/how-to/recipes/squidpy_svg/</loc>
-      </url>
-      <url>
         <loc>https://ckmah.github.io/milume/docs/how-to/use-selections-downstream/</loc>
       </url>
       <url>
         <loc>https://ckmah.github.io/milume/docs/how-to/use-with-ai-agents/</loc>
+      </url>
+      <url>
+        <loc>https://ckmah.github.io/milume/docs/recipes/</loc>
       </url>
       <url>
         <loc>https://ckmah.github.io/milume/docs/reference/api/datasets/</loc>
