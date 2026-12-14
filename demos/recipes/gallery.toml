@@ -4,10 +4,10 @@
 
 [[recipe]]
 slug = "squidpy_color"
-title = "Squidpy niche color"
-blurb = "Color Landmarks from Squidpy neighborhood niches, then set the map color to the niche column."
+title = "Comparing neighborhood niches"
+blurb = "How do niche calls change with neighborhood size? Run Squidpy niches at two neighborhood settings, then color the map by each result to see which structure holds up."
 
 [[recipe]]
 slug = "squidpy_svg"
-title = "Gene pattern or cell layout"
-blurb = "One Moran's I, three ways: all cells, leftover expression, and one cell type."
+title = "Spatial autocorrelation with priors"
+blurb = "Does a gene's spatial pattern come from expression or just cell layout? Compare Moran's I across all cells, after regressing out cell type, and within one cell type."
