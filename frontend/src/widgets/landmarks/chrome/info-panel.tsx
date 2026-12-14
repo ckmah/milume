@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 import { decodeI32Base64 } from "../binary";
 import { formatParam, landmarkMeasure } from "../helpers";
+import { inspectWindowOfLandmark } from "../use-inspect-cube";
 import type { EngineHandle } from "../engine";
 import type { LandmarksModel } from "../use-landmarks-model";
 import { colorSignal } from "./coloring";
@@ -60,16 +61,24 @@ function InfoContextRow({
   const cohortCount = compositionTotal || scopeCount;
 
   let primary = "";
+  let detail = "";
   if (selected_kind === "landmark" && selected_index >= 0) {
     const row = landmarks[selected_index];
     const name = row?.id || "Landmark";
-    const m = landmarkMeasure(row || null);
-    if (m) {
-      const kindLabel =
-        m.kind === "radius" ? "radius" : m.kind === "area" ? "area" : "length";
-      primary = `${name} · ${kindLabel} ${formatMeasureUm(m.value, m.kind)}`;
+    const win = inspectWindowOfLandmark(row);
+    if (win) {
+      const r = Math.round;
+      primary = `${name} · ${r(win.size_um)} µm window`;
+      if (win.cut.length === 6) detail = `Depth ${r(win.cut[4]!)}–${r(win.cut[5]!)} µm`;
     } else {
-      primary = name;
+      const m = landmarkMeasure(row || null);
+      if (m) {
+        const kindLabel =
+          m.kind === "radius" ? "radius" : m.kind === "area" ? "area" : "length";
+        primary = `${name} · ${kindLabel} ${formatMeasureUm(m.value, m.kind)}`;
+      } else {
+        primary = name;
+      }
     }
   } else if (selected_kind === "selection" && selected_index >= 0) {
     const name = selections[selected_index]?.id || "Selection";
@@ -88,6 +97,11 @@ function InfoContextRow({
       {primary ? (
         <p className={cn(DATA_CARD_BODY, "m-0 truncate")} title={primary}>
           {primary}
+        </p>
+      ) : null}
+      {detail ? (
+        <p className={cn(DATA_CARD_BODY, "m-0 truncate tabular-nums")} title={detail}>
+          {detail}
         </p>
       ) : null}
       <p className={cn(DATA_CARD_BODY, "m-0 truncate text-foreground/80")}>{secondary}</p>

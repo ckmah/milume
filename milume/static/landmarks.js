@@ -133,9 +133,9 @@ const DEFAULT_BUFFER_SIDE = "both";
 const NEIGH_COLOR = "#b3f2e8";
 const NEIGH_FILL_ALPHA = 0.3;
 const NEIGH_LINE_ALPHA = 0.9;
-/** kNN edge restyle: thin, low-opacity teal wash */
-const NEIGH_EDGE_ALPHA = 0.28;
-const NEIGH_EDGE_WIDTH = 0.75;
+/** kNN edges. Opaque enough that the teal reads on the map. */
+const NEIGH_EDGE_ALPHA = 0.9;
+const NEIGH_EDGE_WIDTH = 1.5;
 /** Radius soft-gradient field (baked BitmapLayer; no per-seed disk strokes). */
 /** Peak alpha kept low so scatter + seed/neighbor roles stay primary. */
 const NEIGH_GRADIENT_PEAK_ALPHA = 0.18;
@@ -726,10 +726,16 @@ export function mountEngine({
       scatterDisplayColors[o] = base[o];
       scatterDisplayColors[o + 1] = base[o + 1];
       scatterDisplayColors[o + 2] = base[o + 2];
-      if (role === SEED_ROLE || role === NEIGH_ROLE) {
+      if (role === NEIGH_ROLE) {
+        const teal = hexToRgbaBytes(NEIGH_COLOR, 1);
+        scatterDisplayColors[o] = teal[0];
+        scatterDisplayColors[o + 1] = teal[1];
+        scatterDisplayColors[o + 2] = teal[2];
         scatterDisplayColors[o + 3] = applyZBandAlpha(255, data[i].z);
-        scatterDisplayRadii[i] =
-          role === SEED_ROLE ? size * SELECTED_SIZE_SCALE : size;
+        scatterDisplayRadii[i] = size;
+      } else if (role === SEED_ROLE) {
+        scatterDisplayColors[o + 3] = applyZBandAlpha(255, data[i].z);
+        scatterDisplayRadii[i] = size * SELECTED_SIZE_SCALE;
       } else {
         scatterDisplayColors[o + 3] = applyZBandAlpha(
           Math.round((base[o + 3] || 255) * OTHER_ALPHA_SCALE),
@@ -3022,7 +3028,13 @@ export function mountEngine({
         return sim;
       }
       const role = pointRoles[d.i] || 0;
-      if (role === SEED_ROLE || role === NEIGH_ROLE) {
+      if (role === NEIGH_ROLE) {
+        const teal = hexToRgbaBytes(NEIGH_COLOR, 1);
+        sim[0] = teal[0];
+        sim[1] = teal[1];
+        sim[2] = teal[2];
+        sim[3] = applyZBandAlpha(255, d.z);
+      } else if (role === SEED_ROLE) {
         sim[3] = applyZBandAlpha(255, d.z);
       } else {
         sim[3] = applyZBandAlpha(Math.round((sim[3] || 255) * OTHER_ALPHA_SCALE), d.z);
@@ -3060,7 +3072,13 @@ export function mountEngine({
       return rgba;
     }
     const role = pointRoles[d.i] || 0;
-    if (role === SEED_ROLE || role === NEIGH_ROLE) {
+    if (role === NEIGH_ROLE) {
+      const teal = hexToRgbaBytes(NEIGH_COLOR, 1);
+      rgba[0] = teal[0];
+      rgba[1] = teal[1];
+      rgba[2] = teal[2];
+      rgba[3] = applyZBandAlpha(255, d.z);
+    } else if (role === SEED_ROLE) {
       rgba[3] = applyZBandAlpha(255, d.z);
     } else {
       rgba[3] = applyZBandAlpha(Math.round((rgba[3] || 255) * OTHER_ALPHA_SCALE), d.z);
