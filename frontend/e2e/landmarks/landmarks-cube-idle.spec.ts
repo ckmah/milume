@@ -24,7 +24,7 @@ async function openSettledInspectCube(page: Page) {
   await setModel(page, { inspect_cx: target[0], inspect_cy: target[1], inspect_open: true });
   await expect(cubeWindow(page)).toBeVisible();
   for (const layer of ["labels", "image"] as const) {
-    const toggle = page.getByTestId(`layer-toggle-${layer}`);
+    const toggle = page.getByTestId("context-toolbar-l1").getByTestId(`layer-toggle-${layer}`);
     if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
   }
   await waitForCubeSettled(page);
@@ -42,7 +42,7 @@ test.describe("Landmarks cube idle renders (#383)", () => {
     await openSettledInspectCube(page);
     await resetCubeRenderCount(page);
     const t0 = Date.now();
-    await page.getByTestId("layer-toggle-image").click({ button: "right" });
+    await page.getByTestId("context-toolbar-l1").getByTestId("layer-toggle-image").click({ button: "right" });
     await expect(page.getByTestId("adjust-image")).toBeVisible({ timeout: 30_000 });
     expect(await readCubeRenderCount(page)).toBeLessThanOrEqual(1);
     expect(Date.now() - t0).toBeLessThan(1000);
