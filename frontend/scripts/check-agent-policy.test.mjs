@@ -627,6 +627,121 @@ test("pages-ok is not in the shared gh-pages concurrency group", () => {
   }
 });
 
+function stepsOf(job) {
+  const steps = [];
+  let step = null;
+  for (const line of job.lines) {
+    if (/^ {6}- /.test(line)) {
+      if (step) steps.push(step);
+      step = [line];
+    } else if (step) step.push(line);
+  }
+  if (step) steps.push(step);
+  return steps.map((lines) => lines.join("\n"));
+}
+
+function stepCondition(step) {
+  const match = step.match(/^ {8}if: (.*)$/m);
+  return match ? match[1].trim() : null;
+}
+
+function runBody(step) {
+  const lines = step.split("\n");
+  const start = lines.findIndex((line) => /^ {8}run: \|$/.test(line));
+  if (start < 0) return "";
+  const body = [];
+  for (const line of lines.slice(start + 1)) {
+    if (line.length > 0 && !/^ {10}/.test(line)) break;
+    body.push(line.slice(10));
+  }
+  return body.join("\n");
+}
+
+/** Evaluate the public-api step `if:` strings this test owns. Not a general expression parser. */
+function githubIf(expr, ctx) {
+  const js = expr
+    .replaceAll("steps.api.outputs.public_changed", JSON.stringify(ctx.publicChanged ?? ""))
+    .replaceAll("steps.api.outputs.internal_changed", JSON.stringify(ctx.internalChanged ?? ""))
+    .replaceAll("steps.api.outcome", JSON.stringify(ctx.outcome ?? ""))
+    .replaceAll("github.event.action", JSON.stringify(ctx.action ?? ""))
+    .replaceAll("'", '"');
+  if (!/^[\w\s".!=&|()]+$/.test(js)) throw new Error(`refusing to eval: ${js}`);
+  return Boolean(Function(`"use strict"; return (${js});`)());
+}
+
+function reportCommentCalls(script, env) {
+  const calls = [];
+  const gh = [
+    "gh() {",
+    '  printf "%s\\n" "$*"',
+    '  if [[ "$*" == *--paginate* && -n "${MOCK_COMMENT_ID:-}" ]]; then printf "%s\\n" "$MOCK_COMMENT_ID"; fi',
+    "}",
+    script,
+  ].join("\n");
+  const result = spawnSync("bash", ["-c", gh], {
+    encoding: "utf8",
+    env: { ...process.env, ...env, GITHUB_REPOSITORY: "ckmah/milume", PR: "517" },
+  });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  for (const line of result.stdout.split("\n")) {
+    if (line.startsWith("api ") || line.startsWith("label ")) calls.push(line);
+  }
+  return calls;
+}
+
+test("public-api does not re-add needs-clarence when a label is removed", () => {
+  const text = readFileSync(join(repoRoot, ".github/workflows/pr-policy.yml"), "utf8");
+  const job = workflowJobs(text).find((item) => item.name === "public-api");
+  assert.ok(job);
+  const jobIf = job.lines.find((line) => /^ {4}if:/.test(line));
+  assert.match(jobIf, /if: github\.event\.pull_request\.base\.ref == 'main'\s*$/);
+  assert.doesNotMatch(jobIf, /action/);
+
+  const steps = stepsOf(job);
+  const check = steps.find((step) => step.includes("name: check:public-api"));
+  const label = steps.find((step) => step.includes("labels[]=needs-clarence"));
+  const comment = steps.find((step) => step.includes("body=@public-api-report.md") && !step.includes("labels[]=needs-clarence"));
+  const fail = steps.find((step) => step.includes("steps.api.outcome"));
+  assert.ok(check && label && comment && fail);
+
+  assert.equal(stepCondition(check), null);
+  assert.doesNotMatch(check, /github\.event\.action/);
+  assert.equal(stepCondition(fail), "steps.api.outcome == 'failure'");
+  for (const action of ["labeled", "unlabeled", "synchronize"]) {
+    assert.equal(githubIf(stepCondition(fail), { outcome: "failure", action }), true);
+    assert.equal(githubIf(stepCondition(fail), { outcome: "success", action }), false);
+  }
+
+  const labelIf = stepCondition(label);
+  for (const action of ["opened", "edited", "synchronize", "reopened", "ready_for_review"]) {
+    assert.equal(githubIf(labelIf, { publicChanged: "true", action }), true, action);
+  }
+  for (const action of ["labeled", "unlabeled"]) {
+    assert.equal(githubIf(labelIf, { publicChanged: "true", action }), false, action);
+    assert.equal(githubIf(labelIf, { publicChanged: "false", internalChanged: "true", action }), false, action);
+  }
+  assert.equal(githubIf(labelIf, { publicChanged: "false", action: "synchronize" }), false);
+
+  const commentIf = stepCondition(comment);
+  for (const action of ["labeled", "unlabeled", "synchronize", "opened"]) {
+    assert.equal(githubIf(commentIf, { publicChanged: "true", internalChanged: "false", action }), true, action);
+    assert.equal(githubIf(commentIf, { publicChanged: "false", internalChanged: "true", action }), true, action);
+    assert.equal(githubIf(commentIf, { publicChanged: "false", internalChanged: "false", action }), false, action);
+  }
+
+  const script = runBody(comment);
+  const duplicate = reportCommentCalls(script, { EVENT_ACTION: "unlabeled", MOCK_COMMENT_ID: "42" });
+  assert.deepEqual(duplicate.filter((line) => line.includes("public-api-report.md")), []);
+  assert.equal(duplicate.some((line) => line.includes("needs-clarence")), false);
+
+  const firstOnLabel = reportCommentCalls(script, { EVENT_ACTION: "labeled", MOCK_COMMENT_ID: "" });
+  assert.equal(firstOnLabel.some((line) => line.includes("-F") && line.includes("public-api-report.md")), true);
+  assert.equal(firstOnLabel.some((line) => line.startsWith("api -X PATCH")), false);
+
+  const refresh = reportCommentCalls(script, { EVENT_ACTION: "synchronize", MOCK_COMMENT_ID: "42" });
+  assert.equal(refresh.some((line) => line.startsWith("api -X PATCH")), true);
+});
+
 test("check:shot-spec: new or re-shot rows need a capture script or N/A: <reason>", () => {
   const row = (cells) =>
     `## Shots\n\n| id | dataset | setup | duration_s | caption | caption_kind | capture | status | owner |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| ${cells} |\n`;
