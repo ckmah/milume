@@ -657,8 +657,7 @@ function runBody(step) {
   return body.join("\n");
 }
 
-/** Evaluate the public-api step `if:` strings this test owns. Not a general expression parser. */
-function githubIf(expr, ctx) {
+function publicApiStepIf(expr, ctx) {
   const js = expr
     .replaceAll("steps.api.outputs.public_changed", JSON.stringify(ctx.publicChanged ?? ""))
     .replaceAll("steps.api.outputs.internal_changed", JSON.stringify(ctx.internalChanged ?? ""))
@@ -673,7 +672,7 @@ function reportCommentCalls(script, env) {
   const calls = [];
   const gh = [
     "gh() {",
-    '  printf "%s\\n" "$*"',
+    '  printf "%s\\n" "$*" >&2',
     '  if [[ "$*" == *--paginate* && -n "${MOCK_COMMENT_ID:-}" ]]; then printf "%s\\n" "$MOCK_COMMENT_ID"; fi',
     "}",
     script,
@@ -683,7 +682,7 @@ function reportCommentCalls(script, env) {
     env: { ...process.env, ...env, GITHUB_REPOSITORY: "ckmah/milume", PR: "517" },
   });
   assert.equal(result.status, 0, result.stderr || result.stdout);
-  for (const line of result.stdout.split("\n")) {
+  for (const line of result.stderr.split("\n")) {
     if (line.startsWith("api ") || line.startsWith("label ")) calls.push(line);
   }
   return calls;
@@ -708,25 +707,25 @@ test("public-api does not re-add needs-clarence when a label is removed", () => 
   assert.doesNotMatch(check, /github\.event\.action/);
   assert.equal(stepCondition(fail), "steps.api.outcome == 'failure'");
   for (const action of ["labeled", "unlabeled", "synchronize"]) {
-    assert.equal(githubIf(stepCondition(fail), { outcome: "failure", action }), true);
-    assert.equal(githubIf(stepCondition(fail), { outcome: "success", action }), false);
+    assert.equal(publicApiStepIf(stepCondition(fail), { outcome: "failure", action }), true);
+    assert.equal(publicApiStepIf(stepCondition(fail), { outcome: "success", action }), false);
   }
 
   const labelIf = stepCondition(label);
   for (const action of ["opened", "edited", "synchronize", "reopened", "ready_for_review"]) {
-    assert.equal(githubIf(labelIf, { publicChanged: "true", action }), true, action);
+    assert.equal(publicApiStepIf(labelIf, { publicChanged: "true", action }), true, action);
   }
   for (const action of ["labeled", "unlabeled"]) {
-    assert.equal(githubIf(labelIf, { publicChanged: "true", action }), false, action);
-    assert.equal(githubIf(labelIf, { publicChanged: "false", internalChanged: "true", action }), false, action);
+    assert.equal(publicApiStepIf(labelIf, { publicChanged: "true", action }), false, action);
+    assert.equal(publicApiStepIf(labelIf, { publicChanged: "false", internalChanged: "true", action }), false, action);
   }
-  assert.equal(githubIf(labelIf, { publicChanged: "false", action: "synchronize" }), false);
+  assert.equal(publicApiStepIf(labelIf, { publicChanged: "false", action: "synchronize" }), false);
 
   const commentIf = stepCondition(comment);
   for (const action of ["labeled", "unlabeled", "synchronize", "opened"]) {
-    assert.equal(githubIf(commentIf, { publicChanged: "true", internalChanged: "false", action }), true, action);
-    assert.equal(githubIf(commentIf, { publicChanged: "false", internalChanged: "true", action }), true, action);
-    assert.equal(githubIf(commentIf, { publicChanged: "false", internalChanged: "false", action }), false, action);
+    assert.equal(publicApiStepIf(commentIf, { publicChanged: "true", internalChanged: "false", action }), true, action);
+    assert.equal(publicApiStepIf(commentIf, { publicChanged: "false", internalChanged: "true", action }), true, action);
+    assert.equal(publicApiStepIf(commentIf, { publicChanged: "false", internalChanged: "false", action }), false, action);
   }
 
   const script = runBody(comment);
