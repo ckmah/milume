@@ -4,6 +4,8 @@ Full screen mode keeps side dock columns short enough that scroll content does n
 
 **Spec:** `frontend/e2e/landmarks/landmarks-fullscreen-dock-420.spec.ts` — `docks end above minimap and depth rail in fullscreen`
 
+**Spec:** `frontend/e2e/landmarks/landmarks-depth-rail-overlap.spec.ts` — Layers panel box and depth rail box do not intersect. Canvas rulers set `--lm-ruler-reserve` so a full dock does not cover the rail.
+
 ## Sub-features
 
 - Full screen toggle (toolbar "Full screen" / "Exit full screen") applies `landmarks--fs`
