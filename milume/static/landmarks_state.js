@@ -239,7 +239,32 @@ export function neighborhoodFor(
   typeNeighborhoods,
   legendLabels,
   activeCategory,
+  landmarks,
+  neighborhoods,
 ) {
+  if (kind === "neighborhood") {
+    const rule = (neighborhoods || [])[index];
+    if (!rule) return null;
+    const mode = rule.mode === "radius" ? "radius" : "knn";
+    return {
+      ...DEFAULT_HOOD,
+      neighborhood: mode,
+      neighborhood_k: Number(rule.k) || DEFAULT_HOOD.neighborhood_k,
+      neighborhood_radius: Number(rule.r) || 0,
+      id: rule.name,
+    };
+  }
+  if (kind === "landmark") {
+    const lm = (landmarks || [])[index];
+    if (!lm) return null;
+    return {
+      ...DEFAULT_HOOD,
+      neighborhood: lm.neighborhood === "knn" ? "knn" : "off",
+      neighborhood_k: Number(lm.neighborhood_k) || DEFAULT_HOOD.neighborhood_k,
+      neighborhood_radius: 0,
+      id: lm.name || lm.id,
+    };
+  }
   if (kind === "selection") {
     const sel = selections[index];
     return sel ? { ...DEFAULT_HOOD, ...sel } : null;
@@ -273,6 +298,24 @@ export function patchNeighborhood(
       ),
     );
     flushNotebook(model);
+    return;
+  }
+  if (kind === "neighborhood") {
+    const rules = [...(model.get("neighborhoods") || [])];
+    const rule = rules[index];
+    if (!rule) return;
+    const next = { ...rule };
+    if (patch.neighborhood === "knn" || patch.neighborhood === "radius") next.mode = patch.neighborhood;
+    if (patch.neighborhood_k != null) next.k = Number(patch.neighborhood_k);
+    if (patch.neighborhood_radius != null) next.r = Number(patch.neighborhood_radius);
+    if (next.seeds && next.seeds.kind === "landmark") next.mode = "knn";
+    rules[index] = next;
+    model.set("neighborhoods", rules);
+    flushNotebook(model);
+    return;
+  }
+  if (kind === "landmark") {
+    patchLandmark(model, index, patch, model.get("landmarks") || []);
     return;
   }
   if (kind !== "type") return;
@@ -386,6 +429,8 @@ export function duplicateLandmark(model, index, landmarks) {
   if (!src) return;
   const item = cloneJson(src);
   item.id = nextLandmarkDuplicateId(landmarks);
+  item.name = item.id;
+  item.uid = globalThis.crypto?.randomUUID?.() || `uid-${item.id}-${landmarks.length}`;
   const [xMin, xMax] = model.get("x_bounds") || [0, 1];
   const [yMin, yMax] = model.get("y_bounds") || [0, 1];
   const span = Math.max(
@@ -408,6 +453,30 @@ export function duplicateLandmark(model, index, landmarks) {
   flushNotebook(model);
 }
 
+export function deleteNeighborhood(
+  model,
+  index,
+  neighborhoods,
+  selectedKind,
+  selectedIndex,
+) {
+  const next = nextSelectedIndex("neighborhood", selectedKind, selectedIndex, index);
+  model.set("neighborhoods", removeAt(neighborhoods, index));
+  model.set("selected_kind", next.kind);
+  model.set("selected_index", next.index);
+  flushNotebook(model);
+}
+
+export function renameNeighborhood(model, index, name, neighborhoods) {
+  const next = String(name || "").trim();
+  if (!next) return;
+  model.set(
+    "neighborhoods",
+    neighborhoods.map((rule, i) => (i === index ? { ...rule, name: next } : rule)),
+  );
+  flushNotebook(model);
+}
+
 export function renameSelection(model, index, name, selections) {
   const next = String(name || "").trim();
   if (!next) return;
@@ -423,7 +492,7 @@ export function renameLandmark(model, index, name, landmarks) {
   if (!next) return;
   setLandmarks(
     model,
-    landmarks.map((lm, i) => (i === index ? { ...lm, id: next } : lm)),
+    landmarks.map((lm, i) => (i === index ? { ...lm, id: next, name: next } : lm)),
   );
   flushNotebook(model);
 }

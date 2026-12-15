@@ -24,7 +24,7 @@ test.describe("molab anywidget stress (scrolled page, shadow-host leave, CSS sca
   });
 
   test("lasso path, selection commit, and highlight under shadow host leave", async ({ page }) => {
-    const before = ((await getModel(page, "selections")) as unknown[])?.length ?? 0;
+    const before = ((await getModel(page, "landmarks")) as unknown[])?.length ?? 0;
     await focusPlot(page);
     await page.getByRole("button", { name: /Reset view/i }).click().catch(() => undefined);
     await setModel(page, { mode: "lasso" });
@@ -51,17 +51,11 @@ test.describe("molab anywidget stress (scrolled page, shadow-host leave, CSS sca
       },
     });
     await expect
-      .poll(async () => ((await getModel(page, "selections")) as unknown[])?.length ?? 0)
+      .poll(async () => ((await getModel(page, "landmarks")) as unknown[])?.length ?? 0)
       .toBeGreaterThan(before);
-
-    await expect
-      .poll(async () => {
-        const o = await page.evaluate(() =>
-          (window as any).__landmarksEngine.getNeighborhoodOverlay(),
-        );
-        return o.seedRoleCount as number;
-      })
-      .toBeGreaterThan(0);
+    const committed = ((await getModel(page, "landmarks")) as { type?: string; vertices?: unknown[] }[]).at(-1);
+    expect(committed?.type).toBe("shape");
+    expect(committed?.vertices?.length ?? 0).toBeGreaterThan(2);
   });
 
   test("Inspect (I) works with pointer over the map before any click", async ({ page }) => {
@@ -99,7 +93,7 @@ test.describe("molab anywidget stress (scrolled page, shadow-host leave, CSS sca
 
   test("square selection still commits in the shadow embed", async ({ page }) => {
     await page.locator("canvas.landmarks__webgl").first().scrollIntoViewIfNeeded();
-    const before = ((await getModel(page, "selections")) as unknown[])?.length ?? 0;
+    const before = ((await getModel(page, "landmarks")) as unknown[])?.length ?? 0;
     await focusPlot(page);
     await setModel(page, { mode: "rectangle" });
     await expect.poll(() => getModel(page, "mode")).toBe("rectangle");
@@ -115,7 +109,7 @@ test.describe("molab anywidget stress (scrolled page, shadow-host leave, CSS sca
     await page.mouse.up();
 
     await expect
-      .poll(async () => ((await getModel(page, "selections")) as unknown[])?.length ?? 0)
+      .poll(async () => ((await getModel(page, "landmarks")) as unknown[])?.length ?? 0)
       .toBeGreaterThan(before);
   });
 });

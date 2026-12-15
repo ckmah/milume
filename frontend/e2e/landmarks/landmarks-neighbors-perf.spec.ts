@@ -7,21 +7,8 @@ import { bootLandmarksHarness, setModel } from "../helpers";
 /** xsmall-scale override so ~90 seeds × k=12 crosses without colon fixtures. */
 const XSMALL_CAP_OVERRIDE = 1000;
 
-async function ensureLeftPanelOpen(page: Page) {
-  const left = page.locator(".landmarks__chrome-dock--left");
-  if ((await left.getAttribute("data-collapsed")) === "true") {
-    await page.getByRole("button", { name: "Show left panel" }).click();
-  }
-  await expect(left).toHaveAttribute("data-collapsed", "false");
-}
-
-async function hoverSelectionCard(page: Page) {
-  await ensureLeftPanelOpen(page);
-  await page.locator("canvas.landmarks__webgl").first().hover();
-  await page.getByTestId("selection-row").first().hover();
-  const card = page.getByTestId("selection-card");
-  await expect(card).toBeVisible({ timeout: 5000 });
-  return card;
+async function neighborhoodOverlay(page: Page) {
+  return page.evaluate(() => (window as any).__landmarksEngine.getNeighborhoodOverlay());
 }
 
 async function clearKnnEdgeCapOverride(page: Page) {
@@ -100,7 +87,7 @@ test.describe("neighborhood perf (#92)", () => {
     }
   });
 
-  test("k-NN edge cap note on selection hover card (xsmall + test cap)", { tag: "@isolated" }, async ({
+  test("k-NN edge lines hide when predicted edges cross the cap", { tag: "@isolated" }, async ({
     page,
   }) => {
     await bootLandmarksHarness(page);
@@ -123,8 +110,7 @@ test.describe("neighborhood perf (#92)", () => {
       selected_kind: "selection",
       selected_index: 0,
     });
-    let card = await hoverSelectionCard(page);
-    await expect(card.getByTestId("knn-edges-cap-note")).toHaveCount(0);
+    await expect.poll(async () => (await neighborhoodOverlay(page)).knnEdgeLinesDrawn).toBe(true);
 
     const staleValid = Math.min(80, n - 1);
     const staleSeeds = Array.from({ length: staleValid }, (_, i) => i);
@@ -142,8 +128,7 @@ test.describe("neighborhood perf (#92)", () => {
       selected_kind: "selection",
       selected_index: 0,
     });
-    card = await hoverSelectionCard(page);
-    await expect(card.getByTestId("knn-edges-cap-note")).toHaveCount(0);
+    await expect.poll(async () => (await neighborhoodOverlay(page)).knnEdgeLinesDrawn).toBe(true);
 
     const validOver = Math.min(90, n - 1);
     const overSeeds = Array.from({ length: validOver }, (_, i) => i);
@@ -160,10 +145,8 @@ test.describe("neighborhood perf (#92)", () => {
       selected_kind: "selection",
       selected_index: 0,
     });
-    card = await hoverSelectionCard(page);
-    const note = card.getByTestId("knn-edges-cap-note");
-    await expect(note).toBeVisible();
-    await expect(note).toHaveText("Edge lines hidden for large selections");
+    await expect.poll(async () => (await neighborhoodOverlay(page)).mode).toBe("knn");
+    await expect.poll(async () => (await neighborhoodOverlay(page)).knnEdgeLinesDrawn).toBe(false);
 
     await setModel(page, {
       selections: [
@@ -177,8 +160,8 @@ test.describe("neighborhood perf (#92)", () => {
       selected_kind: "selection",
       selected_index: 0,
     });
-    const cardOff = await hoverSelectionCard(page);
-    await expect(cardOff.getByTestId("knn-edges-cap-note")).toHaveCount(0);
+    await expect.poll(async () => (await neighborhoodOverlay(page)).mode).toBe("off");
+    await expect.poll(async () => (await neighborhoodOverlay(page)).knnEdgeLinesDrawn).toBe(false);
 
     await clearKnnEdgeCapOverride(page);
   });

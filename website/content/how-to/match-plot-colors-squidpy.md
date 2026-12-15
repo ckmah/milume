@@ -4,7 +4,7 @@ Color the Landmarks map from Squidpy niche labels and reuse the same hex colors 
 
 ## Goal
 
-Run Squidpy neighborhood niches on a selection, assign `w.color` to the niche column Squidpy writes, and read colors back with `w.category_colors`.
+Run Squidpy neighborhood niches on a landmark, assign `w.color` to the niche column Squidpy writes, and read colors back with `w.category_colors`.
 
 ## Steps
 
@@ -22,14 +22,14 @@ import squidpy as sq
 
 adata = ml.ds.ileum_merfish_xu2026()
 w = ml.peek(adata, color="cell_type")
-w  # draw a selection in the browser, then continue
+w  # draw a shape landmark in the browser, then continue
 ```
 
-3. Build a boolean mask aligned to `adata.obs_names` for the selection you want:
+3. Build a boolean mask aligned to `adata.obs_names` for the landmark you want:
 
 ```python
-region = w.selections[-1]["id"]
-mask = adata.obs_names.isin(w.get_obs_names(region))
+name = w.landmarks[-1]["name"]
+mask = adata.obs_names.isin(w.cells_in(name))
 ```
 
 4. Run Squidpy niches on that mask (neighbors + spatial graph first):

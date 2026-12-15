@@ -1,23 +1,19 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { FieldDescription } from "@/components/ui/field";
 import { GroupBody } from "@/components/ui/group-rise";
 import { cn } from "@/lib/utils";
 
-import { landmarkColor, SELECTION_COLORS } from "../helpers";
-import { inspectWindowOf } from "../use-inspect-cube";
+import { landmarkColor } from "../helpers";
 import type { LandmarksModel } from "../use-landmarks-model";
-import { type ChipSnapshot, windowKey } from "./cube-snapshots";
+import type { ChipSnapshot } from "./cube-snapshots";
 import { LayersStackSection, layersStackCount } from "./layers-stack-section";
 import { PanelSectionHeader } from "./panel-section-header";
 import type { EngineHandle } from "../engine";
 import { PseudospaceGroup, SparkleButton } from "./pseudospace-group";
 import { LayerRow, PanelBand, PanelGridScroll } from "./primitives";
 import { useWidgetPortal } from "./widget-portal-context";
-import { SelectionCard } from "./selection-card";
 
-const NO_SNAPSHOTS = new Map<string, ChipSnapshot>();
-
-const DOCK_SECTIONS = ["selections", "landmarks", "layers"] as const;
+const DOCK_SECTIONS = ["neighborhoods", "landmarks", "layers"] as const;
 type DockSection = (typeof DOCK_SECTIONS)[number];
 
 function clearSelection(lm: LandmarksModel) {
@@ -99,21 +95,18 @@ function SectionBody({
 }
 
 /**
- * Left dock. Selections, Landmarks, and Layers open independently.
+ * Left dock. Neighborhoods, Landmarks, and Layers open independently.
  * The open set lasts for this mount, including minimise. A remount starts with all three open.
  */
 export function LayersPanel({
   lm,
   engine = null,
-  snapshots = NO_SNAPSHOTS,
-  snapshotVersion = 0,
-  stackZ = null,
-  onFocusEntry,
   minimise = false,
   grouping: groupingProp,
   onGroupingChange,
   pseudospaceOrder: orderProp,
   onPseudospaceOrderChange,
+  onFocusEntry,
 }: {
   lm: LandmarksModel;
   engine?: EngineHandle | null;
@@ -128,7 +121,7 @@ export function LayersPanel({
   pseudospaceOrder?: string[];
   onPseudospaceOrderChange?: (order: string[]) => void;
 }) {
-  const { selections, landmarks, selected_kind, selected_index } = lm;
+  const { neighborhoods, landmarks, selected_kind, selected_index } = lm;
   const [openSections, setOpenSections] = useState<ReadonlySet<DockSection>>(
     () => new Set(DOCK_SECTIONS),
   );
@@ -155,16 +148,6 @@ export function LayersPanel({
     setOpenSections((prev) => (prev.has("landmarks") ? prev : new Set([...prev, "landmarks"])));
   }, [grouping, minimise]);
 
-  const thumbs = useMemo(
-    () =>
-      selections.map((sel) => {
-        const win = inspectWindowOf(sel);
-        const snap = win ? snapshots.get(String(sel.id)) : undefined;
-        return snap && win && snap.key === windowKey(win) ? snap : null;
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mutable Map
-    [selections, snapshots, snapshotVersion],
-  );
   const rootRef = useRef<HTMLDivElement>(null);
   const menuContainer = useWidgetPortal();
 
@@ -176,13 +159,13 @@ export function LayersPanel({
     setOpenSections((prev) => withToggled(prev, id));
   };
 
-  const selectionPin =
-    selected_kind === "selection" && selected_index >= 0 && selections[selected_index]
+  const neighborhoodPin =
+    selected_kind === "neighborhood" && selected_index >= 0 && neighborhoods[selected_index]
       ? {
-          label: String(selections[selected_index].id),
-          color: SELECTION_COLORS[selected_index % SELECTION_COLORS.length],
+          label: String(neighborhoods[selected_index].name),
+          color: "#8ebfb6",
           onClear: () => clearSelection(lm),
-          clearLabel: `Clear selection ${selections[selected_index].id}`,
+          clearLabel: `Clear neighborhood ${neighborhoods[selected_index].name}`,
         }
       : null;
 
@@ -208,7 +191,7 @@ export function LayersPanel({
     const observer = new ResizeObserver(apply);
     observer.observe(widget);
     return () => observer.disconnect();
-  }, [openSections, minimise, minimisePeek, selections.length, landmarks.length, layersCount]);
+  }, [openSections, minimise, minimisePeek, neighborhoods.length, landmarks.length, layersCount]);
 
   const sectionOpen = (id: DockSection) =>
     minimise ? minimisePeek === id : openSections.has(id);
@@ -225,55 +208,38 @@ export function LayersPanel({
             className="landmarks-panel-sections flex min-h-0 flex-1 flex-col overflow-hidden"
           >
             <PanelBand
-              tone={sectionOpen("selections")}
-              className={cn(sectionOpen("selections") && "landmarks-panel-section--open")}
+              tone={sectionOpen("neighborhoods")}
+              className={cn(sectionOpen("neighborhoods") && "landmarks-panel-section--open")}
             >
               <PanelSectionHeader
-                label="Selections"
-                open={sectionOpen("selections")}
-                onToggle={() => toggleSection("selections")}
-                pin={selectionPin}
-                testId="panel-section-selections"
+                label="Neighborhoods"
+                open={sectionOpen("neighborhoods")}
+                onToggle={() => toggleSection("neighborhoods")}
+                pin={neighborhoodPin}
+                testId="panel-section-neighborhoods"
                 minimise={minimise}
               />
               <SectionBody
-                open={sectionOpen("selections")}
+                open={sectionOpen("neighborhoods")}
                 className="landmarks-panel-section__body flex flex-col gap-0.5 px-0"
               >
-                {selections.length ? (
-                  selections.map((sel, i) => (
+                {neighborhoods.length ? (
+                  neighborhoods.map((rule, i) => (
                     <LayerRow
-                      key={`${sel.id}-${i}`}
-                      testId="selection-row"
-                      active={
-                        selected_kind === "selection" && selected_index === i
-                      }
-                      color={SELECTION_COLORS[i % SELECTION_COLORS.length]}
+                      key={`${rule.uid}-${i}`}
+                      testId="neighborhood-row"
+                      active={selected_kind === "neighborhood" && selected_index === i}
+                      color="#8ebfb6"
                       swatchVariant="selection"
-                      label={sel.id}
-                      hidden={!!sel.hidden}
+                      label={rule.name}
                       menuContainer={menuContainer}
-                      thumbnail={thumbs[i]?.url ?? null}
-                      hoverContent={
-                        <SelectionCard
-                          lm={lm}
-                          index={i}
-                          snapshot={thumbs[i] ?? null}
-                          stackZ={stackZ}
-                        />
-                      }
-                      onSelect={() =>
-                        inspectWindowOf(sel) && onFocusEntry
-                          ? onFocusEntry(i)
-                          : lm.select("selection", i)
-                      }
-                      onRename={(next) => lm.renameSelection(i, next)}
-                      onToggleHidden={() => lm.toggleSelectionHidden(i)}
-                      onDelete={() => lm.deleteSelection(i)}
+                      onSelect={() => lm.select("neighborhood", i)}
+                      onRename={(next) => lm.renameNeighborhood(i, next)}
+                      onDelete={() => lm.deleteNeighborhood(i)}
                     />
                   ))
                 ) : (
-                  <FieldDescription>No selections yet.</FieldDescription>
+                  <FieldDescription>No neighborhoods yet.</FieldDescription>
                 )}
               </SectionBody>
             </PanelBand>
@@ -321,6 +287,7 @@ export function LayersPanel({
                     return (
                       <LayerRow
                         key={`${lmItem.id}-${i}`}
+                        testId="landmark-row"
                         active={
                           selected_kind === "landmark" && selected_index === i
                         }
@@ -329,7 +296,11 @@ export function LayersPanel({
                         label={String(lmItem.id)}
                         hidden={!!lmItem.hidden}
                         menuContainer={menuContainer}
-                        onSelect={() => lm.select("landmark", i)}
+                        onSelect={() =>
+                          typeof lmItem.size_um === "number" && onFocusEntry
+                            ? onFocusEntry(i)
+                            : lm.select("landmark", i)
+                        }
                         onRename={(next) => lm.renameLandmark(i, next)}
                         onToggleHidden={() => lm.toggleLandmarkHidden(i)}
                         onDelete={() => lm.deleteLandmark(i)}

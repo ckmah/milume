@@ -5,13 +5,14 @@
 <img class="ml-loop-poster" src="../../assets/tools/select-regions/hero.dark.poster.webp" alt="A lasso is drawn around a group of cells; the cells inside stay bright, a selection row appears in the layers list, then the selection is removed." width="960" height="600" loading="lazy">
 </figure>
 
-Draw a lasso, square, circle or shape around cells, then read the selection back in Python.
+Draw a lasso, square, circle or shape around cells. The drawing is a shape landmark.
 {: .ml-caption }
 
 ```python
 import milume
 w = milume.peek(adata)  # press L, then drag around some cells
-sel_id = w.selections[-1]["id"]
+name = w.landmarks[-1]["name"]
+hits = w.cells_in(name)
 ```
 
 ## Controls
@@ -27,7 +28,7 @@ The four selection tools share one toolbar button. Click it to arm the last-used
 | <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle></svg> | Circle (O) | Drag an ellipse. |
 | <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="M10.83 2.38a2 2 0 0 1 2.34 0l8 5.74a2 2 0 0 1 .73 2.25l-3.04 9.26a2 2 0 0 1-1.9 1.37H7.04a2 2 0 0 1-1.9-1.37L2.1 10.37a2 2 0 0 1 .73-2.25z"></path></svg> | Shape (G) | Click vertices of a polygon; press Enter to finish. |
 | <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg> | Shape menu (right-click) | Choose which of the four tools the button arms. |
-| <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg> | Layer actions | Rename, hide or delete the selection from the layers list. |
+| <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg> | Layer actions | Rename, hide or delete the landmark from the layers list. |
 
 </div>
 

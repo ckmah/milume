@@ -231,6 +231,34 @@ test.describe("panel layout (option 1)", () => {
     expect(allHeight).toBeLessThanOrEqual(9);
   });
 
+  test("inspect square info row shows the window size and depth cut", async ({ page }) => {
+    await page.goto("/?fixture=/fixture.json", { waitUntil: "networkidle" });
+    await waitForEngine(page);
+    await setModel(page, {
+      landmarks: [
+        {
+          id: "landmark 1",
+          name: "landmark 1",
+          type: "shape",
+          vertices: [
+            [0, 0],
+            [10, 0],
+            [10, 10],
+            [0, 10],
+          ],
+          size_um: 180.6,
+          cut: [0, 10, 0, 10, 12.4, 40.6],
+        },
+      ],
+      selected_kind: "landmark",
+      selected_index: 0,
+    });
+    await page.getByRole("tab", { name: "cat" }).click();
+    const context = page.getByTestId("info-context-row");
+    await expect(context).toContainText("181 µm window");
+    await expect(context).toContainText("Depth 12–41 µm");
+  });
+
   test("cat tab without selection shows All N cells", async ({ page }) => {
     await page.goto("/?fixture=/fixture.json", { waitUntil: "networkidle" });
     await waitForEngine(page);

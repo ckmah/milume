@@ -9,6 +9,7 @@ always restores control points from ``vertices`` (never from densified coords).
 from __future__ import annotations
 
 import json
+import warnings
 from typing import Any
 
 from .measure import cardinal_sample
@@ -110,6 +111,10 @@ def landmarks_to_geodataframe(landmarks: list[dict] | None):
         Landmark dicts from ``w.landmarks``, or ``None`` / ``[]`` for an empty
         frame with contract columns (``id``, ``type``, ``vertices``, …).
 
+    .. deprecated:: 2.3
+        The widget writes landmarks into SpatialData. This helper remains
+        through 3.0 and warns.
+
     Returns
     -------
     geopandas.GeoDataFrame
@@ -125,6 +130,12 @@ def landmarks_to_geodataframe(landmarks: list[dict] | None):
     >>> len(gdf)
     0
     """
+    warnings.warn(
+        "milume.landmarks_to_geodataframe is deprecated and will be removed in 3.0; "
+        "assign ``landmarks`` instead (the widget writes SpatialData elements).",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     _require_geopandas()
     import geopandas as gpd
     import pandas as pd
@@ -188,6 +199,12 @@ def geodataframe_to_landmarks(gdf) -> list[dict]:
     ...     milume.landmarks_to_geodataframe(w.landmarks)
     ... )
     """
+    warnings.warn(
+        "milume.geodataframe_to_landmarks is deprecated and will be removed in 3.0; "
+        "assign ``landmarks`` instead (the widget reads SpatialData elements).",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     if gdf is None or len(gdf) == 0:
         return []
     has_vertices_col = "vertices" in getattr(gdf, "columns", [])

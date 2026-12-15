@@ -15,8 +15,9 @@ w = milume.peek(adata, color="cell_type")
 w = milume.peek(sdata)  # table, cell polygons, image inferred
 ```
 
-Returns a `LandmarksWidget` handle. Synced traitlets include `w.selections` and
-`w.landmarks`; join to `adata` with `get_obs_names(region)`.
+Returns a `LandmarksWidget` handle. Synced traitlets include `w.landmarks` and
+`w.neighborhoods`. Join to `adata` with `cells_in(name)`. `w.selections` and
+`get_obs_names` warn and forward to those through 3.0.
 
 ## Constructor parameters
 

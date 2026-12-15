@@ -82,7 +82,7 @@ test.describe("Inspect display redraws (#476)", () => {
     const view = cubeWindow(page).locator(".volume-cube__view");
     const level = await view.getAttribute("data-level");
 
-    await page.getByTestId("layer-toggle-image").click({ button: "right" });
+    await page.getByTestId("context-toolbar-l1").getByTestId("layer-toggle-image").click({ button: "right" });
     await expect(page.getByTestId("adjust-image")).toBeVisible();
 
     const gamma = await nudge(page, "Image gamma");
@@ -104,7 +104,7 @@ test.describe("Inspect display redraws (#476)", () => {
 
   test("a held key or a slider drag redraws at most once per frame", async ({ page }) => {
     await openClickedCube(page);
-    await page.getByTestId("layer-toggle-image").click({ button: "right" });
+    await page.getByTestId("context-toolbar-l1").getByTestId("layer-toggle-image").click({ button: "right" });
     await expect(page.getByTestId("adjust-image")).toBeVisible();
     const gamma = page.getByRole("slider", { name: "Image gamma" });
     await gamma.focus();

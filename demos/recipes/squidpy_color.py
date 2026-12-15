@@ -96,7 +96,7 @@ def intro(LEIDEN_RES, N_NEIGHBORS, NICHE_KS, adata, mo, niche_levels):
     **`niche_k{k_lo}`** at **{n_lo}** domains, **`niche_k{k_mid}`** at **{n_mid}**, and **`niche_k{k_hi}`** at **{n_hi}** on this slice.
 
     Open the map, color by **`niche_k{k_hi}`**, then try **`niche_k{k_lo}`**. The default composition plot uses three polygons,
-    one per **GALT** patch on this section; draw your own lassos to compare other regions.
+    one per **GALT** patch on this section; draw your own landmarks to compare other regions.
 
     **Caveat:** a different **k** or **`{LEIDEN_RES:g}`** resolution can split one anatomical region across several domain IDs.
     If labels look too fragmented, raise **k** or lower the resolution; if GALT melts into the lamina propria, lower **k**.
@@ -167,12 +167,12 @@ def landmark_map(GALT_POLYGONS, adata_map, ml, mo):
     MAP_OBS_EVERY = 8
     adata_peek = adata_map[::MAP_OBS_EVERY].copy()
     w = mo.ui.anywidget(ml.peek(adata_peek, color="niche_k64"))
-    if not list(w.selections or []):
-        w.selections = [
+    if not list(w.landmarks or []):
+        w.landmarks = [
             {
                 "id": f"galt-{i}",
                 "name": label,
-                "type": "polygon",
+                "type": "shape",
                 "vertices": [list(v) for v in verts],
             }
             for i, (label, verts) in enumerate(GALT_POLYGONS.items(), start=1)
@@ -184,15 +184,18 @@ def landmark_map(GALT_POLYGONS, adata_map, ml, mo):
 @app.cell
 def niche_composition(GALT_POLYGONS, adata_map, mo, np, pd, plt, w):
     _niche_col = w.color
-    selections = list(w.selections or [])
+    landmarks = [lm for lm in list(w.landmarks or []) if isinstance(lm, dict)]
 
     def _regions():
         _default_galt_ids = {"galt-1", "galt-2", "galt-3"}
-        _sel_ids = {str(s["id"]) for s in selections}
-        if selections and not _sel_ids.issubset(_default_galt_ids):
+        _ids = {str(lm.get("id") or "") for lm in landmarks}
+        if landmarks and not _ids.issubset(_default_galt_ids):
             return [
-                (str(s.get("name") or s["id"]), w.get_obs_names(str(s["id"])))
-                for s in selections
+                (
+                    str(lm.get("name") or lm.get("id")),
+                    w.cells_in(str(lm.get("name") or lm.get("uid") or lm.get("id"))),
+                )
+                for lm in landmarks
             ]
         from matplotlib.path import Path as MplPath
 

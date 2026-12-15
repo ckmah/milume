@@ -1,113 +1,50 @@
-# Landmarks ↔ GeoDataFrame contract (M1)
+# Landmarks and neighborhoods in SpatialData
 
-Binding contract for durable landmark annotations. Implements
-[GitHub #26](https://github.com/ckmah/milume/issues/26) / M1.1.
+One annotation model. The widget keeps the SpatialData it was given and writes
+each finished landmark or neighborhood into it, then again on edit, rename and
+delete. With no zarr backing, the same elements update in memory only.
+
 Vocabulary: [`CONTEXT.md`](../CONTEXT.md).
 
-## Scope
+## What is stored
 
-| Object | Durable as GeoDataFrame? | Notes |
+| Annotation | SpatialData | Name |
 | --- | --- | --- |
-| **Landmark** | Yes | Source of truth for annotations after commit |
-| **Selection** | No (M1) | Analysis region; hits via `obs_names` |
+| Landmark point | Shapes, circles. `radius` is the buffer width, or `1.0` when there is no buffer | `milume_landmarks_points` |
+| Landmark shape, including the inspect square | Shapes, polygons. Columns `uid`, `name`, `type`, `color`, `tension`, `vertices` (JSON), `buffer_width`, `buffer_side`, `order`, plus `size_um` and `cut` for an inspect square | `milume_landmarks_shapes` |
+| Landmark line or spline | Polygon around the line at its buffer width. A line with no buffer stores its control vertices in `vertices` and a thin corridor as geometry | `milume_landmarks_lines` |
+| Membership | One boolean `obs` column per annotation, `milume_<name>` (characters outside `[0-9A-Za-z_]` become `_`). Recalculated at save. Colors live in `uns["milume"]["colors"]` | the cell table |
+| Neighborhood rule | `uns["milume"]["neighborhoods"]`: `{uid, name, seeds, mode, k, r}`. Seeds are `{kind: "cell_type", column, categories}` or `{kind: "landmark", uid}`. Landmark seeds are `mode: "knn"` only | the cell table |
+| Pseudospace | Float `obs` column, NaN outside the group | `milume_pseudospace` |
 
-Do not hook GeoDataFrame export to the `selections` traitlet.
+Elements are replaced by those names. There is no version history. 3D region
+elements are out of scope.
 
-The widget does **not** hold a SpatialData object. Notebooks convert
-`w.landmarks` ↔ GeoDataFrame with pure helpers and assign into SpatialData
-themselves if desired.
+`uid` is stable. `name` is the display label and changes on rename. The widget
+dict also mirrors `name` onto `id` so existing canvas focus keeps working.
 
 ## Coordinate system
 
-- Landmark coordinates are **data / tissue coordinates**, the same space as
-  `AnnData.obsm["spatial"]` (typically µm or pixel units of the scatter).
-- When placing the GeoDataFrame into SpatialData, use the **same coordinate
-  system** as the table / points used to build the widget scatter. Do not invent
-  a second CRS for landmarks.
-- Y-up vs image Y-down follows whatever the widget already uses for
-  `obsm["spatial"]` (no silent flip on write/read).
+Coordinates are the tissue space milume plots, inferred from `spatial_key` the
+same way as `milume.spatial_units`. The shapes elements use an identity
+transform in that coordinate system. Nothing is reprojected.
 
-## Public API
+## Cells
 
-```python
-from milume import landmarks_to_geodataframe, geodataframe_to_landmarks
+`w.cells_in(name)` returns `obs_names`. A shape with no buffer is the cells
+inside it. A buffer is the cells within that width on the chosen side. A
+neighborhood is the seeds plus their kNN or radius neighbors, recomputed when
+`k`, the seed landmark, or the coordinates change.
 
-gdf = landmarks_to_geodataframe(w.landmarks)       # may be empty
-w.landmarks = geodataframe_to_landmarks(gdf)       # [] if empty
+`w.selections` and `w.get_obs_names` remain as deprecation shims through 3.0
+and warn. Assigning selection geometry becomes a shape landmark.
+`landmarks_to_geodataframe` and `geodataframe_to_landmarks` warn and stay
+through 3.0. New work reads and writes the elements above.
 
-# Optional — notebook-owned SpatialData:
-sdata["landmarks"] = gdf
-```
+## Round trip
 
-Default element name when storing in SpatialData: `landmarks`.
-
-## Required columns (properties)
-
-| Column | Type | Required | Role |
-| --- | --- | --- | --- |
-| geometry | GeoPandas geometry | yes | See geometry mapping |
-| `id` | string | yes | Stable landmark id (matches widget `landmarks[].id`) |
-| `type` | string | yes | One of `point`, `line`, `spline`, `shape` |
-| `tension` | float | no | Cardinal tension for `spline` / `shape` (default `0`) |
-| `buffer_width` | float | no | Buffer width in data units (default `0`) |
-| `buffer_side` | string | no | `left` \| `both` \| `right` (default `both`) |
-
-Optional UI-only fields (`hidden`, colors) may be omitted from the durable
-table; round-trip of **id / type / geometry / tension / buffer_*** is
-required for M1.
-
-## Geometry mapping (widget → GeoDataFrame)
-
-Widget landmarks store **control** geometry in `vertices` (list of `[x, y]` in
-data coords). That JSON column is the round-trip source of truth.
-
-The `geometry` column is a GIS-facing approximation:
-
-| `type` | GeoPandas geometry | Geometry rule | Control vertices |
-| --- | --- | --- | --- |
-| `point` | `Point` (+ `radius` column, default `1.0`) | First vertex | JSON `vertices` |
-| `line` | `LineString` | Polyline through `vertices` (not densified) | JSON `vertices` |
-| `spline` | `LineString` | Cardinal sample of control `vertices` (`tension`; same densify as measure) | JSON `vertices` (controls only) |
-| `shape` | `Polygon` | Closed ring from control `vertices` | JSON `vertices` (+ `tension` column) |
-
-On read: rebuild widget dicts from `id`, `type`, JSON `vertices`, and optional
-`tension` / `buffer_width` / `buffer_side`. **Never** treat densified spline
-`LineString` coordinates as new control points when `vertices` is present — that
-would re-sample on every export and degenerate the curve.
-
-If `vertices` is missing: `Point` → point; `Polygon` → shape ring; `LineString`
-→ polyline **`line`** (even if `type` was `spline`), so a later export does not
-densify again.
-
-Note: SpatialData `ShapesModel` historically accepts `Point` / `Polygon` /
-`MultiPolygon` only. Callers placing this GeoDataFrame into SpatialData should
-use an element type that accepts `LineString`, or keep the table as a standalone
-GeoDataFrame.
-
-## Round-trip invariants
-
-Given widget landmarks `L`:
-
-1. `gdf = landmarks_to_geodataframe(L)`.
-2. `L' = geodataframe_to_landmarks(gdf)`.
-3. For each landmark, equal: `id`, `type`, control
-   `vertices` (float-close), and present optional buffer/tension fields.
-4. Repeating steps 1–2 does not change control `vertices` (no densify-on-import).
-
-Empty `landmarks` ↔ empty GeoDataFrame (same columns, zero rows). Empty /
-missing input to `geodataframe_to_landmarks` yields `[]`.
-
-## Non-goals (this contract)
-
-- Writing **selections** into a GeoDataFrame / SpatialData
-- Widget-owned SpatialData attach / auto-save
-- Neighborhood edges / type-neighborhood rows as shapes
-- Image, labels, or molecule layers
-- Standalone app packaging
-
-## Implementation notes (for M1.2)
-
-- Pure functions only: `landmarks_to_geodataframe` / `geodataframe_to_landmarks`.
-- Prove the contract with pytest round-trips (TDD).
-- Depend on GeoPandas + shapely only where the IO path needs it (optional import
-  pattern matching the rest of the package).
+Draw or assign a landmark or neighborhood, let the widget write a zarr-backed
+SpatialData, and open a new widget on that store. The landmarks, neighborhood
+rules and membership columns match. Shape elements pass `ShapesModel.validate`.
+The table passes `TableModel` checks. Rename, edit and delete update the zarr.
+A deleted annotation leaves the shapes element and its `obs` column is dropped.

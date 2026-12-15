@@ -298,7 +298,10 @@ export function SelectionToolbar({
   const kind = lm.selected_kind;
   const index = lm.selected_index;
   const isLandmark = kind === "landmark" && index >= 0;
-  const isHood = (kind === "selection" || kind === "type") && index >= 0;
+  const isHood = (kind === "selection" || kind === "type" || kind === "neighborhood" || kind === "landmark") && index >= 0;
+  const landmarkSeeds =
+    kind === "landmark" ||
+    (kind === "neighborhood" && lm.neighborhoods[index]?.seeds?.kind === "landmark");
   const selectedLm = isLandmark ? lm.selectedLandmark() : null;
   const hood = isHood ? lm.activeNeighborhood() : null;
   const lmType = selectedLm?.type || "";
@@ -345,7 +348,6 @@ export function SelectionToolbar({
   const kMax = Math.max(1, lm.neighbor_k_max || 64);
   const hoodMode = hood?.neighborhood || "off";
   const canPromote = hoodMode === "radius" || hoodMode === "knn";
-  const canPromoteBuffer = usesBuffer && width > 0;
 
   const applySignedBuffer = (nextSigned: number, nextBoth: boolean) => {
     const mag = Math.min(Math.abs(nextSigned), bufMax);
@@ -529,14 +531,6 @@ export function SelectionToolbar({
                       <CircleDotDashedIcon className="size-4" />
                     </IconBtn>
                   </ToolStack>
-                  <IconBtn
-                    title="Make selection from buffer"
-                    testId="promote-buffer"
-                    disabled={!canPromoteBuffer}
-                    onClick={() => lm.promoteBufferToSelection()}
-                  >
-                    <CirclePlusIcon className="size-4" />
-                  </IconBtn>
                 </>
               ) : null}
 
@@ -620,6 +614,7 @@ export function SelectionToolbar({
                   });
                 }}
               >
+                {landmarkSeeds ? null : (
                 <ToggleGroupItem
                   value="radius"
                   aria-label="Radius neighborhood"
@@ -633,6 +628,7 @@ export function SelectionToolbar({
                     </span>
                   </ChromeTooltip>
                 </ToggleGroupItem>
+                )}
                 <ToggleGroupItem
                   value="knn"
                   aria-label="k-NN neighborhood"
@@ -718,11 +714,11 @@ export function SelectionToolbar({
                       />
                     )}
                     <IconBtn
-                      title="Make selection"
+                      title="Save neighborhood"
                       testId="promote-neighborhood"
-                      disabled={!canPromote}
+                      disabled={!canPromote || kind === "neighborhood"}
                       onClick={() => {
-                        if (canPromote) lm.promoteNeighborhoodToSelection();
+                        if (canPromote && kind !== "neighborhood") lm.promoteNeighborhoodToSelection();
                       }}
                     >
                       <CirclePlusIcon className="size-4" />

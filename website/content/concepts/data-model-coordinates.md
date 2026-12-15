@@ -17,13 +17,13 @@ A SpatialData object adds images and cell shapes. When you pass one to `milume.p
 
 ### One coordinate frame
 
-The map, selections, landmarks and the Inspect window all use the units of the table's coordinates: micrometres for Pyxa and Xenium, pixels for CosMx. milume doesn't reproject anything. The cube takes its frame from the image's transform into the shapes' coordinate system (`global` when it exists) and supports only scale plus translation, so a window position and `obsm["spatial"]` mean the same place. CosMx stores FOV-local pixels in `obsm["spatial"]`, which is why the loading guide passes `spatial_key="global"`.
+The map, landmarks and the Inspect window all use the units of the table's coordinates: micrometres for Pyxa and Xenium, pixels for CosMx. milume doesn't reproject anything. The cube takes its frame from the image's transform into the shapes' coordinate system (`global` when it exists) and supports only scale plus translation, so a window position and `obsm["spatial"]` mean the same place. CosMx stores FOV-local pixels in `obsm["spatial"]`, which is why the loading guide passes `spatial_key="global"`.
 
 milume reads the unit from reader or NGFF metadata and falls back to cell spacing when there is none. It uses the unit only to size default raster bins.
 
 ### What Python sees: synced state
 
-Only a few named values cross between Python and the browser after the widget opens: `selections`, `landmarks`, `pseudospace` (one float per cell, written by the browser), the focused selection, and the Inspect window (`inspect_cx`, `inspect_cy`, `inspect_open`, `volume_cut`). A selection is an analysis region. You read its cells as `obs_names` with `get_obs_names`, never as row positions, so the result survives subsetting and reordering. A landmark is a durable annotation in the same coordinates, and it round-trips through a GeoDataFrame. In marimo, wrap the widget in `mo.ui.anywidget` so cells that read these values re-run when they change.
+Only a few named values cross between Python and the browser after the widget opens: `landmarks`, `neighborhoods`, `pseudospace` (one float per cell, written by the browser), the focused annotation, and the Inspect window (`inspect_cx`, `inspect_cy`, `inspect_open`, `volume_cut`). A landmark is geometry. A neighborhood is a saved rule. You read either one's cells as `obs_names` with `cells_in`, never as row positions, so the result survives subsetting and reordering. When `peek` was given a SpatialData, those annotations are written into it. In marimo, wrap the widget in `mo.ui.anywidget` so cells that read these values re-run when they change.
 
 ## Related
 

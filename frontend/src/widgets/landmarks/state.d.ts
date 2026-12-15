@@ -2,6 +2,7 @@ import type {
   AnyModel,
   CategoryColumn,
   LandmarkItem,
+  NeighborhoodRule,
   SelectionItem,
   TypeNeighborhood,
 } from "./helpers";
@@ -42,6 +43,8 @@ export declare function neighborhoodFor(
   typeNeighborhoods: TypeNeighborhood[],
   legendLabels: string[],
   activeCategory: string,
+  landmarks?: LandmarkItem[],
+  neighborhoods?: NeighborhoodRule[],
 ): (SelectionItem & TypeNeighborhood & typeof DEFAULT_HOOD) | null;
 
 export declare function patchNeighborhood(
@@ -109,6 +112,21 @@ export declare function nextSelectedIndex(
   selectedIndex: number,
   removed: number,
 ): { kind: string; index: number };
+
+export declare function deleteNeighborhood(
+  model: AnyModel,
+  index: number,
+  neighborhoods: NeighborhoodRule[],
+  selectedKind: string,
+  selectedIndex: number,
+): void;
+
+export declare function renameNeighborhood(
+  model: AnyModel,
+  index: number,
+  name: string,
+  neighborhoods: NeighborhoodRule[],
+): void;
 
 export declare function deleteSelection(
   model: AnyModel,

@@ -52,13 +52,13 @@ w.color = "Cps1"              # crypt / lower villus
 
 ## 4. Lasso GALT cryptopatch aggregates
 
-Use the Select tool and lasso each GALT cryptopatch on the map ([Select regions](../reference/ui/select-regions.md)). Xu et al. annotate these as small ILF-like aggregates (rich in cDC, ILC3, and FRC), not classical B/T follicles. Each edit updates `w.selections`.
+Use the lasso and outline each GALT cryptopatch on the map ([Select regions](../reference/ui/select-regions.md)). Xu et al. annotate these as small ILF-like aggregates (rich in cDC, ILC3, and FRC), not classical B/T follicles. Each edit adds a shape landmark on `w.landmarks`.
 
 The notebook seeds two tight polygons (`galt-aggregates-west` and `galt-aggregates-east`). Join them for downstream analysis:
 
 ```python
-galt_hits = w.get_obs_names("galt-aggregates-west").union(
-    w.get_obs_names("galt-aggregates-east")
+galt_hits = w.cells_in("galt-aggregates-west").union(
+    w.cells_in("galt-aggregates-east")
 )
 ```
 

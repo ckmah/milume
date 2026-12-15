@@ -36,11 +36,10 @@ def _():
     import scanpy as sc
     import spatialdata as sd
 
-    from milume import landmarks_to_geodataframe, peek
+    from milume import peek
 
     return (
         Path,
-        landmarks_to_geodataframe,
         mo,
         peek,
         sc,
@@ -58,14 +57,14 @@ def _(mo):
     [Stellaromics/demo](https://huggingface.co/datasets/Stellaromics/demo)
     dataset (4,372 cells, 3D DAPI mosaic, ~215 MB download).
 
-    1. Draw/edit landmarks on the canvas; use the contextual toolbar for buffer /
-       style and neighborhood controls (neighborhoods expand client-side).
-    2. Wrap the widget in `mo.ui.anywidget` so landmark edits re-run downstream
-       cells; build a GeoDataFrame from `widget.landmarks`.
-    3. Enable Radius/k-NN on a type or selection → **Make selection** on the
-       contextual bar to promote the neighborhood (frozen `point_indices`).
+    1. Draw landmarks on the canvas. Lasso, polygon, rectangle and ellipse are
+       shape landmarks. The widget writes them into this SpatialData.
+    2. Wrap the widget in `mo.ui.anywidget` so edits re-run downstream cells.
+    3. Enable k-NN or radius on a cell type, or k-NN on a landmark, then
+       **Save neighborhood**. The rule is stored and membership is recalculated.
+       Read cells with `widget.cells_in(name)`.
     4. **Inspect** (`I`, then click the tissue) opens the DAPI mosaic under the
-       window in a 3D cube.
+       window in a 3D cube. Save turns the window into a square landmark.
     """)
     return
 
@@ -119,9 +118,14 @@ def _(widget):
 
 
 @app.cell
-def _(landmarks_to_geodataframe, widget):
-    landmarks_gdf = landmarks_to_geodataframe(widget.landmarks)
-    landmarks_gdf
+def _(sdata, widget):
+    _ = widget.value
+    saved = {
+        name: sdata.shapes[name]
+        for name in sdata.shapes
+        if str(name).startswith("milume_landmarks_")
+    }
+    saved
     return
 
 
