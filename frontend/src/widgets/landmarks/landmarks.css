@@ -49,6 +49,8 @@
   --lm-resize-band: calc(8px + 44px);
   /* Ruler clear of Soft Float docks / top tools */
   --lm-ruler-band: 1.25rem;
+  /* Height given back when rulers push a dock down. 0 until `.landmarks--rulers`. */
+  --lm-ruler-reserve: 0px;
   --lm-ruler-inset: var(--lm-chrome-band);
 
   /* Shared Soft Float surface — panels + toolbars (shadow-only elevation) */
@@ -2038,12 +2040,12 @@ body.landmarks-pseudospace-dragging * {
     max-content,
     calc(
       100% - var(--lm-chrome-band) - var(--lm-chrome-gap) - var(--lm-chrome-inset) -
-        max(var(--lm-minimap-slot), var(--lm-depth-rail-active))
+        max(var(--lm-minimap-slot), var(--lm-depth-rail-active)) - var(--lm-ruler-reserve)
     )
   );
   max-height: calc(
     100% - var(--lm-chrome-band) - var(--lm-chrome-gap) - var(--lm-chrome-inset) -
-      max(var(--lm-minimap-slot), var(--lm-depth-rail-active))
+      max(var(--lm-minimap-slot), var(--lm-depth-rail-active)) - var(--lm-ruler-reserve)
   );
 }
 
@@ -2053,12 +2055,12 @@ body.landmarks-pseudospace-dragging * {
     max-content,
     calc(
       100% - var(--lm-chrome-band) - (2 * var(--lm-chrome-gap)) - var(--lm-chrome-inset) -
-        var(--lm-minimap-slot)
+        var(--lm-minimap-slot) - var(--lm-ruler-reserve)
     )
   );
   max-height: calc(
     100% - var(--lm-chrome-band) - (2 * var(--lm-chrome-gap)) - var(--lm-chrome-inset) -
-      var(--lm-minimap-slot)
+      var(--lm-minimap-slot) - var(--lm-ruler-reserve)
   );
 }
 
@@ -2819,6 +2821,10 @@ body.landmarks-pseudospace-dragging * {
 .landmarks--cube-open .landmarks__chrome-dock,
 .landmarks--cube-open .landmarks__peek-tab {
   z-index: 22;
+}
+
+.landmarks--rulers {
+  --lm-ruler-reserve: var(--lm-ruler-band);
 }
 
 .landmarks--rulers .landmarks__chrome-top-row {
