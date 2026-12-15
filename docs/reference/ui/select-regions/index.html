@@ -1545,10 +1545,11 @@
 <img class="ml-loop-poster" src="../../../assets/tools/select-regions/hero.dark.poster.webp" alt="A lasso is drawn around a group of cells; the cells inside stay bright, a selection row appears in the layers list, then the selection is removed." width="960" height="600" loading="lazy">
 </figure>
 
-<p class="ml-caption">Draw a lasso, square, circle or shape around cells, then read the selection back in Python.</p>
+<p class="ml-caption">Draw a lasso, square, circle or shape around cells. The drawing is a shape landmark.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">milume</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">w</span> <span class="o">=</span> <span class="n">milume</span><span class="o">.</span><span class="n">peek</span><span class="p">(</span><span class="n">adata</span><span class="p">)</span>  <span class="c1"># press L, then drag around some cells</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">sel_id</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">selections</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">"id"</span><span class="p">]</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">name</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">landmarks</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">"name"</span><span class="p">]</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">hits</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">cells_in</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
 </span></code></pre></div>
 <h2 id="controls">Controls<a class="headerlink" href="#controls" title="Permanent link">&para;</a></h2>
 <p>The four selection tools share one toolbar button. Click it to arm the last-used tool, or right-click it to pick another.</p>
@@ -1590,7 +1591,7 @@
 <tr>
 <td><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></td>
 <td>Layer actions</td>
-<td>Rename, hide or delete the selection from the layers list.</td>
+<td>Rename, hide or delete the landmark from the layers list.</td>
 </tr>
 </tbody>
 </table>

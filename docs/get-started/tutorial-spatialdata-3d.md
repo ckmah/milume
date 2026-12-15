@@ -79,13 +79,13 @@ Use the cross-section sliders in the Inspect toolbar to move the cut plane. Save
 <img class="ml-only-light" src="../assets/tutorials/spatialdata-3d/still-inspect-cube.light.png" alt="Inspect cube on Pyxa small: DAPI image and cell outline meshes." loading="lazy">
 </figure>
 
-## 5. Enrichment on an Inspect selection
+## 5. Enrichment on a saved Inspect square
 
-After you save an Inspect window, read its cells and run composition:
+After you save an Inspect window, it is a square landmark. Read its cells and run composition:
 
 ```python
-inspect_id = w.selections[-1]["id"]
-hits = w.get_obs_names(inspect_id)
+name = w.landmarks[-1]["name"]
+hits = w.cells_in(name)
 milume.enrichment(adata, hits, obs_key="cluster")
 ```
 

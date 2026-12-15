@@ -513,10 +513,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#5-enrichment-on-an-inspect-selection" class="md-nav__link">
+  <a href="#5-enrichment-on-a-saved-inspect-square" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        5. Enrichment on an Inspect selection
+        5. Enrichment on a saved Inspect square
       </span>
     </span>
   </a>
@@ -1539,10 +1539,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#5-enrichment-on-an-inspect-selection" class="md-nav__link">
+  <a href="#5-enrichment-on-a-saved-inspect-square" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        5. Enrichment on an Inspect selection
+        5. Enrichment on a saved Inspect square
       </span>
     </span>
   </a>
@@ -1653,10 +1653,10 @@
 <img class="ml-only-light" src="../../assets/tutorials/spatialdata-3d/still-inspect-cube.light.png" alt="Inspect cube on Pyxa small: DAPI image and cell outline meshes." loading="lazy">
 </figure>
 
-<h2 id="5-enrichment-on-an-inspect-selection">5. Enrichment on an Inspect selection<a class="headerlink" href="#5-enrichment-on-an-inspect-selection" title="Permanent link">&para;</a></h2>
-<p>After you save an Inspect window, read its cells and run composition:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">inspect_id</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">selections</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">"id"</span><span class="p">]</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">hits</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">get_obs_names</span><span class="p">(</span><span class="n">inspect_id</span><span class="p">)</span>
+<h2 id="5-enrichment-on-a-saved-inspect-square">5. Enrichment on a saved Inspect square<a class="headerlink" href="#5-enrichment-on-a-saved-inspect-square" title="Permanent link">&para;</a></h2>
+<p>After you save an Inspect window, it is a square landmark. Read its cells and run composition:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">name</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">landmarks</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">"name"</span><span class="p">]</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">hits</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">cells_in</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">milume</span><span class="o">.</span><span class="n">enrichment</span><span class="p">(</span><span class="n">adata</span><span class="p">,</span> <span class="n">hits</span><span class="p">,</span> <span class="n">obs_key</span><span class="o">=</span><span class="s2">"cluster"</span><span class="p">)</span>
 </span></code></pre></div>
 <p><strong>Result:</strong> A table of cluster proportions inside the cube window versus the whole dataset.</p>

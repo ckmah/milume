@@ -51,7 +51,7 @@ don't set it.
 
 #### Returns
 
-- **LandmarksWidget** — Widget handle `w`. Synced traitlets include `w.selections` and `w.landmarks`; join to `adata` with `get_obs_names(region)`.
+- **LandmarksWidget** — Widget handle `w`. Landmarks and neighborhood rules on a SpatialData are written into that object. Join cells with `cells_in(name)`.
 
 #### Examples
 
@@ -110,10 +110,10 @@ Public traitlets from the registry (`milume.landmarks._PUBLIC_TRAITS`). Other sy
 | Name | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `color` | str | list[str] | `""` | obs column, gene, gene list (blend), or obsm embedding key; assign to recolour (raises ColorKeyError / ColorValueError). |
-| `selections` | List[Dict] | `[]` | Drawn selections as dicts with id, name, geometry and point indices. |
-| `landmarks` | List[Dict] | `[]` | Drawn landmarks (points, lines, splines, shapes) as dicts. |
+| `selections` | List[Dict] | `[]` | Deprecated: geometry assignments become shape landmarks; removed in 3.0. |
+| `landmarks` | List[Dict] | `[]` | Landmarks (point, line, spline, shape) as dicts with uid, name and vertices. Saved into SpatialData. |
 | `pseudospace` | List | `None` | Per-cell position along the ordered pseudospace group, one float per adata.obs_names row (pd.Series(w.pseudospace, index=adata.obs_names)). None when grouping is off or the group has fewer than 2 landmarks. Outside cells are NaN. The browser writes it. Read it, don't set it. |
-| `selected_kind` | str | `""` | Kind of the focused item: selection, landmark, type, or empty. |
+| `selected_kind` | str | `""` | Kind of the focused item: landmark, neighborhood, type, or empty. |
 | `selected_index` | int | `-1` | Index of the focused item within its kind, or -1. |
 | `selected_type_indices` | List[Int] | `[]` | Focused category label indices when selected_kind is type. |
 | `inspect_cx` | float | `None` | Inspect window centre x in spatial units, or None before placement; set it to move the window and the open cube. |
@@ -143,7 +143,11 @@ Convert widget landmark dicts to a GeoDataFrame.
 
 #### Parameters
 
-- **landmarks** — Landmark dicts from `w.landmarks`, or `None` / `[]` for an empty frame with contract columns (`id`, `type`, `vertices`, …).
+landmarks
+    Landmark dicts from `w.landmarks`, or `None` / `[]` for an empty
+    frame with contract columns (`id`, `type`, `vertices`, …).
+
+- **.. deprecated:: 2.3** — The widget writes landmarks into SpatialData. This helper remains through 3.0 and warns.
 
 #### Returns
 
@@ -189,6 +193,20 @@ w.landmarks = milume.geodataframe_to_landmarks(
 
 Notebook helpers on the widget handle returned by `milume.peek`.
 
+### `cells_in()`
+
+```python
+def cells_in(name: str) -> 'pd.Index'
+```
+
+`obs_names` of the cells in a landmark or neighborhood.
+
+`name` is the annotation's display name (or its `uid`), or
+`"focus"` for the focused landmark, neighborhood, or category groups.
+A hidden landmark still returns its cells. Raises `KeyError` for an
+unknown name. Write a column with
+`adata.obs[key] = adata.obs_names.isin(w.cells_in(name))`.
+
 ### `category_colors()`
 
 ```python
@@ -206,7 +224,7 @@ the cube) the same way as the points.
 def clear_selections() -> None
 ```
 
-Remove every selection from the widget.
+Deprecated. Selections are gone. This clears the shim trait only.
 
 ### `clear_landmarks()`
 
@@ -222,7 +240,7 @@ Remove every landmark from the widget.
 def clear() -> None
 ```
 
-Remove all selections and landmarks.
+Remove every landmark and neighborhood.
 
 ### `select_type()`
 
@@ -242,13 +260,7 @@ front-end sync.
 def get_obs_names(region: str) -> 'pd.Index'
 ```
 
-`obs_names` of the cells in `region` as a `pd.Index`.
-
-`region` is a selection id from `w.selections`, or `"focus"` for
-the focused selection or category groups (empty when nothing is
-focused). A hidden selection still returns its cells; hiding only
-affects display. Raises `KeyError` for an unknown id. Write a column with
-`adata.obs[key] = adata.obs_names.isin(w.get_obs_names(region))`.
+Deprecated. Use `cells_in`.
 
 ### `set_points()`
 

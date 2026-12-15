@@ -38,10 +38,11 @@
 ## Public API (LandmarksWidget)
 - Full reference: https://ckmah.github.io/milume/docs/reference/api/landmarks.md
 - `color`: obs column, gene, gene list (blend), or obsm embedding key; assign to recolour (raises ColorKeyError / ColorValueError).
-- `selections`: Drawn selections as dicts with id, name, geometry and point indices.
-- `landmarks`: Drawn landmarks (points, lines, splines, shapes) as dicts.
+- `selections`: Deprecated: geometry assignments become shape landmarks; removed in 3.0.
+- `landmarks`: Landmarks (point, line, spline, shape) as dicts with uid, name and vertices. Saved into SpatialData.
+- `cells_in`: pd.Index of obs_names in a landmark or neighborhood name, or 'focus'; KeyError on unknown names.
 - `pseudospace`: Per-cell position along the ordered pseudospace group, one float per adata.obs_names row (pd.Series(w.pseudospace, index=adata.obs_names)). None when grouping is off or the group has fewer than 2 landmarks. Outside cells are NaN. The browser writes it. Read it, don't set it.
-- `selected_kind`: Kind of the focused item: selection, landmark, type, or empty.
+- `selected_kind`: Kind of the focused item: landmark, neighborhood, type, or empty.
 - `selected_index`: Index of the focused item within its kind, or -1.
 - `selected_type_indices`: Focused category label indices when selected_kind is type.
 - `inspect_cx`: Inspect window centre x in spatial units, or None before placement; set it to move the window and the open cube.
@@ -53,11 +54,11 @@
 - `active_category`: Deprecated: derived from color; removed in 3.0.
 - `active_genes`: Deprecated: derived from color; removed in 3.0.
 - `category_colors`: Label to hex colour map of a categorical column as drawn.
-- `clear_selections`: Remove every selection.
+- `clear_selections`: Deprecated: clears the selections shim; removed in 3.0.
 - `clear_landmarks`: Remove every landmark.
-- `clear`: Remove all selections and landmarks.
+- `clear`: Remove every landmark and neighborhood.
 - `select_type`: Focus one category group of the active column.
-- `get_obs_names`: pd.Index of obs_names in a selection id or 'focus'; KeyError on unknown ids.
+- `get_obs_names`: Deprecated: use cells_in; removed in 3.0.
 - `set_points`: Move the scatter points to new x/y; colour is set with color.
 - `set_expression`: Replace the gene catalogue from a table.
 - `set_render_mode`: Switch between points and raster bins.

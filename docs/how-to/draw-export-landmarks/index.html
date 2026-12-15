@@ -1506,7 +1506,7 @@
 <h1 id="draw-and-export-landmarks">Draw and export landmarks<a class="headerlink" href="#draw-and-export-landmarks" title="Permanent link">&para;</a></h1>
 <p>Draw landmarks on the map, export them as vector data, and load edits back into the widget.</p>
 <h2 id="goal">Goal<a class="headerlink" href="#goal" title="Permanent link">&para;</a></h2>
-<p>Move landmarks between milume and GeoPandas (or any tool that reads GeoJSON/Shapefile via GeoDataFrame).</p>
+<p>Landmarks drawn on a SpatialData are written into that object (<code>milume_landmarks_points</code>, <code>milume_landmarks_shapes</code>, <code>milume_landmarks_lines</code>). The GeoDataFrame helpers below still work and warn. They are deprecated through 3.0.</p>
 <h2 id="steps">Steps<a class="headerlink" href="#steps" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Open milume on spatial data (ileum demo):</li>

@@ -1503,10 +1503,10 @@
   
 
 
-<h1 id="use-selections-downstream">Use selections downstream<a class="headerlink" href="#use-selections-downstream" title="Permanent link">&para;</a></h1>
-<p>Carry lasso, rectangle, and inspect selections into pandas, Scanpy, or other Python analysis.</p>
+<h1 id="use-a-landmark-downstream">Use a landmark downstream<a class="headerlink" href="#use-a-landmark-downstream" title="Permanent link">&para;</a></h1>
+<p>Carry a lasso, rectangle, ellipse, or saved Inspect square into pandas, Scanpy, or other Python analysis.</p>
 <h2 id="goal">Goal<a class="headerlink" href="#goal" title="Permanent link">&para;</a></h2>
-<p>Turn the cells inside a map selection into an observation subset or a boolean column on <code>adata.obs</code>.</p>
+<p>Turn the cells inside a shape landmark into an observation subset or a boolean column on <code>adata.obs</code>.</p>
 <h2 id="steps">Steps<a class="headerlink" href="#steps" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Open milume on AnnData with spatial coordinates (ileum demo):</li>
@@ -1519,14 +1519,14 @@
 </span></code></pre></div>
 <ol>
 <li>
-<p>Draw a selection in the browser (<a href="../../reference/ui/select-regions/">Select regions</a>). Each edit updates <code>w.selections</code>.</p>
+<p>Draw a lasso, square, circle, or polygon (<a href="../../reference/ui/select-regions/">Select regions</a>). Each edit updates <code>w.landmarks</code>.</p>
 </li>
 <li>
-<p>Read the latest selection id and the cell names it covers:</p>
+<p>Read the latest landmark name and the cell names it covers:</p>
 </li>
 </ol>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">sel_id</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">selections</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">"id"</span><span class="p">]</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">hits</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">get_obs_names</span><span class="p">(</span><span class="n">sel_id</span><span class="p">)</span>  <span class="c1"># pd.Index of obs_names</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">name</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">landmarks</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">"name"</span><span class="p">]</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">hits</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">cells_in</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>  <span class="c1"># pd.Index of obs_names</span>
 </span></code></pre></div>
 <ol>
 <li>Join to observations by name (not row index):</li>
@@ -1543,10 +1543,11 @@
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>    <span class="p">{</span><span class="s2">"cell_type"</span><span class="p">:</span> <span class="n">adata</span><span class="o">.</span><span class="n">obs</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">hits</span><span class="p">,</span> <span class="s2">"cell_type"</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()}</span>
 </span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="p">)</span>
 </span></code></pre></div>
-<p>Use <code>w.get_obs_names("focus")</code> when the focused selection in the UI is the one you want (<a href="../../reference/api/landmarks/#methods">Methods</a>).</p>
+<p>Use <code>w.cells_in("focus")</code> when the focused landmark or neighborhood in the UI is the one you want (<a href="../../reference/api/landmarks/#methods">Methods</a>).</p>
+<p><code>w.selections</code> and <code>w.get_obs_names</code> warn and forward to landmarks and <code>cells_in</code> through 3.0.</p>
 <h2 id="result">Result<a class="headerlink" href="#result" title="Permanent link">&para;</a></h2>
-<p><code>hits</code> and <code>adata_sel</code> (or <code>adata.obs["in_selection"]</code>) stay aligned with the map. Re-run steps 3–5 after you change selections in the widget.</p>
-<p>Landmarks (<code>w.landmarks</code>) are durable geometry; selections are analysis regions. Traitlets and edge cases are in the <a href="../../reference/api/landmarks/">LandmarksWidget API</a>.</p>
+<p><code>hits</code> and <code>adata_sel</code> (or <code>adata.obs["in_selection"]</code>) stay aligned with the map. Re-run steps 3–5 after you edit the landmark.</p>
+<p>Traitlets and edge cases are in the <a href="../../reference/api/landmarks/">LandmarksWidget API</a>.</p>
 
 
 

@@ -1030,6 +1030,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#cells_in" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>cells_in()</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#category_colors" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1926,6 +1937,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#cells_in" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>cells_in()</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#category_colors" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2082,8 +2104,9 @@ entry point; it constructs <code>LandmarksWidget</code> with the same keyword ar
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">w</span> <span class="o">=</span> <span class="n">milume</span><span class="o">.</span><span class="n">peek</span><span class="p">(</span><span class="n">adata</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"cell_type"</span><span class="p">)</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">w</span> <span class="o">=</span> <span class="n">milume</span><span class="o">.</span><span class="n">peek</span><span class="p">(</span><span class="n">sdata</span><span class="p">)</span>  <span class="c1"># table, cell polygons, image inferred</span>
 </span></code></pre></div>
-<p>Returns a <code>LandmarksWidget</code> handle. Synced traitlets include <code>w.selections</code> and
-<code>w.landmarks</code>; join to <code>adata</code> with <code>get_obs_names(region)</code>.</p>
+<p>Returns a <code>LandmarksWidget</code> handle. Synced traitlets include <code>w.landmarks</code> and
+<code>w.neighborhoods</code>. Join to <code>adata</code> with <code>cells_in(name)</code>. <code>w.selections</code> and
+<code>get_obs_names</code> warn and forward to those through 3.0.</p>
 <h2 id="constructor-parameters">Constructor parameters<a class="headerlink" href="#constructor-parameters" title="Permanent link">&para;</a></h2>
 <h4 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h4>
 <ul>
@@ -2140,13 +2163,13 @@ don't set it.</p>
 <td><code>selections</code></td>
 <td>List[Dict]</td>
 <td><code>[]</code></td>
-<td>Drawn selections as dicts with id, name, geometry and point indices.</td>
+<td>Deprecated: geometry assignments become shape landmarks; removed in 3.0.</td>
 </tr>
 <tr>
 <td><code>landmarks</code></td>
 <td>List[Dict]</td>
 <td><code>[]</code></td>
-<td>Drawn landmarks (points, lines, splines, shapes) as dicts.</td>
+<td>Landmarks (point, line, spline, shape) as dicts with uid, name and vertices. Saved into SpatialData.</td>
 </tr>
 <tr>
 <td><code>pseudospace</code></td>
@@ -2158,7 +2181,7 @@ don't set it.</p>
 <td><code>selected_kind</code></td>
 <td>str</td>
 <td><code>""</code></td>
-<td>Kind of the focused item: selection, landmark, type, or empty.</td>
+<td>Kind of the focused item: landmark, neighborhood, type, or empty.</td>
 </tr>
 <tr>
 <td><code>selected_index</code></td>
@@ -2231,8 +2254,11 @@ don't set it.</p>
 </span></code></pre></div>
 <p>Convert widget landmark dicts to a GeoDataFrame.</p>
 <h4 id="parameters_1">Parameters<a class="headerlink" href="#parameters_1" title="Permanent link">&para;</a></h4>
+<p>landmarks
+    Landmark dicts from <code>w.landmarks</code>, or <code>None</code> / <code>[]</code> for an empty
+    frame with contract columns (<code>id</code>, <code>type</code>, <code>vertices</code>, …).</p>
 <ul>
-<li><strong>landmarks</strong> — Landmark dicts from <code>w.landmarks</code>, or <code>None</code> / <code>[]</code> for an empty frame with contract columns (<code>id</code>, <code>type</code>, <code>vertices</code>, …).</li>
+<li><strong>.. deprecated:: 2.3</strong> — The widget writes landmarks into SpatialData. This helper remains through 3.0 and warns.</li>
 </ul>
 <h4 id="returns">Returns<a class="headerlink" href="#returns" title="Permanent link">&para;</a></h4>
 <ul>
@@ -2266,61 +2292,65 @@ don't set it.</p>
 ... )</p>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <p>Notebook helpers on the widget handle returned by <code>milume.peek</code>.</p>
+<h3 id="cells_in"><code>cells_in()</code><a class="headerlink" href="#cells_in" title="Permanent link">&para;</a></h3>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">cells_in</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'pd.Index'</span>
+</span></code></pre></div>
+<p><code>obs_names</code> of the cells in a landmark or neighborhood.</p>
+<p><code>name</code> is the annotation's display name (or its <code>uid</code>), or
+<code>"focus"</code> for the focused landmark, neighborhood, or category groups.
+A hidden landmark still returns its cells. Raises <code>KeyError</code> for an
+unknown name. Write a column with
+<code>adata.obs[key] = adata.obs_names.isin(w.cells_in(name))</code>.</p>
 <h3 id="category_colors"><code>category_colors()</code><a class="headerlink" href="#category_colors" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">category_colors</span><span class="p">(</span><span class="n">column</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">category_colors</span><span class="p">(</span><span class="n">column</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
 </span></code></pre></div>
 <p>Label -&gt; hex colour of a categorical column, as the map draws it.</p>
 <p>Defaults to the active category. Use it to colour other views (plots,
 the cube) the same way as the points.</p>
 <h3 id="clear_selections"><code>clear_selections()</code><a class="headerlink" href="#clear_selections" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">clear_selections</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">clear_selections</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </span></code></pre></div>
-<p>Remove every selection from the widget.</p>
+<p>Deprecated. Selections are gone. This clears the shim trait only.</p>
 <h3 id="clear_landmarks"><code>clear_landmarks()</code><a class="headerlink" href="#clear_landmarks" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">clear_landmarks</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">clear_landmarks</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </span></code></pre></div>
 <p>Remove every landmark from the widget.</p>
 <h3 id="clear"><code>clear()</code><a class="headerlink" href="#clear" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">clear</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">clear</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </span></code></pre></div>
-<p>Remove all selections and landmarks.</p>
+<p>Remove every landmark and neighborhood.</p>
 <h3 id="select_type"><code>select_type()</code><a class="headerlink" href="#select_type" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">select_type</span><span class="p">(</span><span class="n">index</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">select_type</span><span class="p">(</span><span class="n">index</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </span></code></pre></div>
 <p>Focus one category group in the active set (replaces a multi-select union).</p>
 <p>The browser may set <code>selected_type_indices</code> to several groups; this
 helper is the notebook path for single-group focus without fighting
 front-end sync.</p>
 <h3 id="get_obs_names"><code>get_obs_names()</code><a class="headerlink" href="#get_obs_names" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">get_obs_names</span><span class="p">(</span><span class="n">region</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'pd.Index'</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">get_obs_names</span><span class="p">(</span><span class="n">region</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'pd.Index'</span>
 </span></code></pre></div>
-<p><code>obs_names</code> of the cells in <code>region</code> as a <code>pd.Index</code>.</p>
-<p><code>region</code> is a selection id from <code>w.selections</code>, or <code>"focus"</code> for
-the focused selection or category groups (empty when nothing is
-focused). A hidden selection still returns its cells; hiding only
-affects display. Raises <code>KeyError</code> for an unknown id. Write a column with
-<code>adata.obs[key] = adata.obs_names.isin(w.get_obs_names(region))</code>.</p>
+<p>Deprecated. Use <code>cells_in</code>.</p>
 <h3 id="set_points"><code>set_points()</code><a class="headerlink" href="#set_points" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">set_points</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">set_points</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </span></code></pre></div>
 <p>Move the scatter points; colour stays on <code>color</code>.</p>
 <h3 id="set_expression"><code>set_expression()</code><a class="headerlink" href="#set_expression" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">set_expression</span><span class="p">(</span><span class="n">expr</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">set_expression</span><span class="p">(</span><span class="n">expr</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </span></code></pre></div>
 <p>Replace the gene catalog from a table (view-only).</p>
 <p>Every column becomes a gene; it preloads under the eager size limit and
 loads on demand above it, like <code>genes=</code>.</p>
 <h3 id="set_render_mode"><code>set_render_mode()</code><a class="headerlink" href="#set_render_mode" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">set_render_mode</span><span class="p">(</span><span class="n">mode</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">set_render_mode</span><span class="p">(</span><span class="n">mode</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </span></code></pre></div>
 <p>Switch canvas between point scatter and spatial raster bins.</p>
 <h3 id="set_raster_basis"><code>set_raster_basis()</code><a class="headerlink" href="#set_raster_basis" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">set_raster_basis</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">genes</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">embedding</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">composition</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">set_raster_basis</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">genes</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">embedding</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">composition</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </span></code></pre></div>
 <p>Select bin aggregation basis (genes / embedding / composition).</p>
 <p>Bin feature matrices are built in the browser; this only updates traits.</p>
 <h3 id="clear_raster_query"><code>clear_raster_query()</code><a class="headerlink" href="#clear_raster_query" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">clear_raster_query</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">clear_raster_query</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </span></code></pre></div>
 <p>Clear the pinned similarity query bin.</p>
 

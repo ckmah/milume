@@ -33,13 +33,13 @@ A SpatialData object adds images and cell shapes. When you pass one to `milume.p
 
 ### One coordinate frame
 
-The map, selections, landmarks and the Inspect window all use the units of the table's coordinates: micrometres for Pyxa and Xenium, pixels for CosMx. milume doesn't reproject anything. The cube takes its frame from the image's transform into the shapes' coordinate system (`global` when it exists) and supports only scale plus translation, so a window position and `obsm["spatial"]` mean the same place. CosMx stores FOV-local pixels in `obsm["spatial"]`, which is why the loading guide passes `spatial_key="global"`.
+The map, landmarks and the Inspect window all use the units of the table's coordinates: micrometres for Pyxa and Xenium, pixels for CosMx. milume doesn't reproject anything. The cube takes its frame from the image's transform into the shapes' coordinate system (`global` when it exists) and supports only scale plus translation, so a window position and `obsm["spatial"]` mean the same place. CosMx stores FOV-local pixels in `obsm["spatial"]`, which is why the loading guide passes `spatial_key="global"`.
 
 milume reads the unit from reader or NGFF metadata and falls back to cell spacing when there is none. It uses the unit only to size default raster bins.
 
 ### What Python sees: synced state
 
-Only a few named values cross between Python and the browser after the widget opens: `selections`, `landmarks`, `pseudospace` (one float per cell, written by the browser), the focused selection, and the Inspect window (`inspect_cx`, `inspect_cy`, `inspect_open`, `volume_cut`). A selection is an analysis region. You read its cells as `obs_names` with `get_obs_names`, never as row positions, so the result survives subsetting and reordering. A landmark is a durable annotation in the same coordinates, and it round-trips through a GeoDataFrame. In marimo, wrap the widget in `mo.ui.anywidget` so cells that read these values re-run when they change.
+Only a few named values cross between Python and the browser after the widget opens: `landmarks`, `neighborhoods`, `pseudospace` (one float per cell, written by the browser), the focused annotation, and the Inspect window (`inspect_cx`, `inspect_cy`, `inspect_open`, `volume_cut`). A landmark is geometry. A neighborhood is a saved rule. You read either one's cells as `obs_names` with `cells_in`, never as row positions, so the result survives subsetting and reordering. When `peek` was given a SpatialData, those annotations are written into it. In marimo, wrap the widget in `mo.ui.anywidget` so cells that read these values re-run when they change.
 
 ## Related
 
@@ -243,13 +243,13 @@ w.color = "Cps1"              # crypt / lower villus
 
 ## 4. Lasso GALT cryptopatch aggregates
 
-Use the Select tool and lasso each GALT cryptopatch on the map ([Select regions](../reference/ui/select-regions.md)). Xu et al. annotate these as small ILF-like aggregates (rich in cDC, ILC3, and FRC), not classical B/T follicles. Each edit updates `w.selections`.
+Use the lasso and outline each GALT cryptopatch on the map ([Select regions](../reference/ui/select-regions.md)). Xu et al. annotate these as small ILF-like aggregates (rich in cDC, ILC3, and FRC), not classical B/T follicles. Each edit adds a shape landmark on `w.landmarks`.
 
 The notebook seeds two tight polygons (`galt-aggregates-west` and `galt-aggregates-east`). Join them for downstream analysis:
 
 ```python
-galt_hits = w.get_obs_names("galt-aggregates-west").union(
-    w.get_obs_names("galt-aggregates-east")
+galt_hits = w.cells_in("galt-aggregates-west").union(
+    w.cells_in("galt-aggregates-east")
 )
 ```
 
@@ -368,13 +368,13 @@ Use the cross-section sliders in the Inspect toolbar to move the cut plane. Save
 <img class="ml-only-light" src="../assets/tutorials/spatialdata-3d/still-inspect-cube.light.png" alt="Inspect cube on Pyxa small: DAPI image and cell outline meshes." loading="lazy">
 </figure>
 
-## 5. Enrichment on an Inspect selection
+## 5. Enrichment on a saved Inspect square
 
-After you save an Inspect window, read its cells and run composition:
+After you save an Inspect window, it is a square landmark. Read its cells and run composition:
 
 ```python
-inspect_id = w.selections[-1]["id"]
-hits = w.get_obs_names(inspect_id)
+name = w.landmarks[-1]["name"]
+hits = w.cells_in(name)
 milume.enrichment(adata, hits, obs_key="cluster")
 ```
 
@@ -406,7 +406,7 @@ Draw landmarks on the map, export them as vector data, and load edits back into 
 
 ## Goal
 
-Move landmarks between milume and GeoPandas (or any tool that reads GeoJSON/Shapefile via GeoDataFrame).
+Landmarks drawn on a SpatialData are written into that object (`milume_landmarks_points`, `milume_landmarks_shapes`, `milume_landmarks_lines`). The GeoDataFrame helpers below still work and warn. They are deprecated through 3.0.
 
 ## Steps
 
@@ -567,7 +567,7 @@ Color the Landmarks map from Squidpy niche labels and reuse the same hex colors 
 
 ## Goal
 
-Run Squidpy neighborhood niches on a selection, assign `w.color` to the niche column Squidpy writes, and read colors back with `w.category_colors`.
+Run Squidpy neighborhood niches on a landmark, assign `w.color` to the niche column Squidpy writes, and read colors back with `w.category_colors`.
 
 ## Steps
 
@@ -585,14 +585,14 @@ import squidpy as sq
 
 adata = ml.ds.ileum_merfish_xu2026()
 w = ml.peek(adata, color="cell_type")
-w  # draw a selection in the browser, then continue
+w  # draw a shape landmark in the browser, then continue
 ```
 
-3. Build a boolean mask aligned to `adata.obs_names` for the selection you want:
+3. Build a boolean mask aligned to `adata.obs_names` for the landmark you want:
 
 ```python
-region = w.selections[-1]["id"]
-mask = adata.obs_names.isin(w.get_obs_names(region))
+name = w.landmarks[-1]["name"]
+mask = adata.obs_names.isin(w.cells_in(name))
 ```
 
 4. Run Squidpy niches on that mask (neighbors + spatial graph first):
@@ -633,13 +633,13 @@ Squidpy and Scanpy parameters stay in their own docs; milume traitlets are in th
 
 # https://ckmah.github.io/milume/docs/how-to/use-selections-downstream.md
 
-# Use selections downstream
+# Use a landmark downstream
 
-Carry lasso, rectangle, and inspect selections into pandas, Scanpy, or other Python analysis.
+Carry a lasso, rectangle, ellipse, or saved Inspect square into pandas, Scanpy, or other Python analysis.
 
 ## Goal
 
-Turn the cells inside a map selection into an observation subset or a boolean column on `adata.obs`.
+Turn the cells inside a shape landmark into an observation subset or a boolean column on `adata.obs`.
 
 ## Steps
 
@@ -653,13 +653,13 @@ w = ml.peek(adata, color="cell_type")
 w
 ```
 
-2. Draw a selection in the browser ([Select regions](../reference/ui/select-regions.md)). Each edit updates `w.selections`.
+2. Draw a lasso, square, circle, or polygon ([Select regions](../reference/ui/select-regions.md)). Each edit updates `w.landmarks`.
 
-3. Read the latest selection id and the cell names it covers:
+3. Read the latest landmark name and the cell names it covers:
 
 ```python
-sel_id = w.selections[-1]["id"]
-hits = w.get_obs_names(sel_id)  # pd.Index of obs_names
+name = w.landmarks[-1]["name"]
+hits = w.cells_in(name)  # pd.Index of obs_names
 ```
 
 4. Join to observations by name (not row index):
@@ -679,13 +679,15 @@ summary = pd.DataFrame(
 )
 ```
 
-Use `w.get_obs_names("focus")` when the focused selection in the UI is the one you want ([Methods](../reference/api/landmarks.md#methods)).
+Use `w.cells_in("focus")` when the focused landmark or neighborhood in the UI is the one you want ([Methods](../reference/api/landmarks.md#methods)).
+
+`w.selections` and `w.get_obs_names` warn and forward to landmarks and `cells_in` through 3.0.
 
 ## Result
 
-`hits` and `adata_sel` (or `adata.obs["in_selection"]`) stay aligned with the map. Re-run steps 3–5 after you change selections in the widget.
+`hits` and `adata_sel` (or `adata.obs["in_selection"]`) stay aligned with the map. Re-run steps 3–5 after you edit the landmark.
 
-Landmarks (`w.landmarks`) are durable geometry; selections are analysis regions. Traitlets and edge cases are in the [LandmarksWidget API](../reference/api/landmarks.md).
+Traitlets and edge cases are in the [LandmarksWidget API](../reference/api/landmarks.md).
 
 # https://ckmah.github.io/milume/docs/how-to/use-with-ai-agents.md
 
@@ -896,7 +898,7 @@ don't set it.
 
 #### Returns
 
-- **LandmarksWidget** — Widget handle `w`. Synced traitlets include `w.selections` and `w.landmarks`; join to `adata` with `get_obs_names(region)`.
+- **LandmarksWidget** — Widget handle `w`. Landmarks and neighborhood rules on a SpatialData are written into that object. Join cells with `cells_in(name)`.
 
 #### Examples
 
@@ -955,10 +957,10 @@ Public traitlets from the registry (`milume.landmarks._PUBLIC_TRAITS`). Other sy
 | Name | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `color` | str | list[str] | `""` | obs column, gene, gene list (blend), or obsm embedding key; assign to recolour (raises ColorKeyError / ColorValueError). |
-| `selections` | List[Dict] | `[]` | Drawn selections as dicts with id, name, geometry and point indices. |
-| `landmarks` | List[Dict] | `[]` | Drawn landmarks (points, lines, splines, shapes) as dicts. |
+| `selections` | List[Dict] | `[]` | Deprecated: geometry assignments become shape landmarks; removed in 3.0. |
+| `landmarks` | List[Dict] | `[]` | Landmarks (point, line, spline, shape) as dicts with uid, name and vertices. Saved into SpatialData. |
 | `pseudospace` | List | `None` | Per-cell position along the ordered pseudospace group, one float per adata.obs_names row (pd.Series(w.pseudospace, index=adata.obs_names)). None when grouping is off or the group has fewer than 2 landmarks. Outside cells are NaN. The browser writes it. Read it, don't set it. |
-| `selected_kind` | str | `""` | Kind of the focused item: selection, landmark, type, or empty. |
+| `selected_kind` | str | `""` | Kind of the focused item: landmark, neighborhood, type, or empty. |
 | `selected_index` | int | `-1` | Index of the focused item within its kind, or -1. |
 | `selected_type_indices` | List[Int] | `[]` | Focused category label indices when selected_kind is type. |
 | `inspect_cx` | float | `None` | Inspect window centre x in spatial units, or None before placement; set it to move the window and the open cube. |
@@ -988,7 +990,11 @@ Convert widget landmark dicts to a GeoDataFrame.
 
 #### Parameters
 
-- **landmarks** — Landmark dicts from `w.landmarks`, or `None` / `[]` for an empty frame with contract columns (`id`, `type`, `vertices`, …).
+landmarks
+    Landmark dicts from `w.landmarks`, or `None` / `[]` for an empty
+    frame with contract columns (`id`, `type`, `vertices`, …).
+
+- **.. deprecated:: 2.3** — The widget writes landmarks into SpatialData. This helper remains through 3.0 and warns.
 
 #### Returns
 
@@ -1034,6 +1040,20 @@ w.landmarks = milume.geodataframe_to_landmarks(
 
 Notebook helpers on the widget handle returned by `milume.peek`.
 
+### `cells_in()`
+
+```python
+def cells_in(name: str) -> 'pd.Index'
+```
+
+`obs_names` of the cells in a landmark or neighborhood.
+
+`name` is the annotation's display name (or its `uid`), or
+`"focus"` for the focused landmark, neighborhood, or category groups.
+A hidden landmark still returns its cells. Raises `KeyError` for an
+unknown name. Write a column with
+`adata.obs[key] = adata.obs_names.isin(w.cells_in(name))`.
+
 ### `category_colors()`
 
 ```python
@@ -1051,7 +1071,7 @@ the cube) the same way as the points.
 def clear_selections() -> None
 ```
 
-Remove every selection from the widget.
+Deprecated. Selections are gone. This clears the shim trait only.
 
 ### `clear_landmarks()`
 
@@ -1067,7 +1087,7 @@ Remove every landmark from the widget.
 def clear() -> None
 ```
 
-Remove all selections and landmarks.
+Remove every landmark and neighborhood.
 
 ### `select_type()`
 
@@ -1087,13 +1107,7 @@ front-end sync.
 def get_obs_names(region: str) -> 'pd.Index'
 ```
 
-`obs_names` of the cells in `region` as a `pd.Index`.
-
-`region` is a selection id from `w.selections`, or `"focus"` for
-the focused selection or category groups (empty when nothing is
-focused). A hidden selection still returns its cells; hiding only
-affects display. Raises `KeyError` for an unknown id. Write a column with
-`adata.obs[key] = adata.obs_names.isin(w.get_obs_names(region))`.
+Deprecated. Use `cells_in`.
 
 ### `set_points()`
 
@@ -1153,14 +1167,14 @@ Quantify landmarks and selections in Python. Every function returns a tidy `pand
 
 ## Setup
 
-Draw a landmark (for example a spline, key 3) and a selection, then build a GeoDataFrame from the widget (needs `geopandas`):
+Draw a landmark (for example a spline, key 3) or a shape, then build a GeoDataFrame from the widget (needs `geopandas`):
 
 ```python
 import milume
 from milume import landmarks_to_geodataframe
 w = milume.peek(adata, color="cell_type")
 gdf = landmarks_to_geodataframe(w.landmarks)
-sel = w.get_obs_names(w.selections[-1]["id"])
+inside = w.cells_in(w.landmarks[-1]["name"])
 ```
 
 `obs_key` names the `obs` column to group cells by; every output has a `group` column with its values. When `obsm["spatial"]` has x, y and z, the outputs also carry `z` and `z_bin` (1 µm bins by default, `z_bin_size=None` turns them off).
@@ -2083,13 +2097,14 @@ See [Synced traitlets](../api/landmarks.md#synced-traitlets) and [Methods](../ap
 <img class="ml-loop-poster" src="../../assets/tools/select-regions/hero.dark.poster.webp" alt="A lasso is drawn around a group of cells; the cells inside stay bright, a selection row appears in the layers list, then the selection is removed." width="960" height="600" loading="lazy">
 </figure>
 
-Draw a lasso, square, circle or shape around cells, then read the selection back in Python.
+Draw a lasso, square, circle or shape around cells. The drawing is a shape landmark.
 {: .ml-caption }
 
 ```python
 import milume
 w = milume.peek(adata)  # press L, then drag around some cells
-sel_id = w.selections[-1]["id"]
+name = w.landmarks[-1]["name"]
+hits = w.cells_in(name)
 ```
 
 ## Controls
@@ -2105,7 +2120,7 @@ The four selection tools share one toolbar button. Click it to arm the last-used
 | <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle></svg> | Circle (O) | Drag an ellipse. |
 | <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="M10.83 2.38a2 2 0 0 1 2.34 0l8 5.74a2 2 0 0 1 .73 2.25l-3.04 9.26a2 2 0 0 1-1.9 1.37H7.04a2 2 0 0 1-1.9-1.37L2.1 10.37a2 2 0 0 1 .73-2.25z"></path></svg> | Shape (G) | Click vertices of a polygon; press Enter to finish. |
 | <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg> | Shape menu (right-click) | Choose which of the four tools the button arms. |
-| <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg> | Layer actions | Rename, hide or delete the selection from the layers list. |
+| <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg> | Layer actions | Rename, hide or delete the landmark from the layers list. |
 
 </div>
 
