@@ -120,6 +120,8 @@ test.describe("widget CSS does not leak onto the notebook page", () => {
     const absent = await hostStyles(page);
     await mountWidget(page);
     expect(await hostStyles(page)).toEqual(absent);
+    // The live portal copies the widget's own dark class. The probe is not that node.
+    await page.locator("#portal-probe").evaluate((el) => el.classList.add("dark"));
     const background = await page.locator("#widget-slot .milume-widget").evaluate((el) =>
       getComputedStyle(el).getPropertyValue("--background").trim(),
     );
@@ -150,7 +152,7 @@ test.describe("widget CSS does not leak onto the notebook page", () => {
     await page.evaluate(() => {
       document.documentElement.style.removeProperty("--jp-layout-color0");
       document.documentElement.setAttribute("data-theme", "dark");
-      document.documentElement.style.setProperty("--background", "#abcdef");
+      document.documentElement.style.setProperty("--marimo-background", "#abcdef");
     });
     expect(await read()).toEqual({ widget: "#abcdef", portal: "#abcdef" });
   });
