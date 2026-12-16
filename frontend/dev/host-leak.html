@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Host CSS leak</title>
+    <style>
+      /*
+        Notebook-like author rules. Margin and box-sizing stay on the user-agent
+        baseline so a global preflight can change them.
+      */
+      body {
+        font-family: Georgia, "Times New Roman", serif;
+        color: #1a1a1a;
+        background: #fff;
+        line-height: 1.35;
+      }
+
+      h1,
+      h2,
+      h3 {
+        font-family: Georgia, "Times New Roman", serif;
+        color: #142033;
+      }
+
+      button,
+      input,
+      select {
+        font-family: Georgia, "Times New Roman", serif;
+        color: #142033;
+      }
+    </style>
+  </head>
+  <body>
+    <h1 id="host-h1">Notebook</h1>
+    <h2 id="host-h2">Section</h2>
+    <h3 id="host-h3">Subsection</h3>
+    <button id="host-button" type="button">Run</button>
+    <input id="host-input" type="text" value="cell" />
+    <select id="host-select">
+      <option>A</option>
+    </select>
+    <div id="host-plain">plain</div>
+    <div id="widget-slot"></div>
+    <div id="portal-probe" data-milume-portal></div>
+  </body>
+</html>

@@ -1,6 +1,11 @@
-@import "tailwindcss";
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "./preflight-scoped.css";
 @import "tw-animate-css";
 @import "./reduced-motion.css";
+@import "./tokens.css";
 @source "..";
 
 @custom-variant dark (&:is(.dark *));
@@ -32,60 +37,6 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-}
-
-/*
- * Theme tokens are scoped to widget roots. This CSS is injected into notebook
- * pages — never set :root/.dark/body here or the host UI inherits our palette.
- */
-/*
- * Framer-inspired neutral chrome: achromatic grays, no hue tint.
- * Dark surfaces: #000 / #111 / #171 / #242. Muted labels: #666 / #999.
- */
-.milume-widget {
-  --radius: 0.35rem;
-  /* Soft grey canvas — floats (card/muted) stay lighter for contrast. */
-  --background: #e8e8e8;
-  --foreground: #111111;
-  --card: #f5f5f5;
-  --card-foreground: #111111;
-  --popover: #f7f7f7;
-  --popover-foreground: #111111;
-  --primary: #171717;
-  --primary-foreground: #ffffff;
-  --secondary: #ececec;
-  --secondary-foreground: #171717;
-  --muted: #dedede;
-  --muted-foreground: #666666;
-  --accent: #e4e4e4;
-  --accent-foreground: #171717;
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: #d4d4d4;
-  --input: #d4d4d4;
-  --ring: #a3a3a3;
-  color: var(--foreground);
-}
-
-.milume-widget.dark,
-.dark .milume-widget {
-  --background: #141414;
-  --foreground: #ffffff;
-  --card: #1c1c1c;
-  --card-foreground: #ffffff;
-  --popover: #222222;
-  --popover-foreground: #ffffff;
-  --primary: #ffffff;
-  --primary-foreground: #111111;
-  --secondary: #1c1c1c;
-  --secondary-foreground: #ffffff;
-  --muted: #242424;
-  --muted-foreground: #999999;
-  --accent: #2a2a2a;
-  --accent-foreground: #ffffff;
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: rgb(255 255 255 / 12%);
-  --input: rgb(255 255 255 / 14%);
-  --ring: #666666;
 }
 
 @layer base {

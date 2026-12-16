@@ -1,0 +1,57 @@
+/*
+ * Shadcn tokens on the widget and portaled popups only.
+ * Host variables inherit, so a different name can be read here.
+ * Marimo is --marimo-*. Jupyter is --jp-*. The last value is the widget color.
+ * Dark fallbacks use the widget's own dark class. The harness sets no host
+ * variables, so those colors are what render.
+ */
+.milume-widget,
+[data-milume-portal] {
+  --radius: var(--marimo-radius, var(--jp-border-radius, 0.35rem));
+  /* Soft grey canvas. Floats (card/muted) stay lighter for contrast. */
+  --background: var(--marimo-background, var(--jp-layout-color0, #e8e8e8));
+  --foreground: var(--marimo-foreground, var(--jp-ui-font-color0, #111111));
+  --card: var(--marimo-card, var(--jp-layout-color1, #f5f5f5));
+  --card-foreground: var(--marimo-card-foreground, var(--jp-ui-font-color1, #111111));
+  --popover: var(--marimo-popover, var(--jp-layout-color2, #f7f7f7));
+  --popover-foreground: var(--marimo-popover-foreground, var(--jp-ui-font-color1, #111111));
+  --primary: var(--marimo-primary, var(--jp-brand-color1, #171717));
+  --primary-foreground: var(--marimo-primary-foreground, var(--jp-ui-inverse-font-color0, #ffffff));
+  --secondary: var(--marimo-secondary, var(--jp-layout-color2, #ececec));
+  --secondary-foreground: var(--marimo-secondary-foreground, var(--jp-ui-font-color1, #171717));
+  --muted: var(--marimo-muted, var(--jp-layout-color2, #dedede));
+  --muted-foreground: var(--marimo-muted-foreground, var(--jp-ui-font-color2, #666666));
+  --accent: var(--marimo-accent, var(--jp-layout-color3, #e4e4e4));
+  --accent-foreground: var(--marimo-accent-foreground, var(--jp-ui-font-color1, #171717));
+  --destructive: var(--marimo-destructive, var(--jp-error-color1, oklch(0.577 0.245 27.325)));
+  --border: var(--marimo-border, var(--jp-border-color1, #d4d4d4));
+  --input: var(--marimo-input, var(--jp-input-background, #d4d4d4));
+  --ring: var(--marimo-ring, var(--jp-brand-color1, #a3a3a3));
+  color: var(--foreground);
+}
+
+.milume-widget.dark,
+.milume-widget.landmarks--dark,
+.milume-widget.theme-dark,
+[data-milume-portal].dark,
+[data-milume-portal].landmarks--dark,
+[data-milume-portal].theme-dark {
+  --background: var(--marimo-background, var(--jp-layout-color0, #141414));
+  --foreground: var(--marimo-foreground, var(--jp-ui-font-color0, #ffffff));
+  --card: var(--marimo-card, var(--jp-layout-color1, #1c1c1c));
+  --card-foreground: var(--marimo-card-foreground, var(--jp-ui-font-color1, #ffffff));
+  --popover: var(--marimo-popover, var(--jp-layout-color2, #222222));
+  --popover-foreground: var(--marimo-popover-foreground, var(--jp-ui-font-color1, #ffffff));
+  --primary: var(--marimo-primary, var(--jp-brand-color1, #ffffff));
+  --primary-foreground: var(--marimo-primary-foreground, var(--jp-ui-inverse-font-color0, #111111));
+  --secondary: var(--marimo-secondary, var(--jp-layout-color2, #1c1c1c));
+  --secondary-foreground: var(--marimo-secondary-foreground, var(--jp-ui-font-color1, #ffffff));
+  --muted: var(--marimo-muted, var(--jp-layout-color2, #242424));
+  --muted-foreground: var(--marimo-muted-foreground, var(--jp-ui-font-color2, #999999));
+  --accent: var(--marimo-accent, var(--jp-layout-color3, #2a2a2a));
+  --accent-foreground: var(--marimo-accent-foreground, var(--jp-ui-font-color1, #ffffff));
+  --destructive: var(--marimo-destructive, var(--jp-error-color1, oklch(0.704 0.191 22.216)));
+  --border: var(--marimo-border, var(--jp-border-color1, rgb(255 255 255 / 12%)));
+  --input: var(--marimo-input, var(--jp-input-background, rgb(255 255 255 / 14%)));
+  --ring: var(--marimo-ring, var(--jp-brand-color1, #666666));
+}
