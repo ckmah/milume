@@ -51,7 +51,7 @@ export function Topbar({
   const interactionValue = interactionFromMode(mode);
 
   return (
-    <TooltipProvider delayDuration={80} skipDelayDuration={0}>
+    <TooltipProvider delay={80}>
       <div
         className={TOOLBAR_CLASS}
         role="toolbar"

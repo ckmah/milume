@@ -20,7 +20,7 @@ export function PanelCollapseButton({
   const glyph = side === "left" ? "‹" : "›";
   const label = side === "left" ? "Collapse left panel" : "Collapse right panel";
   return (
-    <TooltipProvider delayDuration={80} skipDelayDuration={0}>
+    <TooltipProvider delay={80}>
       <ChromeTooltip label={label}>
         <Button
           type="button"
@@ -57,7 +57,7 @@ export function PanelPeekTab({
   const glyph = side === "left" ? "›" : "‹";
   const label = side === "left" ? "Show left panel" : "Show right panel";
   return (
-    <TooltipProvider delayDuration={80} skipDelayDuration={0}>
+    <TooltipProvider delay={80}>
       <ChromeTooltip label={label}>
         <Button
           type="button"

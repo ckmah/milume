@@ -10,7 +10,7 @@ import { ChevronRightIcon } from "lucide-react";
 
 import { FieldDescription } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
-import { GroupBody, GroupChevron } from "@/components/ui/group-rise";
+import { GroupBody, GroupChevron } from "./motion/group-rise";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 

@@ -1,4 +1,4 @@
-import { InfoIcon } from "lucide-react";
+import { InfoIcon, XIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -9,7 +9,6 @@ import {
   ComboboxChip,
   ComboboxChips,
   ComboboxChipsInput,
-  ComboboxClear,
   ComboboxContent,
   ComboboxEmpty,
   ComboboxItem,
@@ -85,16 +84,26 @@ export function GenesAggregateControl({ lm }: { lm: LandmarksModel }) {
     <div className="flex flex-col gap-1 text-xs text-foreground" data-testid="genes-aggregate">
       <Label className="text-xs font-normal">Combine {count} genes</Label>
       <ToggleGroup
-        type="single"
         size="sm"
         spacing={1}
         aria-label="Combine selected genes"
         className="w-full gap-0.5"
-        value={lm.genes.aggregate}
-        onValueChange={(v) => v && lm.setGeneAggregate(v as GeneAggregate)}
+        value={[lm.genes.aggregate]}
+        onValueChange={(next) => {
+          const picked = next[0];
+          if (picked) lm.setGeneAggregate(picked as GeneAggregate);
+        }}
       >
         {GENE_AGGREGATES.map((mode) => (
-          <ToggleGroupItem key={mode} value={mode} className="h-6 flex-1 px-2 text-[11px]" data-testid={`genes-aggregate-${mode}`}>
+          <ToggleGroupItem
+            key={mode}
+            value={mode}
+            role="radio"
+            aria-checked={lm.genes.aggregate === mode}
+            data-state={lm.genes.aggregate === mode ? "on" : "off"}
+            className="h-6 flex-1 px-2 text-[11px]"
+            data-testid={`genes-aggregate-${mode}`}
+          >
             {AGGREGATE_LABEL[mode]}
           </ToggleGroupItem>
         ))}
@@ -127,7 +136,7 @@ export function GenesScaleToggles({ lm }: { lm: LandmarksModel }) {
   if (colorSignal(lm) !== "genes" || !(active_genes?.length || 0)) return null;
 
   return (
-    <TooltipProvider delayDuration={80} skipDelayDuration={0}>
+    <TooltipProvider delay={80}>
       <div className="flex flex-col gap-0">
         <PanelRow
           className="landmarks-layer-row text-xs text-foreground"
@@ -174,7 +183,7 @@ export function GenesCombobox({ lm }: { lm: LandmarksModel }) {
   const names = useMemo(() => gene_names.map((g) => g.name), [gene_names]);
   const selected = active_genes || [];
   const atMax = selected.length >= MAX_ACTIVE_GENES;
-  const [wrapRef, portalEl] = useWidgetPortalContainer();
+  const [wrapRef] = useWidgetPortalContainer();
   const anchor = useComboboxAnchor();
   const [inputValue, setInputValue] = useState("");
   const trimmedInput = inputValue.trim();
@@ -247,10 +256,19 @@ export function GenesCombobox({ lm }: { lm: LandmarksModel }) {
             />
           </ComboboxChips>
           {selected.length > 0 ? (
-            <ComboboxClear className="absolute top-1 right-1" />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="absolute top-1 right-1"
+              aria-label="Clear genes"
+              onClick={() => lm.setActiveGenes([])}
+            >
+              <XIcon />
+            </Button>
           ) : null}
         </div>
-        <ComboboxContent container={portalEl} anchor={anchor} className="text-xs">
+        <ComboboxContent anchor={anchor} className="text-xs">
           <ComboboxEmpty className="text-xs">No genes found.</ComboboxEmpty>
           <ComboboxList>
             {(item) => {

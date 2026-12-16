@@ -42,7 +42,6 @@ import {
 import { IconBtn, ToolStack } from "./selection-toolbar";
 import { formatSliderReadout } from "./slider-readout";
 import { TactCapsuleSlider, TactSliderRow } from "./slider-row";
-import { useWidgetPortal } from "./widget-portal-context";
 
 const GAMMA_LOG2 = 2.32;
 
@@ -182,18 +181,31 @@ function ProjectionRow({
     <div className="landmarks-slider-row">
       <Label className="landmarks-slider-caption">Mode</Label>
       <ToggleGroup
-        type="single"
         size="sm"
         spacing={1}
         aria-label={label}
         className="landmarks-adjust__control gap-0.5"
-        value={value}
-        onValueChange={(v) => v && onChange(v as Projection)}
+        value={[value]}
+        onValueChange={(next) => {
+          const picked = next[0];
+          if (picked) onChange(picked as Projection);
+        }}
       >
-        <ToggleGroupItem value="additive" className={cn(chromeHitTextClass, "flex-1")}>
+        <ToggleGroupItem
+          value="additive"
+          role="radio"
+          aria-checked={value === "additive"}
+          className={cn(chromeHitTextClass, "flex-1")}
+        >
           Additive
         </ToggleGroupItem>
-        <ToggleGroupItem value="mip" title="Maximum intensity projection" className={cn(chromeHitTextClass, "flex-1")}>
+        <ToggleGroupItem
+          value="mip"
+          role="radio"
+          aria-checked={value === "mip"}
+          title="Maximum intensity projection"
+          className={cn(chromeHitTextClass, "flex-1")}
+        >
           MIP
         </ToggleGroupItem>
       </ToggleGroup>
@@ -339,7 +351,6 @@ export function InspectToolbar({
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, [layerMenuOpen]);
-  const menuContainer = useWidgetPortal();
   const [heldContrastMax, setHeldContrastMax] = useState<number | null>(null);
   const { bounds, render } = settings;
 
@@ -449,31 +460,26 @@ export function InspectToolbar({
       <div className="landmarks-slider-row">
         <Label className="landmarks-slider-caption">Palette</Label>
         <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label="Palette"
-              className={cn(chromeHitWideClass, "landmarks-adjust__control justify-start gap-2")}
-            >
-              <PaletteSwatch name={render.palette} />
-              <span className="flex-1 truncate text-left text-xs">{render.palette}</span>
-              <ChevronDownIcon aria-hidden className="size-2.5 shrink-0 opacity-70" />
-            </Button>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="Palette"
+                className={cn(chromeHitWideClass, "landmarks-adjust__control justify-start gap-2")}
+              />
+            }
+          >
+            <PaletteSwatch name={render.palette} />
+            <span className="flex-1 truncate text-left text-xs">{render.palette}</span>
+            <ChevronDownIcon aria-hidden className="size-2.5 shrink-0 opacity-70" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
             side="top"
             align="start"
             sideOffset={4}
-            container={menuContainer}
-            collisionBoundary={menuContainer ? [menuContainer] : undefined}
-            collisionPadding={12}
             className={chromeMenuClass}
-            onCloseAutoFocus={(e) => e.preventDefault()}
-            onInteractOutside={(e) => {
-              if ((e.target as Element | null)?.closest?.(".landmarks-layer-panel")) e.preventDefault();
-            }}
           >
             <DropdownMenuRadioGroup
               value={render.palette}
@@ -547,7 +553,7 @@ export function InspectToolbar({
   );
 
   return (
-    <TooltipProvider delayDuration={80} skipDelayDuration={0}>
+    <TooltipProvider delay={80}>
       <div
         className="landmarks__chrome-context"
         data-testid="context-inspect-toolbar"
@@ -559,21 +565,41 @@ export function InspectToolbar({
       >
         <div className={TOOLBAR_CLASS} data-testid="context-toolbar-l1">
           <ToggleGroup
-            type="single"
             size="sm"
             spacing={1}
             aria-label="Camera"
             className="gap-0.5"
-            value={settings.preset ?? ""}
-            onValueChange={(v) => v && patch({ preset: v as ViewPreset })}
+            value={settings.preset ? [settings.preset] : []}
+            onValueChange={(next) => {
+              const picked = next[0];
+              if (picked) patch({ preset: picked as ViewPreset });
+            }}
           >
-            <ToggleGroupItem value="top" aria-label="Top view" className={chromeHitTextClass}>
+            <ToggleGroupItem
+              value="top"
+              role="radio"
+              aria-checked={settings.preset === "top"}
+              aria-label="Top view"
+              className={chromeHitTextClass}
+            >
               Top
             </ToggleGroupItem>
-            <ToggleGroupItem value="iso" aria-label="Oblique view" className={chromeHitTextClass}>
+            <ToggleGroupItem
+              value="iso"
+              role="radio"
+              aria-checked={settings.preset === "iso"}
+              aria-label="Oblique view"
+              className={chromeHitTextClass}
+            >
               Iso
             </ToggleGroupItem>
-            <ToggleGroupItem value="side" aria-label="Side view" className={chromeHitTextClass}>
+            <ToggleGroupItem
+              value="side"
+              role="radio"
+              aria-checked={settings.preset === "side"}
+              aria-label="Side view"
+              className={chromeHitTextClass}
+            >
               Side
             </ToggleGroupItem>
           </ToggleGroup>

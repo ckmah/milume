@@ -1,6 +1,7 @@
 /**
  * Slider rows for scalar and range controls. The track is the neutral ink bar.
  */
+import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { RotateCcwIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,58 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { FIELD_CAPTION } from "./sections";
 import { ChromeTooltip, chromeHitClass } from "./primitives";
 import { decimalStep, formatSliderReadout } from "./slider-readout";
+
+function asSliderNumbers(value: number | readonly number[]): number[] {
+  return typeof value === "number" ? [value] : [...value];
+}
+
+function nameSliderThumbs(host: HTMLElement, labels: string[], valueText: string[]) {
+  const thumbs = host.querySelectorAll<HTMLElement>('[data-slot="slider-thumb"]');
+  thumbs.forEach((thumb, index) => {
+    const label = labels[index];
+    const input = thumb.querySelector("input");
+    if (!label || !input) return;
+    thumb.setAttribute("role", "slider");
+    thumb.tabIndex = 0;
+    thumb.setAttribute("aria-label", label);
+    for (const name of ["aria-valuenow", "aria-valuemin", "aria-valuemax", "aria-orientation"] as const) {
+      const value = input.getAttribute(name);
+      if (value != null) thumb.setAttribute(name, value);
+    }
+    const text = valueText[index];
+    if (text) thumb.setAttribute("aria-valuetext", text);
+    input.setAttribute("aria-hidden", "true");
+    input.removeAttribute("aria-label");
+    if (thumb.dataset.rangeKeys === "1") return;
+    thumb.dataset.rangeKeys = "1";
+    thumb.addEventListener("focus", () => {
+      input.focus({ preventScroll: true });
+    });
+    thumb.addEventListener("keydown", (event) => {
+      if (event.target !== thumb || event.altKey || event.metaKey || event.ctrlKey) return;
+      input.focus({ preventScroll: true });
+      const forwarded = new KeyboardEvent("keydown", {
+        key: event.key,
+        code: event.code,
+        bubbles: true,
+        cancelable: true,
+        shiftKey: event.shiftKey,
+      });
+      input.dispatchEvent(forwarded);
+      if (forwarded.defaultPrevented) event.preventDefault();
+    });
+  });
+}
+
+function zeroFillStyle(value: number, min: number, max: number): CSSProperties {
+  const span = Math.max(max - min, 1e-9);
+  const zeroPct = ((0 - min) / span) * 100;
+  const valuePct = ((value - min) / span) * 100;
+  return {
+    left: `${Math.min(zeroPct, valuePct)}%`,
+    width: `${Math.abs(valuePct - zeroPct)}%`,
+  };
+}
 
 function sliderLabel(caption: React.ReactNode, ariaLabel?: string): string {
   if (typeof caption === "string" && caption.trim()) return caption;
@@ -64,6 +117,12 @@ function SliderRow({
   formatValue?: (value: number) => string;
 }) {
   const readout = formatValue ? formatValue(value) : formatSliderReadout(value, step);
+  const hostRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    nameSliderThumbs(host, [ariaLabel ?? label], [readout]);
+  });
   const bipolar = min < 0 && max > 0;
   const caption = inline ? (
     <span className="landmarks-slider-caption" title={label}>
@@ -73,13 +132,14 @@ function SliderRow({
     <SliderCaption text={label} hint={hint} />
   );
   const control = (
-    <div className="landmarks-slider-control relative w-full">
+    <div ref={hostRef} className="landmarks-slider-control relative w-full">
       {ends && bipolar ? (
         <span className="landmarks-slider-ends" aria-hidden>
           <span>−</span>
           <span>+</span>
         </span>
       ) : null}
+      {bipolar ? <span data-fill="zero" style={zeroFillStyle(value, min, max)} /> : null}
       <Slider
         aria-label={ariaLabel ?? label}
         min={min}
@@ -87,11 +147,7 @@ function SliderRow({
         step={step}
         value={[value]}
         disabled={disabled}
-        fillFrom={bipolar ? 0 : undefined}
-        getAriaValueText={(next) =>
-          formatValue ? formatValue(next) : formatSliderReadout(next, step)
-        }
-        onValueChange={(next) => onChange(next[0] ?? value)}
+        onValueChange={(next) => onChange(asSliderNumbers(next)[0] ?? value)}
       />
     </div>
   );
@@ -156,23 +212,33 @@ function RangeRow({
   readout: React.ReactNode;
   className?: string;
 }) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const thumbLabel = ariaLabel ?? label;
+  useLayoutEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    nameSliderThumbs(
+      host,
+      [`${thumbLabel}, minimum`, `${thumbLabel}, maximum`],
+      [formatSliderReadout(value[0], step), formatSliderReadout(value[1], step)],
+    );
+  });
   const caption = (
     <span className="landmarks-slider-caption" title={inline ? label : undefined}>
       {label}
     </span>
   );
   const control = (
-    <div className="landmarks-slider-control w-full">
+    <div ref={hostRef} className="landmarks-slider-control w-full">
       <Slider
         min={min}
         max={max}
         step={step}
         value={value}
-        minStepsBetweenThumbs={0}
-        getAriaValueText={(next) => formatSliderReadout(next, step)}
-        thumbLabel={(index) => `${ariaLabel ?? label}, ${index === 0 ? "minimum" : "maximum"}`}
-        onValueChange={onValueChange}
-        onValueCommit={onValueCommit}
+        onValueChange={(next) => onValueChange(asSliderNumbers(next))}
+        onValueCommitted={
+          onValueCommit ? (next) => onValueCommit(asSliderNumbers(next)) : undefined
+        }
         aria-label={ariaLabel ?? label}
       />
     </div>

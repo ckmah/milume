@@ -2,7 +2,7 @@ import { ChevronRightIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { GroupChevron } from "@/components/ui/group-rise";
+import { GroupChevron } from "./motion/group-rise";
 import { cn } from "@/lib/utils";
 
 import { chromeHitClass, PanelRow } from "./primitives";

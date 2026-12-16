@@ -35,7 +35,7 @@ export function toInspectLoad(load: InspectLoad["state"], loadError: string): In
 
 export function InspectPill(p: InspectPillProps) {
   return (
-    <TooltipProvider delayDuration={80} skipDelayDuration={0}>
+    <TooltipProvider delay={80}>
       <div
         className={cn(TOOLBAR_CLASS, "landmarks__inspect-pill")}
         role="toolbar"

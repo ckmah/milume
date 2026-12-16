@@ -44,7 +44,7 @@ export function WidgetStage({
         )}
         style={{ background: "var(--background)" }}
       >
-        <TooltipProvider delayDuration={0}>{children}</TooltipProvider>
+        <TooltipProvider delay={0}>{children}</TooltipProvider>
       </div>
     </WidgetPortalContext.Provider>
   );

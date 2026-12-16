@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Rise } from "@/components/ui/rise";
+import { Rise } from "./motion/rise";
 
 import type { EngineHandle } from "../engine";
 import type { LandmarksModel } from "../use-landmarks-model";

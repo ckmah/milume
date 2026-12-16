@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Rise } from "@/components/ui/rise";
+import { Rise } from "./motion/rise";
 import {
   CircleMinusIcon,
   CopyPlusIcon,

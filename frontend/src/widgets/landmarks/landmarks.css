@@ -1412,6 +1412,20 @@ body.landmarks-pseudospace-dragging * {
   box-shadow: none;
 }
 
+.landmarks-slider-control [data-fill="zero"] {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  height: 1px;
+  transform: translateY(-50%);
+  background: var(--lm-slider-fill);
+  pointer-events: none;
+}
+
+.landmarks-slider-control:has([data-fill="zero"]) [data-slot="slider-range"] {
+  opacity: 0;
+}
+
 .landmarks-slider-control [data-slot="slider-thumb"],
 .landmarks-slider-control .landmarks-slider-thumb-mark {
   width: var(--lm-slider-thumb-w);
