@@ -1,32 +1,57 @@
 /*
- * Shadcn theme variables for the widget and portaled popups.
- * Portals are not descendants of .milume-widget, so both roots set the same names.
- * Dark selectors follow the notebook signals in resolveNotebookDark
- * (marimo .dark / .dark-theme, Jupyter data-theme / data-mode, Zensical slate).
- * Values are the existing palette. No new colors.
+ * Shadcn tokens for .milume-widget and [data-milume-portal].
+ * Marimo themes set these same names on :root. Copy them to --milume-host-*
+ * on :root and :host first. A var(--background) on the widget would cycle
+ * and ignore the host. Jupyter uses different names, so it is the next fallback.
+ * The last fallback is the widget's own color. The harness sets neither host
+ * variable, so that color is what renders.
+ * Dark selectors follow resolveNotebookDark.
  */
+:root,
+:host {
+  --milume-host-radius: var(--radius);
+  --milume-host-background: var(--background);
+  --milume-host-foreground: var(--foreground);
+  --milume-host-card: var(--card);
+  --milume-host-card-foreground: var(--card-foreground);
+  --milume-host-popover: var(--popover);
+  --milume-host-popover-foreground: var(--popover-foreground);
+  --milume-host-primary: var(--primary);
+  --milume-host-primary-foreground: var(--primary-foreground);
+  --milume-host-secondary: var(--secondary);
+  --milume-host-secondary-foreground: var(--secondary-foreground);
+  --milume-host-muted: var(--muted);
+  --milume-host-muted-foreground: var(--muted-foreground);
+  --milume-host-accent: var(--accent);
+  --milume-host-accent-foreground: var(--accent-foreground);
+  --milume-host-destructive: var(--destructive);
+  --milume-host-border: var(--border);
+  --milume-host-input: var(--input);
+  --milume-host-ring: var(--ring);
+}
+
 .milume-widget,
 [data-milume-portal] {
-  --radius: 0.35rem;
+  --radius: var(--milume-host-radius, var(--jp-border-radius, 0.35rem));
   /* Soft grey canvas. Floats (card/muted) stay lighter for contrast. */
-  --background: #e8e8e8;
-  --foreground: #111111;
-  --card: #f5f5f5;
-  --card-foreground: #111111;
-  --popover: #f7f7f7;
-  --popover-foreground: #111111;
-  --primary: #171717;
-  --primary-foreground: #ffffff;
-  --secondary: #ececec;
-  --secondary-foreground: #171717;
-  --muted: #dedede;
-  --muted-foreground: #666666;
-  --accent: #e4e4e4;
-  --accent-foreground: #171717;
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: #d4d4d4;
-  --input: #d4d4d4;
-  --ring: #a3a3a3;
+  --background: var(--milume-host-background, var(--jp-layout-color0, #e8e8e8));
+  --foreground: var(--milume-host-foreground, var(--jp-ui-font-color0, #111111));
+  --card: var(--milume-host-card, var(--jp-layout-color1, #f5f5f5));
+  --card-foreground: var(--milume-host-card-foreground, var(--jp-ui-font-color1, #111111));
+  --popover: var(--milume-host-popover, var(--jp-layout-color2, #f7f7f7));
+  --popover-foreground: var(--milume-host-popover-foreground, var(--jp-ui-font-color1, #111111));
+  --primary: var(--milume-host-primary, var(--jp-brand-color1, #171717));
+  --primary-foreground: var(--milume-host-primary-foreground, var(--jp-ui-inverse-font-color0, #ffffff));
+  --secondary: var(--milume-host-secondary, var(--jp-layout-color2, #ececec));
+  --secondary-foreground: var(--milume-host-secondary-foreground, var(--jp-ui-font-color1, #171717));
+  --muted: var(--milume-host-muted, var(--jp-layout-color2, #dedede));
+  --muted-foreground: var(--milume-host-muted-foreground, var(--jp-ui-font-color2, #666666));
+  --accent: var(--milume-host-accent, var(--jp-layout-color3, #e4e4e4));
+  --accent-foreground: var(--milume-host-accent-foreground, var(--jp-ui-font-color1, #171717));
+  --destructive: var(--milume-host-destructive, var(--jp-error-color1, oklch(0.577 0.245 27.325)));
+  --border: var(--milume-host-border, var(--jp-border-color1, #d4d4d4));
+  --input: var(--milume-host-input, var(--jp-input-background, #d4d4d4));
+  --ring: var(--milume-host-ring, var(--jp-brand-color1, #a3a3a3));
   color: var(--foreground);
 }
 
@@ -48,22 +73,22 @@
 [data-theme="dark"] [data-milume-portal],
 [data-mode="dark"] [data-milume-portal],
 [data-md-color-scheme="slate"] [data-milume-portal] {
-  --background: #141414;
-  --foreground: #ffffff;
-  --card: #1c1c1c;
-  --card-foreground: #ffffff;
-  --popover: #222222;
-  --popover-foreground: #ffffff;
-  --primary: #ffffff;
-  --primary-foreground: #111111;
-  --secondary: #1c1c1c;
-  --secondary-foreground: #ffffff;
-  --muted: #242424;
-  --muted-foreground: #999999;
-  --accent: #2a2a2a;
-  --accent-foreground: #ffffff;
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: rgb(255 255 255 / 12%);
-  --input: rgb(255 255 255 / 14%);
-  --ring: #666666;
+  --background: var(--milume-host-background, var(--jp-layout-color0, #141414));
+  --foreground: var(--milume-host-foreground, var(--jp-ui-font-color0, #ffffff));
+  --card: var(--milume-host-card, var(--jp-layout-color1, #1c1c1c));
+  --card-foreground: var(--milume-host-card-foreground, var(--jp-ui-font-color1, #ffffff));
+  --popover: var(--milume-host-popover, var(--jp-layout-color2, #222222));
+  --popover-foreground: var(--milume-host-popover-foreground, var(--jp-ui-font-color1, #ffffff));
+  --primary: var(--milume-host-primary, var(--jp-brand-color1, #ffffff));
+  --primary-foreground: var(--milume-host-primary-foreground, var(--jp-ui-inverse-font-color0, #111111));
+  --secondary: var(--milume-host-secondary, var(--jp-layout-color2, #1c1c1c));
+  --secondary-foreground: var(--milume-host-secondary-foreground, var(--jp-ui-font-color1, #ffffff));
+  --muted: var(--milume-host-muted, var(--jp-layout-color2, #242424));
+  --muted-foreground: var(--milume-host-muted-foreground, var(--jp-ui-font-color2, #999999));
+  --accent: var(--milume-host-accent, var(--jp-layout-color3, #2a2a2a));
+  --accent-foreground: var(--milume-host-accent-foreground, var(--jp-ui-font-color1, #ffffff));
+  --destructive: var(--milume-host-destructive, var(--jp-error-color1, oklch(0.704 0.191 22.216)));
+  --border: var(--milume-host-border, var(--jp-border-color1, rgb(255 255 255 / 12%)));
+  --input: var(--milume-host-input, var(--jp-input-background, rgb(255 255 255 / 14%)));
+  --ring: var(--milume-host-ring, var(--jp-brand-color1, #666666));
 }

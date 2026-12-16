@@ -129,4 +129,29 @@ test.describe("widget CSS does not leak onto the notebook page", () => {
     expect(background).toBe("#141414");
     expect(portalBackground).toBe("#141414");
   });
+
+  test("a host theme variable replaces the widget fallback", { tag: "@isolated" }, async ({ page }) => {
+    await page.goto("/host-leak.html");
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty("--jp-layout-color0", "#123456");
+    });
+    await mountWidget(page);
+    const read = () =>
+      page.evaluate(() => {
+        const value = (sel: string) =>
+          getComputedStyle(document.querySelector(sel)!).getPropertyValue("--background").trim();
+        return {
+          widget: value("#widget-slot .milume-widget"),
+          portal: value("#portal-probe"),
+        };
+      });
+    expect(await read()).toEqual({ widget: "#123456", portal: "#123456" });
+
+    await page.evaluate(() => {
+      document.documentElement.style.removeProperty("--jp-layout-color0");
+      document.documentElement.setAttribute("data-theme", "dark");
+      document.documentElement.style.setProperty("--background", "#abcdef");
+    });
+    expect(await read()).toEqual({ widget: "#abcdef", portal: "#abcdef" });
+  });
 });
