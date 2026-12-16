@@ -1,0 +1,194 @@
+/**
+ * Prefix tailwindcss/preflight.css so it matches only under .milume-widget
+ * and [data-milume-portal]. :where() keeps the original specificity.
+ *
+ *   node frontend/scripts/scope-preflight.mjs
+ *   node frontend/scripts/scope-preflight.mjs --check
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const frontend = join(dirname(fileURLToPath(import.meta.url)), "..");
+const sourcePath = join(frontend, "node_modules/tailwindcss/preflight.css");
+const outPath = join(frontend, "src/styles/preflight-scoped.css");
+const ROOT = ":where(.milume-widget, [data-milume-portal])";
+
+function splitSelectors(selector) {
+  const parts = [];
+  let current = "";
+  let depth = 0;
+  let quote = null;
+  for (let i = 0; i < selector.length; i += 1) {
+    const ch = selector[i];
+    if (quote) {
+      current += ch;
+      if (ch === "\\") {
+        current += selector[i + 1] ?? "";
+        i += 1;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if (ch === "(") depth += 1;
+    if (ch === ")") depth -= 1;
+    if (ch === "," && depth === 0) {
+      parts.push(current.trim());
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  if (current.trim()) parts.push(current.trim());
+  return parts;
+}
+
+function scopeOne(sel) {
+  if (sel === "html" || sel === ":host") return ROOT;
+  if (sel === "*" || sel.startsWith("*")) return `${ROOT},\n${ROOT} ${sel}`;
+  if (sel.startsWith(":") || sel.startsWith("[")) return `${ROOT}${sel},\n${ROOT} ${sel}`;
+  return `${ROOT} ${sel}`;
+}
+
+function scopeList(prelude) {
+  const parts = splitSelectors(prelude);
+  if (parts.every((part) => part === "html" || part === ":host")) return ROOT;
+  return parts.map(scopeOne).join(",\n");
+}
+
+function transformBlock(css) {
+  let out = "";
+  let i = 0;
+  while (i < css.length) {
+    if (css.startsWith("/*", i)) {
+      const end = css.indexOf("*/", i + 2);
+      if (end < 0) throw new Error("unterminated comment in preflight.css");
+      out += css.slice(i, end + 2);
+      i = end + 2;
+      continue;
+    }
+    if (/\s/.test(css[i])) {
+      out += css[i];
+      i += 1;
+      continue;
+    }
+
+    let prelude = "";
+    let depth = 0;
+    let quote = null;
+    while (i < css.length) {
+      const ch = css[i];
+      if (quote) {
+        prelude += ch;
+        if (ch === "\\") {
+          prelude += css[i + 1] ?? "";
+          i += 2;
+          continue;
+        }
+        if (ch === quote) quote = null;
+        i += 1;
+        continue;
+      }
+      if (ch === "'" || ch === '"') {
+        quote = ch;
+        prelude += ch;
+        i += 1;
+        continue;
+      }
+      if (ch === "(") depth += 1;
+      if (ch === ")") depth -= 1;
+      if ((ch === "{" || ch === ";") && depth === 0) break;
+      prelude += ch;
+      i += 1;
+    }
+
+    if (css[i] === ";") {
+      out += `${prelude};`;
+      i += 1;
+      continue;
+    }
+    if (css[i] !== "{") {
+      out += prelude;
+      break;
+    }
+
+    i += 1;
+    let body = "";
+    let brace = 1;
+    quote = null;
+    while (i < css.length && brace > 0) {
+      if (!quote && css.startsWith("/*", i)) {
+        const end = css.indexOf("*/", i + 2);
+        if (end < 0) throw new Error("unterminated comment in preflight.css");
+        body += css.slice(i, end + 2);
+        i = end + 2;
+        continue;
+      }
+      const ch = css[i];
+      if (quote) {
+        body += ch;
+        if (ch === "\\") {
+          body += css[i + 1] ?? "";
+          i += 2;
+          continue;
+        }
+        if (ch === quote) quote = null;
+        i += 1;
+        continue;
+      }
+      if (ch === "'" || ch === '"') {
+        quote = ch;
+        body += ch;
+        i += 1;
+        continue;
+      }
+      if (ch === "{") brace += 1;
+      if (ch === "}") {
+        brace -= 1;
+        if (brace === 0) {
+          i += 1;
+          break;
+        }
+      }
+      body += ch;
+      i += 1;
+    }
+
+    const trimmed = prelude.trim();
+    if (trimmed.startsWith("@")) {
+      const name = trimmed.split(/[\s(]/)[0];
+      const inner = name === "@media" || name === "@supports" || name === "@layer" ? transformBlock(body) : body;
+      out += `${trimmed} {${inner}}`;
+    } else if (splitSelectors(trimmed).every((part) => part === "html" || part === ":host")) {
+      // :host keeps the preflight font inside a shadow root (molab). The light-DOM
+      // widget inherits the notebook font, which is what unlayered body { font-family }
+      // already did when preflight targeted html.
+      out += `:host,\n${ROOT} {${body}}`;
+      out += `\n\n${ROOT} {\n  font-family: inherit;\n}`;
+    } else {
+      out += `${scopeList(trimmed)} {${body}}`;
+    }
+  }
+  return out;
+}
+
+const source = readFileSync(sourcePath, "utf8");
+const generated = `/* Generated by frontend/scripts/scope-preflight.mjs from tailwindcss/preflight.css. */\n@layer base {\n${transformBlock(source)}\n}\n`;
+
+if (process.argv.includes("--check")) {
+  const current = readFileSync(outPath, "utf8");
+  if (current !== generated) {
+    console.error("preflight-scoped.css is stale. Run: node frontend/scripts/scope-preflight.mjs");
+    process.exit(1);
+  }
+  console.log("preflight-scoped.css matches tailwindcss/preflight.css");
+} else {
+  writeFileSync(outPath, generated);
+  console.log(`wrote ${outPath}`);
+}
