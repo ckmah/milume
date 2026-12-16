@@ -37,8 +37,8 @@ test("an extra or missing file fails", () => {
     "button.tsx": "export {}\n",
     "extra.tsx": "export {}\n",
   });
-  assert.deepEqual(compareRegistries(live, generated), ["extra file extra.tsx"]);
+  assert.deepEqual(compareRegistries(live, generated), ["missing extra.tsx"]);
   const missing = tree(join(root, "missing"), {});
-  assert.deepEqual(compareRegistries(live, missing), ["missing file button.tsx"]);
+  assert.deepEqual(compareRegistries(live, missing), ["not in registry button.tsx"]);
   rmSync(root, { recursive: true, force: true });
 });

@@ -15,12 +15,6 @@ const guarded = [
   "src/styles/tokens.css",
 ];
 
-export function registrySource(source) {
-  const withoutReact = source.replace(/^import \* as React from ["']react["'];?\r?\n/m, "");
-  if (withoutReact !== source && !/\bReact\b/.test(withoutReact)) return withoutReact;
-  return source;
-}
-
 function fileNames(dir) {
   return readdirSync(dir)
     .filter((name) => statSync(join(dir, name)).isFile())
@@ -32,14 +26,14 @@ export function compareRegistries(liveDir, generatedDir) {
   const generated = new Set(fileNames(generatedDir));
   const errors = [];
   for (const name of generated) {
-    if (!live.has(name)) errors.push(`extra file ${name}`);
+    if (!live.has(name)) errors.push(`missing ${name}`);
   }
   for (const name of live) {
-    if (!generated.has(name)) errors.push(`missing file ${name}`);
+    if (!generated.has(name)) errors.push(`not in registry ${name}`);
   }
   for (const name of live) {
     if (!generated.has(name)) continue;
-    const want = registrySource(readFileSync(join(generatedDir, name), "utf8"));
+    const want = readFileSync(join(generatedDir, name), "utf8");
     const got = readFileSync(join(liveDir, name), "utf8");
     if (want !== got) errors.push(`differs ${name}`);
   }

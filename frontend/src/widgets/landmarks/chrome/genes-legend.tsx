@@ -262,6 +262,7 @@ export function GenesCombobox({ lm }: { lm: LandmarksModel }) {
               size="icon-xs"
               className="absolute top-1 right-1"
               aria-label="Clear genes"
+              data-slot="combobox-clear"
               onClick={() => lm.setActiveGenes([])}
             >
               <XIcon />
