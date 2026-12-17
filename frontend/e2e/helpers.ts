@@ -15,6 +15,7 @@ export async function waitForEngine(page: Page, settleMs = 400) {
   });
   // Let deck.gl finish a couple frames after first paint.
   await page.waitForTimeout(settleMs);
+  await revealLandmarkChrome(page);
 }
 
 export async function getZoom(page: Page) {
@@ -326,6 +327,13 @@ export async function growLandmarksFromZeroHeight(page: Page, openHeightPx = 560
   await page.evaluate(() => (window as any).__landmarksEngine?.resize?.());
 }
 
+/** Hover the shell so the rail and panel are shown. Rest tests move the pointer away. */
+export async function revealLandmarkChrome(page: Page) {
+  const shell = page.locator(".landmarks-shell").first();
+  if ((await shell.count()) === 0) return;
+  await shell.hover({ position: { x: 12, y: 24 } }).catch(() => undefined);
+}
+
 export async function bootLandmarksHarness(page: Page) {
   const isWarm = await page
     .evaluate(() => typeof (window as any).__harnessReset === "function")
@@ -335,6 +343,7 @@ export async function bootLandmarksHarness(page: Page) {
     await page.evaluate(() => (window as any).__harnessReset());
     await waitForEngine(page, 150);
     await stabilizeUi(page);
+    await revealLandmarkChrome(page);
     return;
   }
   await page.addInitScript(() => {
@@ -343,6 +352,7 @@ export async function bootLandmarksHarness(page: Page) {
   await page.goto("/", { waitUntil: "networkidle" });
   await waitForEngine(page);
   await stabilizeUi(page);
+  await revealLandmarkChrome(page);
 }
 
 /**
@@ -358,11 +368,13 @@ export async function bootLandmarksVolumeHarness(page: Page, query = "") {
     await page.evaluate((q) => (window as any).__harnessReset(q), query);
     await waitForEngine(page, 150);
     await stabilizeUi(page);
+    await revealLandmarkChrome(page);
     return;
   }
   await page.goto(query ? `/?${query}` : "/", { waitUntil: "networkidle" });
   await waitForEngine(page);
   await stabilizeUi(page);
+  await revealLandmarkChrome(page);
 }
 
 export async function toyInspectBox(page: Page) {

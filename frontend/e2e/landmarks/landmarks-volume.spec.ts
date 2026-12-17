@@ -62,6 +62,7 @@ async function openSelectionsDock(page: Page) {
   if ((await left.getAttribute("data-collapsed")) === "true") {
     await page.getByRole("button", { name: "Show left panel" }).click();
   }
+  await page.getByRole("tab", { name: "Layers", exact: true }).click();
   await expect(left).toHaveAttribute("data-collapsed", "false");
 }
 /** The Landmarks panel's row for landmark `index`. */
@@ -1828,45 +1829,39 @@ test.describe("Landmarks inspect cube", () => {
     await expect(inspectPill(page)).toHaveCount(0);
   });
 
-  test("Inspect hides both side panels; leaving restores them as they were", async ({ page }) => {
-    const left = page.locator(".landmarks__chrome-dock--left");
-    const right = page.locator(".landmarks__chrome-dock--right");
-    await expect(left).toHaveAttribute("data-collapsed", "false");
-    await expect(right).toHaveAttribute("data-collapsed", "false");
+  test("Inspect keeps the pinned panel and selects the Inspect tab", async ({ page }) => {
+    const panel = page.locator("[data-shell-panel]");
+    await expect(panel).toHaveAttribute("data-collapsed", "false");
+    await expect(panel).toHaveAttribute("data-tab", "layers");
 
     await page.getByRole("radio", { name: "Inspect", exact: true }).click();
-    await expect(left).toHaveAttribute("data-collapsed", "true");
-    await expect(right).toHaveAttribute("data-collapsed", "true");
-    // Peek tabs stay, so either panel can come back mid-Inspect.
-    await expect(page.getByRole("button", { name: "Show left panel" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Show right panel" })).toBeVisible();
+    await expect(panel).toHaveAttribute("data-collapsed", "false");
+    await expect(panel).toHaveAttribute("data-tab", "inspect");
+    await expect(page.getByRole("button", { name: "Show left panel" })).toHaveCount(0);
 
     await inspectPill(page).getByRole("button", { name: "Exit Inspect" }).click();
-    await expect(left).toHaveAttribute("data-collapsed", "false");
-    await expect(right).toHaveAttribute("data-collapsed", "false");
+    await expect(panel).toHaveAttribute("data-tab", "layers");
+    await expect(panel).toHaveAttribute("data-collapsed", "false");
 
-    // A panel reopened during Inspect stays open until Inspect ends; leaving
-    // restores the pre-Inspect state (right was collapsed before).
-    await page.getByRole("button", { name: "Collapse right panel" }).click();
-    await expect(right).toHaveAttribute("data-collapsed", "true");
+    await page.getByTestId("shell-panel-toggle").click();
+    await expect(panel).toHaveAttribute("data-collapsed", "true");
     await page.getByRole("radio", { name: "Inspect", exact: true }).click();
-    await expect(left).toHaveAttribute("data-collapsed", "true");
+    await expect(panel).toHaveAttribute("data-collapsed", "true");
     await page.getByRole("button", { name: "Show left panel" }).click();
-    await expect(left).toHaveAttribute("data-collapsed", "false");
-    // With no cube open, Esc leaves Inspect (here with focus on the peek tab).
+    await expect(panel).toHaveAttribute("data-collapsed", "false");
     await page.keyboard.press("Escape");
     await expect(inspectPill(page)).toHaveCount(0);
     await page.getByRole("radio", { name: "Move", exact: true }).click();
     await expect.poll(() => getModel(page, "mode")).toBe("move");
-    await expect(left).toHaveAttribute("data-collapsed", "false");
-    await expect(right).toHaveAttribute("data-collapsed", "true");
+    await expect(panel).toHaveAttribute("data-collapsed", "false");
   });
 
   test("peek tabs and docks float over the open cube; focusing a category there recolours it", async ({ page }) => {
     await openCubeAtCentre(page, { at: [130, 170] });
     const view = cubeWindow(page).locator(".volume-cube__view");
     const right = page.locator(".landmarks__chrome-dock--right");
-    await expect(right).toHaveAttribute("data-collapsed", "true");
+    await expect(right).toHaveAttribute("data-collapsed", "false");
+    await page.getByRole("tab", { name: "Explore", exact: true }).click();
     // The first frames composite the cell meshes. `data-refining` flips false
     // while that composite still owns the page, so `elementFromPoint` can return
     // no sample for the whole poll. Settle first, then hit-test.
@@ -1903,8 +1898,6 @@ test.describe("Landmarks inspect cube", () => {
     ];
     await receivesClick(actions[0]!);
     await receivesClick(actions[1]!);
-    await receivesClick(page.getByRole("button", { name: "Show left panel" }));
-    await page.getByRole("button", { name: "Show right panel" }).click();
     await expect(right).toHaveAttribute("data-collapsed", "false");
     await expect(cubeWindow(page)).toBeVisible();
     // The expanded dock is the top hit over the cube, and the pill's actions stay reachable.
@@ -1957,13 +1950,15 @@ test.describe("Landmarks inspect cube", () => {
     const view = cubeWindow(page).locator(".volume-cube__view");
     const right = page.locator(".landmarks__chrome-dock--right");
     if ((await right.getAttribute("data-collapsed")) === "true") {
-      await page.getByRole("button", { name: "Show right panel" }).click();
+      await page.getByRole("button", { name: "Show left panel" }).click();
     }
+    await page.getByRole("tab", { name: "Info", exact: true }).click();
+    await expect(right.getByTestId("info-chart-well")).toContainText("Pick a gene to color cells");
+    await page.getByRole("tab", { name: "Explore", exact: true }).click();
     await expect(right).toHaveAttribute("data-collapsed", "false");
     await right.getByRole("tab", { name: "genes" }).click();
     // Genes with nothing picked clear color (#404), so cells are instances until a gene is chosen.
     await expect(view).toHaveAttribute("data-coloring", "instances");
-    await expect(right.getByTestId("info-chart-well")).toContainText("Pick a gene to color cells");
 
     const genePicker = page.getByTestId("explore-color-controls").getByPlaceholder("Select genes");
     await genePicker.click();

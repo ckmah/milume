@@ -185,7 +185,7 @@ export async function openLayersPanelWithCubeOpen(page: Page) {
   if ((await left.getAttribute("data-collapsed")) === "true") {
     await page.getByRole("button", { name: "Show left panel" }).click();
   }
-  await page.keyboard.press("[");
+  await page.getByRole("tab", { name: "Layers", exact: true }).click();
   const layers = page.getByTestId("panel-section-layers");
   if (await layers.getByRole("button", { name: "Expand Layers" }).count()) {
     await layers.click({ force: true });

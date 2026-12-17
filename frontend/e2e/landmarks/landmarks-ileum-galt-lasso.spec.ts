@@ -79,8 +79,9 @@ test.describe("ileum GALT lasso composition", { tag: "@isolated" }, () => {
     await galtLassoViaModel(page);
     const right = page.locator(".landmarks__chrome-dock--right");
     if ((await right.getAttribute("data-collapsed")) === "true") {
-      await page.getByRole("button", { name: "Show right panel" }).click();
+      await page.getByRole("button", { name: "Show left panel" }).click();
     }
+    await page.getByRole("tab", { name: "Info", exact: true }).click();
     const well = right.getByTestId("info-chart-well");
     await expect(well).not.toContainText("No category counts in this scope.");
     await expect(

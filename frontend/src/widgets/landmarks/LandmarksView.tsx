@@ -28,13 +28,12 @@ import {
   InspectPreview,
   InspectToolbar,
   InspectNoVolumePill,
-  PanelCollapseButton,
-  PanelPeekTab,
   PlotLoadIndicator,
   DepthRail,
 } from "./chrome";
+import { InfoPanel } from "./chrome/info-panel";
+import { LandmarkShell, type ShellTab } from "./chrome/shell";
 import type { ChipSnapshot } from "./chrome/cube-snapshots";
-import { FLOAT_PANEL } from "./chrome/sections";
 import { WidgetPortalContext } from "./chrome/widget-portal-context";
 import { cubeCellColoring } from "./cube-highlight";
 import { INSPECT_WINDOW_UM, mountEngine, type EngineHandle } from "./engine";
@@ -108,7 +107,9 @@ export function LandmarksView({
   const [narrow, setNarrow] = useState(false);
   const [grouping, setGrouping] = useState(false);
   const [pseudospaceOrder, setPseudospaceOrder] = useState<string[]>([]);
-  const [collapsed, setCollapsed] = useState({ left: false, right: false });
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [shellTab, setShellTab] = useState<ShellTab>("layers");
+  const tabBeforeInspect = useRef<ShellTab>("layers");
   const [minimise, setMinimise] = useState(false);
   const [rightCardExpanded, setRightCardExpanded] = useState(false);
   const savedHeightRef = useRef<number | null>(null);
@@ -212,20 +213,16 @@ export function LandmarksView({
     return engine.subscribeLandmarks(read);
   }, [engine, hasVolume]);
 
-  // Inspect clears the map: both docks collapse on entry (peek tabs stay, so
-  // either can be reopened), and leaving restores the docks as they were.
-  // Client-local, like the rest of the collapse state.
-  const collapsedRef = useRef(collapsed);
-  collapsedRef.current = collapsed;
-  const preInspectRef = useRef<typeof collapsed | null>(null);
+  // Inspect is a panel tab. The panel stays pinned. Leaving restores the tab.
   useEffect(() => {
     if (inspecting) {
-      preInspectRef.current = collapsedRef.current;
-      setCollapsed({ left: true, right: true });
-    } else if (preInspectRef.current) {
-      setCollapsed(preInspectRef.current);
-      preInspectRef.current = null;
+      setShellTab((current) => {
+        if (current !== "inspect") tabBeforeInspect.current = current;
+        return "inspect";
+      });
+      return;
     }
+    setShellTab(tabBeforeInspect.current);
   }, [inspecting]);
 
   useEffect(() => {
@@ -297,8 +294,7 @@ export function LandmarksView({
     return () => ro.disconnect();
   }, []);
 
-  // "[" / "]" toggle the left / right dock's collapsed state. Ignore key
-  // events aimed at text entry so shortcuts don't fire while typing.
+  // "[" / "]" toggle the pinned panel. Ignore key events aimed at text entry.
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
@@ -320,8 +316,7 @@ export function LandmarksView({
 
       if (e.key !== "[" && e.key !== "]") return;
       e.preventDefault();
-      const side = e.key === "[" ? "left" : "right";
-      setCollapsed((c) => ({ ...c, [side]: !c[side] }));
+      setPanelOpen((open) => !open);
     };
     el.addEventListener("keydown", onKeyDown);
     return () => el.removeEventListener("keydown", onKeyDown);
@@ -416,101 +411,122 @@ export function LandmarksView({
         className="landmarks__body"
         style={isFullscreen ? undefined : { height: shellHeight }}
       >
-        <div className="landmarks__figure">
-          <div className="landmarks__main landmarks__main--plot relative">
-            <div
-              ref={plotHostRef}
-              className="landmarks__plot-host relative min-h-0 flex-1 w-full h-full"
-            />
-            <PlotLoadIndicator bootstrap={plotBootstrap} />
-            <CanvasRulers lm={lm} engine={engine} />
-          </div>
-        </div>
-        {isFullscreen ? null : (
-          <button
-            type="button"
-            className="landmarks__resize"
-            aria-label="Resize height"
-            title="Resize height"
-            onPointerDown={onResizePointerDown}
-          />
-        )}
-      </div>
-      <div className="landmarks__chrome">
-        <div className="landmarks__chrome-top-row">
-          <div
-            className="landmarks__chrome-tools-slot"
-            onMouseDown={(e) => e.stopPropagation()}
-            onWheel={(e) => e.stopPropagation()}
-          >
-            {/* One slot: the Inspect pill swaps in for the tool pill (both stack while one leaves). */}
-            <div className="landmarks__chrome-tools">
-              <Rise ref={toolPillRef} show={!inspecting} inert={inspecting}>
-                <Topbar
-                  modes={ALL_MODES}
-                  mode={lm.mode}
-                  onMode={(mode) => lm.setMode(mode)}
-                  fullscreen={isFullscreen}
-                  onToggleFullscreen={() => {
-                    toggle();
-                  }}
-                  onZoomIn={() => engineRef.current?.zoomBy(1)}
-                  onZoomOut={() => engineRef.current?.zoomBy(-1)}
-                  onReset={() => engineRef.current?.resetZoom()}
+        <LandmarkShell
+          open={panelOpen}
+          onOpenChange={setPanelOpen}
+          tab={shellTab}
+          onTabChange={setShellTab}
+          minimiseChip={minimise && !rightCardExpanded}
+          rail={
+            <>
+              <div
+                className="landmarks__chrome-tools"
+                onMouseDown={(e) => e.stopPropagation()}
+                onWheel={(e) => e.stopPropagation()}
+              >
+                <Rise ref={toolPillRef} show={!inspecting} inert={inspecting}>
+                  <Topbar
+                    modes={ALL_MODES}
+                    mode={lm.mode}
+                    onMode={(mode) => lm.setMode(mode)}
+                    fullscreen={isFullscreen}
+                    onToggleFullscreen={() => {
+                      toggle();
+                    }}
+                    onZoomIn={() => engineRef.current?.zoomBy(1)}
+                    onZoomOut={() => engineRef.current?.zoomBy(-1)}
+                    onReset={() => engineRef.current?.resetZoom()}
+                  />
+                </Rise>
+                <Rise ref={inspectPillRef} show={inspecting} inert={!inspecting}>
+                  <InspectPill
+                    open={cubeOpen}
+                    sizeUm={lm.inspect_size_um || INSPECT_WINDOW_UM}
+                    load={toInspectLoad(cube.load, cube.loadError)}
+                    saved={isWindowSaved(lm)}
+                    canSave={lm.inspect_cx != null && lm.inspect_cy != null}
+                    fullscreen={isFullscreen}
+                    onExit={inspectCube.exitInspect}
+                    onSave={inspectCube.save}
+                    onToggleFullscreen={() => {
+                      toggle();
+                    }}
+                    onZoomIn={() => engineRef.current?.zoomBy(1)}
+                    onZoomOut={() => engineRef.current?.zoomBy(-1)}
+                    onResetZoom={() => engineRef.current?.resetZoom()}
+                  />
+                </Rise>
+              </div>
+              {inspecting ? null : <SelectionToolbar lm={lm} engine={engine} />}
+              <div
+                className="landmarks__chrome-view"
+                onMouseDown={(e) => e.stopPropagation()}
+                onWheel={(e) => e.stopPropagation()}
+              >
+                <ViewCta
+                  lm={lm}
+                  minimise={minimise}
+                  onToggleMinimise={() => setMinimise((m) => !m)}
                 />
-              </Rise>
-              <Rise ref={inspectPillRef} show={inspecting} inert={!inspecting}>
-                <InspectPill
-                  open={cubeOpen}
-                  sizeUm={lm.inspect_size_um || INSPECT_WINDOW_UM}
-                  load={toInspectLoad(cube.load, cube.loadError)}
-                  saved={isWindowSaved(lm)}
-                  canSave={lm.inspect_cx != null && lm.inspect_cy != null}
-                  fullscreen={isFullscreen}
-                  onExit={inspectCube.exitInspect}
-                  onSave={inspectCube.save}
-                  onToggleFullscreen={() => {
-                    toggle();
-                  }}
-                  onZoomIn={() => engineRef.current?.zoomBy(1)}
-                  onZoomOut={() => engineRef.current?.zoomBy(-1)}
-                  onResetZoom={() => engineRef.current?.resetZoom()}
-                />
-              </Rise>
-            </div>
-          </div>
-
-          <div
-            className="landmarks__chrome-view"
-            onMouseDown={(e) => e.stopPropagation()}
-            onWheel={(e) => e.stopPropagation()}
-          >
-            <ViewCta
+              </div>
+            </>
+          }
+          layers={
+            <LayersPanel
               lm={lm}
+              engine={engine}
+              snapshots={snapshots}
+              snapshotVersion={snapshotVersion}
+              stackZ={inspectCube.stackZ}
+              onFocusEntry={inspectCube.focusEntry}
               minimise={minimise}
-              onToggleMinimise={() => setMinimise((m) => !m)}
+              grouping={grouping}
+              onGroupingChange={setGrouping}
+              pseudospaceOrder={pseudospaceOrder}
+              onPseudospaceOrderChange={setPseudospaceOrder}
             />
-          </div>
-        </div>
-
-        {inspecting && hasVolume ? (
-          <InspectToolbar
-            settings={cube}
-            patch={patchCube}
-            labelsAvailable={Boolean(lm.volume?.cells)}
-            cut={inspectCube.cut}
-            cutRanges={inspectCube.cutRanges}
-            onCutLive={inspectCube.onCutLive}
-            onCutCommit={inspectCube.onCutCommit}
-            onContrastCommit={inspectCube.onContrastCommit}
-            onReset={inspectCube.resetAdjust}
-          />
-        ) : inspecting && !hasVolume ? (
-          <InspectNoVolumePill />
-        ) : (
-          <SelectionToolbar lm={lm} engine={engine} />
-        )}
-
+          }
+          explore={
+            <RightChromeStack
+              lm={lm}
+              engine={engine}
+              minimise={minimise}
+              rightCardExpanded={rightCardExpanded}
+              onExpandRightCard={() => setRightCardExpanded(true)}
+              showInfo={false}
+            />
+          }
+          info={<InfoPanel lm={lm} engine={engine} embedded bare />}
+          inspect={
+            inspecting && hasVolume ? (
+              <InspectToolbar
+                settings={cube}
+                patch={patchCube}
+                labelsAvailable={Boolean(lm.volume?.cells)}
+                cut={inspectCube.cut}
+                cutRanges={inspectCube.cutRanges}
+                onCutLive={inspectCube.onCutLive}
+                onCutCommit={inspectCube.onCutCommit}
+                onContrastCommit={inspectCube.onContrastCommit}
+                onReset={inspectCube.resetAdjust}
+              />
+            ) : inspecting ? (
+              <InspectNoVolumePill />
+            ) : null
+          }
+          plot={
+            <>
+              <div className="landmarks__figure">
+                <div className="landmarks__main landmarks__main--plot relative">
+                  <div
+                    ref={plotHostRef}
+                    className="landmarks__plot-host relative min-h-0 flex-1 w-full h-full"
+                  />
+                  <PlotLoadIndicator bootstrap={plotBootstrap} />
+                  <CanvasRulers lm={lm} engine={engine} />
+                </div>
+              </div>
+              <div className="landmarks__chrome">
         {cubeOpen ? (
           <CubeImmersive
             lm={lm}
@@ -551,176 +567,62 @@ export function LandmarksView({
           />
         ) : null}
 
-        {narrow ? (
-          <>
-            <div
-              className={cn(
-                "landmarks__chrome-dock landmarks__chrome-dock--left landmarks__chrome-dock--narrow-stack",
-                collapsed.left && "landmarks__chrome-dock--collapsed",
-              )}
-              data-collapsed={collapsed.left ? "true" : "false"}
-              inert={collapsed.left}
-              onMouseDown={(e) => e.stopPropagation()}
-              onWheel={(e) => e.stopPropagation()}
-            >
-              <PanelCollapseButton
-                side="left"
-                onCollapse={() => setCollapsed((c) => ({ ...c, left: true }))}
-              />
-              <div
-                className={cn(
-                  FLOAT_PANEL,
-                  "flex h-full min-h-0 max-h-full flex-1 flex-col",
-                )}
-                data-testid="info-explore-stack"
-              >
-                <RightChromeStack
-                  lm={lm}
-                  engine={engine}
-                  minimise={minimise}
-                  rightCardExpanded={rightCardExpanded}
-                  onExpandRightCard={() => setRightCardExpanded(true)}
-                />
-              </div>
-              <LayersPanel
+        {!inspecting ? (
+          <div
+            className="landmarks__chrome-minimap"
+            onMouseDown={(e) => e.stopPropagation()}
+            onWheel={(e) => e.stopPropagation()}
+          >
+            <MinimapPanel lm={lm} engine={engine} dark={dark} />
+          </div>
+        ) : null}
+        {!inspecting && pointsHaveZ ? (
+          <div
+            className="landmarks__chrome-depth-rail"
+            onMouseDown={(e) => e.stopPropagation()}
+            onWheel={(e) => e.stopPropagation()}
+          >
+            <DepthRail lm={lm} />
+          </div>
+        ) : null}
+        {cubeOpen ? (
+          <div
+            className="landmarks__chrome-minimap landmarks__chrome-minimap--inspect"
+            onMouseDown={(e) => e.stopPropagation()}
+            onWheel={(e) => e.stopPropagation()}
+          >
+            <Suspense fallback={null}>
+              <InspectMinimapPanel
                 lm={lm}
                 engine={engine}
-                snapshots={snapshots}
-                snapshotVersion={snapshotVersion}
-                stackZ={inspectCube.stackZ}
-                onFocusEntry={inspectCube.focusEntry}
-                minimise={minimise}
-                grouping={grouping}
-                onGroupingChange={setGrouping}
-                pseudospaceOrder={pseudospaceOrder}
-                onPseudospaceOrderChange={setPseudospaceOrder}
+                dark={dark}
+                volumeComm={volumeComm}
+                chunkCache={chunkCache}
+                volumeXY={
+                  cube.bounds
+                    ? { x: cube.bounds.volumeX, y: cube.bounds.volumeY }
+                    : null
+                }
+                onPan={inspectCube.panWindow}
+                onPanEnd={inspectCube.panEnd}
               />
-            </div>
-            {collapsed.left ? (
-              <PanelPeekTab
-                side="left"
-                onExpand={() => setCollapsed((c) => ({ ...c, left: false }))}
-              />
-            ) : null}
-          </>
-        ) : (
-          <>
-            <div
-              className={cn(
-                "landmarks__chrome-dock landmarks__chrome-dock--left",
-                collapsed.left && "landmarks__chrome-dock--collapsed",
-              )}
-              data-collapsed={collapsed.left ? "true" : "false"}
-              inert={collapsed.left}
-              onMouseDown={(e) => e.stopPropagation()}
-              onWheel={(e) => e.stopPropagation()}
-            >
-              <PanelCollapseButton
-                side="left"
-                onCollapse={() => setCollapsed((c) => ({ ...c, left: true }))}
-              />
-              <LayersPanel
-                lm={lm}
-                engine={engine}
-                snapshots={snapshots}
-                snapshotVersion={snapshotVersion}
-                stackZ={inspectCube.stackZ}
-                onFocusEntry={inspectCube.focusEntry}
-                minimise={minimise}
-                grouping={grouping}
-                onGroupingChange={setGrouping}
-                pseudospaceOrder={pseudospaceOrder}
-                onPseudospaceOrderChange={setPseudospaceOrder}
-              />
-            </div>
-            {collapsed.left ? (
-              <PanelPeekTab
-                side="left"
-                onExpand={() => setCollapsed((c) => ({ ...c, left: false }))}
-              />
-            ) : null}
-            <div
-              className={cn(
-                "landmarks__chrome-dock landmarks__chrome-dock--right",
-                collapsed.right && "landmarks__chrome-dock--collapsed",
-                minimise && !rightCardExpanded && "landmarks__chrome-dock--right-chip",
-              )}
-              data-collapsed={collapsed.right ? "true" : "false"}
-              inert={collapsed.right}
-              onMouseDown={(e) => e.stopPropagation()}
-              onWheel={(e) => e.stopPropagation()}
-            >
-              <PanelCollapseButton
-                side="right"
-                onCollapse={() => setCollapsed((c) => ({ ...c, right: true }))}
-              />
-              <div
-                className={cn(
-                  FLOAT_PANEL,
-                  "flex h-full min-h-0 max-h-full w-full flex-1 flex-col",
-                )}
-                data-testid="info-explore-stack"
-              >
-                <RightChromeStack
-                  lm={lm}
-                  engine={engine}
-                  minimise={minimise}
-                  rightCardExpanded={rightCardExpanded}
-                  onExpandRightCard={() => setRightCardExpanded(true)}
-                />
-              </div>
-            </div>
-            {collapsed.right ? (
-              <PanelPeekTab
-                side="right"
-                onExpand={() => setCollapsed((c) => ({ ...c, right: false }))}
-              />
-            ) : null}
-            {!inspecting ? (
-              <div
-                className="landmarks__chrome-minimap"
-                onMouseDown={(e) => e.stopPropagation()}
-                onWheel={(e) => e.stopPropagation()}
-              >
-                <MinimapPanel lm={lm} engine={engine} dark={dark} />
-              </div>
-            ) : null}
-            {!inspecting && pointsHaveZ ? (
-              <div
-                className="landmarks__chrome-depth-rail"
-                onMouseDown={(e) => e.stopPropagation()}
-                onWheel={(e) => e.stopPropagation()}
-              >
-                <DepthRail lm={lm} />
-              </div>
-            ) : null}
-            {cubeOpen ? (
-              <div
-                className="landmarks__chrome-minimap landmarks__chrome-minimap--inspect"
-                onMouseDown={(e) => e.stopPropagation()}
-                onWheel={(e) => e.stopPropagation()}
-              >
-                <Suspense fallback={null}>
-                  <InspectMinimapPanel
-                    lm={lm}
-                    engine={engine}
-                    dark={dark}
-                    volumeComm={volumeComm}
-                    chunkCache={chunkCache}
-                    volumeXY={
-                      cube.bounds
-                        ? { x: cube.bounds.volumeX, y: cube.bounds.volumeY }
-                        : null
-                    }
-                    onPan={inspectCube.panWindow}
-                    onPanEnd={inspectCube.panEnd}
-                  />
-                </Suspense>
-              </div>
-            ) : null}
-          </>
-        )}
+            </Suspense>
+          </div>
+        ) : null}
         <LandmarkCanvasMenu lm={lm} engine={engine} rootEl={rootEl} />
+              </div>
+            </>
+          }
+        />
+        {isFullscreen ? null : (
+          <button
+            type="button"
+            className="landmarks__resize"
+            aria-label="Resize height"
+            title="Resize height"
+            onPointerDown={onResizePointerDown}
+          />
+        )}
       </div>
     </div>
     </WidgetPortalContext.Provider>

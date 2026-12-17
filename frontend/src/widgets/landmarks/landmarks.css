@@ -1349,10 +1349,13 @@ body.landmarks-pseudospace-dragging * {
   background: transparent;
 }
 
-/* Capsule value slider — inner track fills the control; range flush to track. */
+/* The control box is taller than the stock track. Center the track in it so
+   the track shares a midline with the caption and the readout. */
 .landmarks-slider-control [data-slot="slider"] {
+  display: flex;
+  align-items: center;
   width: 100%;
-  height: 100% !important;
+  height: 100%;
 }
 
 
@@ -3064,4 +3067,39 @@ body.landmarks-pseudospace-dragging * {
 
 .milume-widget .landmarks__layers-panel .landmarks-panel-band__plate {
   display: none;
+}
+
+
+/* Shell: rail | panel | plot. Fade is CSS (120ms in, 1s then 220ms out, tap 4s). */
+.landmarks-shell { display: grid; grid-template-columns: 40px var(--lm-dock-width) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; gap: 0; container-type: size; position: relative; }
+.landmarks-shell__plot { grid-column: 3; grid-row: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.landmarks-shell:has(.landmarks-shell__slot[data-collapsed="true"]) { grid-template-columns: 40px 0px minmax(0, 1fr); }
+.landmarks-shell__rail, .landmarks-shell__slot { position: relative; grid-row: 1; z-index: 22; min-height: 0; margin: 0; opacity: 0; pointer-events: auto; transition: opacity 220ms ease 1s; }
+.landmarks-shell__rail { grid-column: 1; z-index: 24; width: 40px; display: flex; flex-direction: column; align-items: center; overflow: visible; }
+.landmarks-shell__rail > * { flex: 0 0 auto; }
+.landmarks-shell__rail [data-testid="context-l2-anchor"] { position: absolute; top: 0; right: auto; bottom: auto; left: calc(100% + var(--lm-dock-width) + 8px); z-index: 30; }
+.landmarks-shell__rail [data-testid="context-l2-anchor"] :is([data-testid="context-buffer-panel"], [data-testid="context-tension"]) { max-width: none; width: 15rem; }
+.landmarks-shell:has(.landmarks-shell__slot[data-collapsed="true"]) .landmarks-shell__rail [data-testid="context-l2-anchor"] { left: calc(100% + 8px); }
+.landmarks-shell .landmarks-shell__slot.landmarks__chrome-dock { position: relative; inset: auto; transform: none; grid-column: 2; width: var(--lm-dock-width); min-width: 0; max-width: none; height: 100%; max-height: none; margin: 0; gap: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--popover); color: var(--popover-foreground); }
+.landmarks-shell .landmarks-shell__slot[data-collapsed="true"] { width: 0; min-width: 0; }
+.landmarks-shell:hover :is(.landmarks-shell__rail, .landmarks-shell__slot),
+.landmarks-shell:focus-within :is(.landmarks-shell__rail, .landmarks-shell__slot),
+.landmarks-shell[data-tap] :is(.landmarks-shell__rail, .landmarks-shell__slot) { opacity: 1; transition-duration: 220ms; transition-delay: 120ms; }
+.landmarks-shell__panel, .landmarks-shell__page { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; }
+.landmarks-shell__tabs { flex: none; width: 100%; }
+.milume-widget .landmarks-shell__rail :is(.landmarks-toolbar, .landmarks__chrome-context, .landmarks__chrome-tools, .landmarks__chrome-view) { display: flex; position: static; transform: none; inset: auto; width: 40px; max-width: 40px; min-height: 0; flex-direction: column; align-items: stretch; pointer-events: auto; }
+.landmarks-shell__rail .landmarks__chrome-tools > * { grid-area: auto; position: static; }
+.landmarks--narrow .landmarks-shell__slot { display: flex; }
+@container (max-width: 520px) {
+  .landmarks-shell { grid-template-columns: 40px min(var(--lm-dock-width), 42cqw) minmax(0, 1fr); }
+  .landmarks-shell .landmarks-shell__slot.landmarks__chrome-dock { width: min(var(--lm-dock-width), 42cqw); }
+  .landmarks-shell:has(.landmarks-shell__slot[data-collapsed="true"]) { grid-template-columns: 40px 0px minmax(0, 1fr); }
+}
+@media (hover: none) {
+  .landmarks-shell__rail, .landmarks-shell__slot { opacity: 1; transition: none; }
+  .landmarks-shell[data-tap] :is(.landmarks-shell__rail, .landmarks-shell__slot) { animation: landmarks-shell-tap 4s linear forwards; }
+}
+@keyframes landmarks-shell-tap { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .landmarks-shell :is(.landmarks-shell__rail, .landmarks-shell__slot) { transition: none; animation: none; }
 }

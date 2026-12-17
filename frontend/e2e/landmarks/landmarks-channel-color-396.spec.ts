@@ -62,6 +62,14 @@ test.describe("channel color picker (#396)", () => {
     await dot.click();
     const picker = page.getByTestId("channel-color-picker-Channel 0");
     await expect(picker).toBeVisible();
+    const [panelBox, widgetBox, pickerBox] = await Promise.all([
+      page.locator("[data-shell-panel]").boundingBox(),
+      page.locator(".milume-widget.landmarks").boundingBox(),
+      picker.boundingBox(),
+    ]);
+    expect(panelBox && widgetBox && pickerBox).toBeTruthy();
+    expect(pickerBox!.x).toBeGreaterThanOrEqual(panelBox!.x + panelBox!.width - 1);
+    expect(pickerBox!.y).toBeGreaterThanOrEqual(widgetBox!.y - 1);
     await picker.getByRole("radio", { name: "Red" }).click();
     await expect(picker).toBeHidden();
     await expect(dot.locator(".landmarks-layer-swatch")).toHaveCSS("background-color", "rgb(255, 59, 59)");
@@ -82,6 +90,44 @@ test.describe("channel color picker (#396)", () => {
       )
       .toEqual({ chosen: "#ff3b3b", visible: true, other: null });
     await expect.poll(async () => redness(page), { timeout: 20_000 }).toBeGreaterThan(before + 8);
+  });
+
+  test("preset swatches are colored buttons inside the popover", async ({ page }) => {
+    await bootLandmarksVolumeHarness(page);
+    await setModel(page, {
+      _image_visible: true,
+      _image_channels: [
+        { name: "Channel 0", visible: true, contrast_limits: [0, 48] },
+        { name: "PanCK", visible: false, contrast_limits: [0, 48] },
+      ],
+    });
+    await openImageChannels(page);
+    await page.getByTestId("channel-color-Channel 0").click();
+    const picker = page.getByTestId("channel-color-picker-Channel 0");
+    await expect(picker).toBeVisible();
+    const pickerBox = await picker.boundingBox();
+    expect(pickerBox).toBeTruthy();
+    const names = ["White", "Blue", "Cyan", "Green", "Yellow", "Orange", "Red", "Magenta"];
+    const colors = new Set<string>();
+    for (const name of names) {
+      const swatch = picker.getByRole("radio", { name });
+      const box = await swatch.boundingBox();
+      expect(box, name).toBeTruthy();
+      expect(box!.width, name).toBeGreaterThan(0);
+      expect(box!.height, name).toBeGreaterThan(0);
+      expect(box!.x, name).toBeGreaterThanOrEqual(pickerBox!.x - 1);
+      expect(box!.y, name).toBeGreaterThanOrEqual(pickerBox!.y - 1);
+      expect(box!.x + box!.width, name).toBeLessThanOrEqual(pickerBox!.x + pickerBox!.width + 1);
+      expect(box!.y + box!.height, name).toBeLessThanOrEqual(pickerBox!.y + pickerBox!.height + 1);
+      const background = await swatch.evaluate((el) => {
+        const painted = el.parentElement?.querySelector("[aria-hidden]");
+        return painted ? getComputedStyle(painted).backgroundColor : "";
+      });
+      expect(background, name).toMatch(/^rgb\(/);
+      colors.add(background);
+    }
+    expect(colors.size).toBe(names.length);
+    expect(await picker.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   });
 
   test("escape closes the picker and returns focus to the dot", async ({ page }) => {

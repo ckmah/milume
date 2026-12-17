@@ -630,7 +630,11 @@ export async function expectCubePanckOffDimsMagentaLive(page: Page) {
     const root = document.querySelector(".milume-widget.landmarks");
     if (root instanceof HTMLElement) root.focus();
   });
-  await page.keyboard.press("[");
+  const panel = page.locator("[data-shell-panel]");
+  if ((await panel.getAttribute("data-collapsed")) === "true") {
+    await page.getByRole("button", { name: "Show left panel" }).click();
+  }
+  await page.getByRole("tab", { name: "Layers", exact: true }).click();
   const layers = page.getByTestId("panel-section-layers");
   if (await layers.getByRole("button", { name: "Expand Layers" }).count()) {
     await layers.click({ force: true });

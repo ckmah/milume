@@ -605,6 +605,7 @@ export function SelectionToolbar({
                 variant="default"
                 size="sm"
                 spacing={1}
+                orientation="vertical"
                 value={hoodMode === "off" ? [] : [hoodMode]}
                 className="gap-1"
                 onValueChange={(next) => {

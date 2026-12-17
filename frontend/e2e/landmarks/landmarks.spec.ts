@@ -427,10 +427,11 @@ test.describe("LandmarksWidget", () => {
     const bar = page.getByTestId("context-selection-toolbar");
     await expect(bar).toBeVisible();
     await expect(bar).toHaveAttribute("data-placement", "dock");
-    const widgetBox = await page.locator(".landmarks").first().boundingBox();
+    const rail = await page.locator("[data-testid='landmarks-rail']").boundingBox();
     const box = await bar.boundingBox();
-    expect(box && widgetBox).toBeTruthy();
-    expect(box!.y + box!.height).toBeGreaterThan(widgetBox!.y + widgetBox!.height * 0.6);
+    expect(box && rail).toBeTruthy();
+    expect(box!.x).toBeGreaterThanOrEqual(rail!.x - 1);
+    expect(box!.x).toBeLessThan(rail!.x + rail!.width + 8);
 
     const first = async () => ((await getModel(page, "landmarks")) as any[])[0];
     await page.getByTestId("context-line-style").click();
@@ -557,28 +558,24 @@ test.describe("LandmarksWidget", () => {
     expect(overlapCount).toBe(0);
   });
 
-  test("side panels collapse to a peek tab and come back", async ({ page }) => {
-    // Collapse buttons sit beside their panels, not on them.
-    for (const side of ["left", "right"] as const) {
-      const dock = await page.locator(`.landmarks__chrome-dock--${side}`).boundingBox();
-      const btn = await page.getByRole("button", { name: `Collapse ${side} panel` }).boundingBox();
-      expect(dock && btn).toBeTruthy();
-      if (side === "left") expect(btn!.x).toBeGreaterThanOrEqual(dock!.x + dock!.width);
-      else expect(btn!.x + btn!.width).toBeLessThanOrEqual(dock!.x);
-    }
+  test("the panel collapses from the rail and comes back", async ({ page }) => {
+    const panel = page.locator("[data-shell-panel]");
+    const btn = page.getByTestId("shell-panel-toggle");
+    const panelBox = await panel.boundingBox();
+    const btnBox = await btn.boundingBox();
+    expect(panelBox && btnBox).toBeTruthy();
+    expect(btnBox!.x + btnBox!.width).toBeLessThanOrEqual(panelBox!.x + 1);
 
     const left = page.locator(".landmarks__chrome-dock--left");
     await page.getByRole("button", { name: "Collapse left panel" }).click();
     await expect(left).toHaveAttribute("data-collapsed", "true");
-    // A collapsed dock is inert: its controls cannot take focus.
-    const focusable = (loc: typeof left) =>
-      loc.locator("button").first().evaluate((el: HTMLElement) => {
-        el.focus();
-        return document.activeElement === el;
-      });
-    expect(await focusable(left)).toBe(false);
+    await expect(left.locator("button")).toHaveCount(0);
     await page.getByRole("button", { name: "Show left panel" }).click();
-    expect(await focusable(left)).toBe(true);
+    const opened = await left.locator("button").first().evaluate((el: HTMLElement) => {
+      el.focus();
+      return document.activeElement === el;
+    });
+    expect(opened).toBe(true);
     await expect(left).toHaveAttribute("data-collapsed", "false");
     const box = await canvasBox(page);
     await page.mouse.click(box.x + 5, box.y + box.height - 5); // focus the widget

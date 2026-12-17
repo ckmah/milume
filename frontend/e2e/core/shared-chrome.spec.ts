@@ -23,8 +23,10 @@ test.describe("shared Soft Float chrome", () => {
     await expect(page.getByRole("button", { name: "Zoom out" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Reset view" })).toBeVisible();
 
-    // Shared primitives used across Soft Float docks.
+    // Shared primitives live on the panel tabs. One tab is mounted at a time.
+    await page.getByRole("tab", { name: "Explore", exact: true }).click();
     await expect(page.getByTestId("explore-color-by")).toBeVisible();
+    await page.getByRole("tab", { name: "Info", exact: true }).click();
     await expect(page.getByTestId("info-panel")).toBeVisible();
     await expect(page.getByTestId("info-chart-well")).toBeVisible();
 
