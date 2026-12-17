@@ -42,7 +42,6 @@ export function LandmarkCanvasMenu({
 }: {
   lm: LandmarksModel;
   engine: EngineHandle | null;
-  rootEl: HTMLElement | null;
 }) {
   const [wrapRef] = useWidgetPortalContainer();
   const [menu, setMenu] = useState<MenuState>(null);
