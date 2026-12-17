@@ -110,7 +110,12 @@ test.describe("multi-open left dock (#485)", () => {
     const minimap = page.locator(".landmarks__chrome-minimap");
     const minimapBox = await minimap.boundingBox();
     expect(dockBox && minimapBox).toBeTruthy();
-    expect(dockBox!.y + dockBox!.height).toBeLessThanOrEqual(minimapBox!.y + 0.75);
+    const coversMinimap =
+      dockBox!.x < minimapBox!.x + minimapBox!.width - 0.75 &&
+      dockBox!.x + dockBox!.width > minimapBox!.x + 0.75 &&
+      dockBox!.y < minimapBox!.y + minimapBox!.height - 0.75 &&
+      dockBox!.y + dockBox!.height > minimapBox!.y + 0.75;
+    expect(coversMinimap).toBe(false);
 
     for (const label of SECTIONS) {
       const box = await header(page, label).boundingBox();
@@ -194,8 +199,13 @@ test.describe("multi-open left dock (#485)", () => {
       if (!left || !minimap) throw new Error("expected left dock and minimap");
       const lb = left.getBoundingClientRect();
       const mm = minimap.getBoundingClientRect();
+      const covers =
+        lb.left < mm.right - 0.75 &&
+        lb.right > mm.left + 0.75 &&
+        lb.top < mm.bottom - 0.75 &&
+        lb.bottom > mm.top + 0.75;
       return {
-        leftOk: lb.bottom <= mm.top + 0.75,
+        leftOk: !covers,
         leftBottom: lb.bottom,
         minimapTop: mm.top,
       };

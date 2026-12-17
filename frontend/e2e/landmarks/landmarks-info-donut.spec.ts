@@ -20,12 +20,14 @@ async function loadNicheDonutFixture(page: Page) {
 async function openCategoryStackedBar(page: Page) {
   const right = page.locator(".landmarks__chrome-dock--right");
   if ((await right.getAttribute("data-collapsed")) === "true") {
-    await page.getByRole("button", { name: "Show right panel" }).click();
+    await page.getByRole("button", { name: "Show left panel" }).click();
   }
+  await page.getByRole("tab", { name: "Explore", exact: true }).click();
   await page.getByTestId("explore-color-by").getByRole("tab", { name: "cat" }).click();
   await expect(page.getByTestId("explore-coloring-by")).toContainText(
     "nhood_niche_res=0.5",
   );
+  await page.getByRole("tab", { name: "Info", exact: true }).click();
   const bar = page.getByTestId("info-stacked-bar");
   await expect(bar).toBeVisible();
   return bar;

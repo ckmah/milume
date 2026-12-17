@@ -26,8 +26,9 @@ const twinColor = JSON.parse(
 async function openExploreRight(page: Page) {
   const right = page.locator(".landmarks__chrome-dock--right");
   if ((await right.getAttribute("data-collapsed")) === "true") {
-    await page.getByRole("button", { name: "Show right panel" }).click();
+    await page.getByRole("button", { name: "Show left panel" }).click();
   }
+  await page.getByRole("tab", { name: "Explore", exact: true }).click();
   await expect(right).toHaveAttribute("data-collapsed", "false");
   return right;
 }
@@ -76,6 +77,7 @@ test.describe("Landmarks numeric obs heat strip", () => {
 
     const right = await openExploreRight(page);
     await right.getByTestId("explore-color-by").getByRole("tab", { name: "num" }).click();
+    await page.getByRole("tab", { name: "Info", exact: true }).click();
 
     const strip = right.getByTestId("num-heat-strip");
     await expect(strip).toBeVisible();
@@ -83,11 +85,14 @@ test.describe("Landmarks numeric obs heat strip", () => {
       formatLegendValue(obsColor.color_vmax),
     );
 
+    await page.getByRole("tab", { name: "Explore", exact: true }).click();
     await right.getByRole("tab", { name: "cat" }).click();
+    await page.getByRole("tab", { name: "Info", exact: true }).click();
     await expect(right.getByTestId("num-heat-strip")).toHaveCount(0);
-    await expect(right.getByTestId("info-stacked-bar")).toBeVisible();
+    await expect(page.getByTestId("info-stacked-bar")).toBeVisible();
 
     await setModel(page, twinColor);
+    await page.getByRole("tab", { name: "Explore", exact: true }).click();
     await right.getByRole("tab", { name: "genes" }).click();
     await expect(right.getByTestId("num-heat-strip")).toHaveCount(0);
   });
@@ -105,6 +110,7 @@ test.describe("Landmarks numeric obs heat strip", () => {
       .toBe("obs");
     const right = await openExploreRight(page);
     await right.getByTestId("explore-color-by").getByRole("tab", { name: "num" }).click();
+    await page.getByRole("tab", { name: "Info", exact: true }).click();
     const look = (await getModel(page, "_look")) as {
       color_vmin?: number;
       color_vmax?: number;
@@ -127,6 +133,7 @@ test.describe("Landmarks numeric obs heat strip", () => {
     await setModel(page, obsColor);
     const right = await openExploreRight(page);
     await right.getByTestId("explore-color-by").getByRole("tab", { name: "num" }).click();
+    await page.getByRole("tab", { name: "Info", exact: true }).click();
     const strip = right.getByTestId("num-heat-strip");
     await expect(strip).toBeVisible();
     await expect(strip.getByTestId("num-heat-zero")).toHaveCount(0);
@@ -138,6 +145,7 @@ test.describe("Landmarks numeric obs heat strip", () => {
     await setModel(page, obsColor);
     const right = await openExploreRight(page);
     await right.getByTestId("explore-color-by").getByRole("tab", { name: "num" }).click();
+    await page.getByRole("tab", { name: "Info", exact: true }).click();
     const maxEl = right.getByTestId("num-heat-max");
     await expect(maxEl).toHaveText(formatLegendValue(obsColor.color_vmax));
 

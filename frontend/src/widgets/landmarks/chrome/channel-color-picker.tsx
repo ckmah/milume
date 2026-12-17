@@ -1,8 +1,8 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useRef, useState, useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover } from "@/lib/widget-popup-portal";
 import { cn } from "@/lib/utils";
 import { parseChannelHex } from "@/widgets/volume-cube/tint-palette";
 
@@ -48,6 +48,7 @@ export function ChannelColorPicker({
   };
   const [draft, setDraft] = useState(color);
   const fieldId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const swatchValue = CHANNEL_COLOR_SWATCHES.some((swatch) => swatch.value === color) ? color : "";
   const draftInvalid = draft.trim().length > 0 && parseChannelHex(draft) == null;
 
@@ -61,11 +62,14 @@ export function ChannelColorPicker({
     if (next) onColorChange(next);
   };
 
+  const widget = triggerRef.current?.closest(".milume-widget") ?? undefined;
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger
         render={
           <Button
+            ref={triggerRef}
             type="button"
             variant="ghost"
             size="icon-xs"
@@ -88,13 +92,21 @@ export function ChannelColorPicker({
           style={{ backgroundColor: color }}
           aria-hidden
         />
-      </PopoverTrigger>
-      <PopoverContent
-        data-testid={`channel-color-picker-${name}`}
+      </Popover.Trigger>
+      <Popover.Portal>
+      <Popover.Positioner
+        anchor={() => triggerRef.current?.closest("[data-shell-panel]") ?? triggerRef.current}
         side="right"
         align="start"
         sideOffset={8}
-        className="landmarks-float landmarks-float--panel tact-popup landmarks-channel-color-picker w-44 p-2.5"
+        collisionPadding={8}
+        collisionBoundary={widget}
+        collisionAvoidance={{ side: "shift", align: "shift", fallbackAxisSide: "none" }}
+        className="isolate z-50"
+      >
+      <Popover.Popup
+        data-testid={`channel-color-picker-${name}`}
+        className="landmarks-float landmarks-float--panel tact-popup landmarks-channel-color-picker z-50 flex w-44 origin-(--transform-origin) flex-col gap-2 rounded-lg bg-popover p-2.5 text-xs text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden"
       >
         <div className="flex items-center gap-2">
           <span
@@ -148,7 +160,9 @@ export function ChannelColorPicker({
         >
           Reset
         </Button>
-      </PopoverContent>
-    </Popover>
+      </Popover.Popup>
+      </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

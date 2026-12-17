@@ -37,11 +37,14 @@ test.describe("fullscreen dock chrome (#420)", () => {
           const mm = minimap.getBoundingClientRect();
           const railShown = rail && getComputedStyle(rail).display !== "none";
           const dr = railShown ? rail.getBoundingClientRect() : null;
-          const eps = 0.75;
-          const leftLimit = dr ? Math.min(mm.top, dr.top) : mm.top;
+          const overlaps = (a: DOMRect, b: DOMRect) =>
+            a.left < b.right - 0.75 &&
+            a.right > b.left + 0.75 &&
+            a.top < b.bottom - 0.75 &&
+            a.bottom > b.top + 0.75;
           return {
-            leftOk: lb.bottom <= leftLimit + eps,
-            rightOk: rb.bottom <= mm.top + eps,
+            leftOk: !overlaps(lb, mm) && (!dr || !overlaps(lb, dr)),
+            rightOk: !overlaps(rb, mm),
             leftBottom: lb.bottom,
             rightBottom: rb.bottom,
             minimapTop: mm.top,
@@ -56,10 +59,10 @@ test.describe("fullscreen dock chrome (#420)", () => {
         0,
       );
       expect(rightW, "fullscreen right dock matches the left dock width").toBeCloseTo(leftW, 0);
-      expect(leftOk, `left dock bottom ${leftBottom} above minimap ${minimapTop} / rail ${railTop}`).toBe(
+      expect(leftOk, `left dock covers minimap ${minimapTop} or depth rail ${railTop} (bottom ${leftBottom})`).toBe(
         true,
       );
-      expect(rightOk, `right dock bottom ${rightBottom} above minimap ${minimapTop}`).toBe(true);
+      expect(rightOk, `right dock covers minimap top ${minimapTop} (bottom ${rightBottom})`).toBe(true);
 
       await page.getByRole("button", { name: "Exit full screen" }).click();
       await expect(root).not.toHaveClass(/landmarks--fs/);
@@ -122,10 +125,14 @@ test.describe("fullscreen dock chrome (#420)", () => {
         if (!mm) throw new Error("expected minimap in harness");
         if (!dr) throw new Error("expected depth rail in 3D harness");
         const depthRailVar = getComputedStyle(widget).getPropertyValue("--lm-depth-rail-active").trim();
-        const eps = 0.75;
+        const overlaps = (a: DOMRect, b: DOMRect) =>
+          a.left < b.right - 0.75 &&
+          a.right > b.left + 0.75 &&
+          a.top < b.bottom - 0.75 &&
+          a.bottom > b.top + 0.75;
         return {
-          leftOk: lb.bottom <= dr.top + eps,
-          rightOk: rb.bottom <= mm.top + eps,
+          leftOk: !overlaps(lb, dr),
+          rightOk: !overlaps(rb, mm),
           leftBottom: lb.bottom,
           rightBottom: rb.bottom,
           minimapTop: mm.top,
@@ -148,11 +155,11 @@ test.describe("fullscreen dock chrome (#420)", () => {
 
       expect(
         leftOk,
-        `left dock bottom ${leftBottom} should be at or above depth rail top ${railTop}`,
+        `left dock covers the depth rail (bottom ${leftBottom}, rail top ${railTop})`,
       ).toBe(true);
       expect(
         rightOk,
-        `right dock bottom ${rightBottom} should be at or above minimap top ${minimapTop}`,
+        `right dock covers the minimap (bottom ${rightBottom}, minimap top ${minimapTop})`,
       ).toBe(true);
 
       await page.getByRole("button", { name: "Exit full screen" }).click();

@@ -8,8 +8,9 @@ const ILEUM_FIXTURE = "/e2e-galt-lasso-fixture.json";
 async function openRightPanel(page: import("@playwright/test").Page) {
   const right = page.locator(".landmarks__chrome-dock--right");
   if ((await right.getAttribute("data-collapsed")) === "true") {
-    await page.getByRole("button", { name: "Show right panel" }).click();
+    await page.getByRole("button", { name: "Show left panel" }).click();
   }
+  await page.getByRole("tab", { name: "Explore", exact: true }).click();
   return right;
 }
 
@@ -61,19 +62,25 @@ test.describe("panel layout (option 1)", () => {
     await expect(page.getByTestId("depth-rail")).toHaveCount(0);
   });
 
-  test("dock carets use text glyphs outside card corners", async ({ page }) => {
+  test("the rail toggle sits beside the panel", async ({ page }) => {
     await page.goto("/?fixture=/fixture.json", { waitUntil: "networkidle" });
     await waitForEngine(page);
-    await expect(page.getByTestId("panel-collapse-caret-left")).toHaveText("‹");
-    await expect(page.getByTestId("panel-collapse-caret-right")).toHaveText("›");
+    const panel = await page.locator("[data-shell-panel]").boundingBox();
+    const btn = await page.getByTestId("shell-panel-toggle").boundingBox();
+    expect(panel && btn).toBeTruthy();
+    expect(btn!.x + btn!.width).toBeLessThanOrEqual(panel!.x + 1);
+    expect(btn!.width).toBeLessThanOrEqual(40);
   });
 
-  test("collapsed dock shows flipped edge peek tab", async ({ page }) => {
+  test("collapsed panel opens again from the rail", async ({ page }) => {
     await page.goto("/?fixture=/fixture.json", { waitUntil: "networkidle" });
     await waitForEngine(page);
-    await page.getByTestId("panel-collapse-caret-left").click();
-    await expect(page.getByTestId("panel-peek-tab-left")).toHaveText("›");
-    await page.getByTestId("panel-peek-tab-left").click();
+    await page.getByTestId("shell-panel-toggle").click();
+    await expect(page.locator(".landmarks__chrome-dock--left")).toHaveAttribute(
+      "data-collapsed",
+      "true",
+    );
+    await page.getByRole("button", { name: "Show left panel" }).click();
     await expect(page.locator(".landmarks__chrome-dock--left")).toHaveAttribute(
       "data-collapsed",
       "false",
@@ -85,9 +92,10 @@ test.describe("panel layout (option 1)", () => {
     await waitForEngine(page);
     const box = await canvasBox(page);
     await page.mouse.click(box.x + 5, box.y + box.height - 5);
+    await page.getByRole("tab", { name: "Explore", exact: true }).click();
     await page.keyboard.press("Shift+\\");
     await expect(page.locator(".milume-widget.landmarks")).toHaveClass(/landmarks--minimise/);
-    await expect(page.getByTestId("panel-collapse-caret-left")).toBeVisible();
+    await expect(page.getByTestId("shell-panel-toggle")).toBeVisible();
     await expect(page.getByTestId("minimise-color-chip")).toBeVisible();
     await expect(page.getByTestId("info-explore-stack").locator("[data-testid='explore-color-by']")).toBeHidden();
     await page.getByTestId("minimise-color-chip-expand").click();
@@ -197,6 +205,7 @@ test.describe("panel layout (option 1)", () => {
   }) => {
     await page.goto("/?fixture=/fixture.json", { waitUntil: "networkidle" });
     await waitForEngine(page);
+    await page.getByRole("tab", { name: "Explore", exact: true }).click();
     await page.getByTestId("toggle-minimise-panels").click();
     const right = page.locator(".landmarks__chrome-dock--right");
     await expect(right).toHaveClass(/landmarks__chrome-dock--right-chip/);
@@ -214,7 +223,9 @@ test.describe("panel layout (option 1)", () => {
     await page.goto("/?fixture=/fixture.json", { waitUntil: "networkidle" });
     await waitForEngine(page);
     await setModel(page, { selected_kind: "selection", selected_index: 0 });
+    await page.getByRole("tab", { name: "Explore", exact: true }).click();
     await page.getByRole("tab", { name: "cat" }).click();
+    await page.getByRole("tab", { name: "Info", exact: true }).click();
     const context = page.getByTestId("info-context-row");
     await expect(context).toContainText(/^Selection:/);
     await expect(context).toContainText(/ of .* cells$/);
@@ -253,7 +264,9 @@ test.describe("panel layout (option 1)", () => {
       selected_kind: "landmark",
       selected_index: 0,
     });
+    await page.getByRole("tab", { name: "Explore", exact: true }).click();
     await page.getByRole("tab", { name: "cat" }).click();
+    await page.getByRole("tab", { name: "Info", exact: true }).click();
     const context = page.getByTestId("info-context-row");
     await expect(context).toContainText("181 µm window");
     await expect(context).toContainText("Depth 12–41 µm");
@@ -263,7 +276,9 @@ test.describe("panel layout (option 1)", () => {
     await page.goto("/?fixture=/fixture.json", { waitUntil: "networkidle" });
     await waitForEngine(page);
     await setModel(page, { selected_kind: "", selected_index: -1 });
+    await page.getByRole("tab", { name: "Explore", exact: true }).click();
     await page.getByRole("tab", { name: "cat" }).click();
+    await page.getByRole("tab", { name: "Info", exact: true }).click();
     await expect(page.getByTestId("info-context-row")).toContainText(/^All .* cells$/);
     await expect(page.getByTestId("info-stacked-bar")).toBeVisible();
     await expect(page.getByTestId("info-selection-bar")).toHaveCount(0);

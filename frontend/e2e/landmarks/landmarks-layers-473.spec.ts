@@ -69,11 +69,6 @@ test("cells visibility, micrometre diameter, image sliders, and scale bar", asyn
   await openLayers(page);
 
   const toggle = page.getByTestId("layer-toggle-cells");
-  await page.getByRole("tab", { name: "cat" }).click();
-  await page.getByRole("button", { name: "Expand region" }).click();
-  const regionList = page.locator(".group\\/cat").filter({ hasText: "Cortex" });
-  await expect(page.getByTestId("category-row")).toHaveCount(3);
-  await expect(regionList.locator("[data-group-row] .landmarks-layer-label")).toHaveCount(4);
   await expect(toggle).toHaveAttribute("aria-checked", "true");
 
   const size = page.getByTestId("layer-cells-point-size");
@@ -151,6 +146,13 @@ test("cells visibility, micrometre diameter, image sliders, and scale bar", asyn
   expect(captionBox!.x).toBeLessThan(trackBox!.x);
   expect(trackBox!.x).toBeLessThan(readoutBox!.x);
   expect(Math.abs(captionBox!.y - trackBox!.y)).toBeLessThan(8);
+
+  await page.getByRole("tab", { name: "Explore", exact: true }).click();
+  await page.getByRole("tab", { name: "cat" }).click();
+  await page.getByRole("button", { name: "Expand region" }).click();
+  const regionList = page.locator(".group\\/cat").filter({ hasText: "Cortex" });
+  await expect(page.getByTestId("category-row")).toHaveCount(3);
+  await expect(regionList.locator("[data-group-row] .landmarks-layer-label")).toHaveCount(4);
 });
 
 test("image layer sliders are independent and long labels truncate", async ({ page }) => {

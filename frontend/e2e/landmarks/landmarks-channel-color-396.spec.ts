@@ -62,6 +62,14 @@ test.describe("channel color picker (#396)", () => {
     await dot.click();
     const picker = page.getByTestId("channel-color-picker-Channel 0");
     await expect(picker).toBeVisible();
+    const [panelBox, widgetBox, pickerBox] = await Promise.all([
+      page.locator("[data-shell-panel]").boundingBox(),
+      page.locator(".milume-widget.landmarks").boundingBox(),
+      picker.boundingBox(),
+    ]);
+    expect(panelBox && widgetBox && pickerBox).toBeTruthy();
+    expect(pickerBox!.x).toBeGreaterThanOrEqual(panelBox!.x + panelBox!.width - 1);
+    expect(pickerBox!.y).toBeGreaterThanOrEqual(widgetBox!.y - 1);
     await picker.getByRole("radio", { name: "Red" }).click();
     await expect(picker).toBeHidden();
     await expect(dot.locator(".landmarks-layer-swatch")).toHaveCSS("background-color", "rgb(255, 59, 59)");

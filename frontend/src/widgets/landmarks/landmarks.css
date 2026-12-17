@@ -3065,3 +3065,160 @@ body.landmarks-pseudospace-dragging * {
 .milume-widget .landmarks__layers-panel .landmarks-panel-band__plate {
   display: none;
 }
+
+
+/* Shell: rail | panel | plot. The plot is the third column, so the canvas
+   resizes when the panel opens and fills back in when it collapses.
+   Fade is CSS (120ms in, 1s then 220ms out, tap 4s). */
+.landmarks-shell {
+  display: grid;
+  grid-template-columns: 40px var(--lm-dock-width) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  container-type: size;
+  position: relative;
+  gap: 0;
+}
+.landmarks-shell__plot {
+  grid-column: 3;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.landmarks-shell:has(.landmarks-shell__slot[data-collapsed="true"]) {
+  grid-template-columns: 40px 0px minmax(0, 1fr);
+}
+.landmarks-shell__rail,
+.landmarks-shell__slot {
+  position: relative;
+  grid-row: 1;
+  z-index: 22;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: auto;
+  transition: opacity 220ms ease 1s;
+}
+.landmarks-shell__rail {
+  grid-column: 1;
+  z-index: 24;
+  width: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: visible;
+}
+.landmarks-shell__rail > * {
+  flex: 0 0 auto;
+}
+.landmarks-shell__rail [data-testid="context-l2-anchor"] {
+  position: absolute;
+  top: 0;
+  bottom: auto;
+  right: auto;
+  left: calc(100% + var(--lm-dock-width) + 8px);
+  z-index: 30;
+}
+.landmarks-shell__rail [data-testid="context-l2-anchor"] [data-testid="context-buffer-panel"],
+.landmarks-shell__rail [data-testid="context-l2-anchor"] [data-testid="context-tension"] {
+  max-width: none;
+  width: 15rem;
+}
+.landmarks-shell:has(.landmarks-shell__slot[data-collapsed="true"]) .landmarks-shell__rail [data-testid="context-l2-anchor"] {
+  left: calc(100% + 8px);
+}
+/* Beat the floating dock offsets so the panel fills column 2, flush to the rail. */
+.landmarks-shell .landmarks-shell__slot.landmarks__chrome-dock {
+  position: relative;
+  inset: auto;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  transform: none;
+  grid-column: 2;
+  width: var(--lm-dock-width);
+  min-width: 0;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  gap: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--popover);
+  color: var(--popover-foreground);
+}
+.landmarks-shell .landmarks-shell__slot[data-collapsed="true"] {
+  width: 0;
+  min-width: 0;
+}
+.landmarks-shell:hover .landmarks-shell__rail,
+.landmarks-shell:focus-within .landmarks-shell__rail,
+.landmarks-shell:hover .landmarks-shell__slot,
+.landmarks-shell:focus-within .landmarks-shell__slot,
+.landmarks-shell[data-tap] .landmarks-shell__rail,
+.landmarks-shell[data-tap] .landmarks-shell__slot {
+  opacity: 1;
+  transition-duration: 220ms;
+  transition-delay: 120ms;
+}
+.landmarks-shell__panel,
+.landmarks-shell__page {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+.landmarks-shell__tabs {
+  flex: none;
+  width: 100%;
+}
+.milume-widget .landmarks-shell__rail :is(.landmarks-toolbar, .landmarks__chrome-context, .landmarks__chrome-tools, .landmarks__chrome-view) {
+  display: flex;
+  position: static;
+  transform: none;
+  inset: auto;
+  width: 40px;
+  max-width: 40px;
+  min-height: 0;
+  flex-direction: column;
+  align-items: stretch;
+  pointer-events: auto;
+}
+.landmarks-shell__rail .landmarks__chrome-tools > * {
+  grid-area: auto;
+  position: static;
+}
+.landmarks--narrow .landmarks-shell__slot {
+  display: flex;
+}
+@media (hover: none) {
+  .landmarks-shell__rail,
+  .landmarks-shell__slot {
+    opacity: 1;
+    transition: none;
+  }
+  .landmarks-shell[data-tap] :is(.landmarks-shell__rail, .landmarks-shell__slot) {
+    animation: landmarks-shell-tap 4s linear forwards;
+  }
+}
+@keyframes landmarks-shell-tap {
+  0%, 80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landmarks-shell :is(.landmarks-shell__rail, .landmarks-shell__slot) {
+    transition: none;
+    animation: none;
+  }
+}

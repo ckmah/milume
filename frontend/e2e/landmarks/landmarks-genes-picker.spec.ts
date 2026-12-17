@@ -13,8 +13,9 @@ const chips = (page: Page) => controls(page).locator('[data-slot="combobox-chip"
 async function openGenesTab(page: Page) {
   const right = page.locator(".landmarks__chrome-dock--right");
   if ((await right.getAttribute("data-collapsed")) === "true") {
-    await page.getByRole("button", { name: "Show right panel" }).click();
+    await page.getByRole("button", { name: "Show left panel" }).click();
   }
+  await page.getByRole("tab", { name: "Explore", exact: true }).click();
   await page.getByTestId("explore-color-by").getByRole("tab", { name: "genes" }).click();
 }
 

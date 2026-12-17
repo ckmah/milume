@@ -38,6 +38,7 @@ export function RightChromeStack({
   minimise = false,
   rightCardExpanded = true,
   onExpandRightCard,
+  showInfo = true,
 }: {
   lm: LandmarksModel;
   engine?: EngineHandle | null;
@@ -45,6 +46,8 @@ export function RightChromeStack({
   /** When minimise is on, false shows the single color chip row only. */
   rightCardExpanded?: boolean;
   onExpandRightCard?: () => void;
+  /** The shell's Info tab owns the chart. Explore keeps the color controls. */
+  showInfo?: boolean;
 }) {
   const modelSignal = colorSignal(lm);
   const [colorBy, setColorBy] = useState<ColorSignal>(modelSignal);
@@ -117,9 +120,11 @@ export function RightChromeStack({
             {detail}
           </span>
 
-          <div className="landmarks-panel-grid__inset-x shrink-0">
-            <InfoPanel lm={lm} engine={engine} embedded bare />
-          </div>
+          {showInfo ? (
+            <div className="landmarks-panel-grid__inset-x shrink-0">
+              <InfoPanel lm={lm} engine={engine} embedded bare />
+            </div>
+          ) : null}
 
           <div className="landmarks-panel-grid__inset-x shrink-0">
             <RasterSection lm={lm} />

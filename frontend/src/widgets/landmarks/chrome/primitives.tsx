@@ -1,4 +1,6 @@
 import {
+  createContext,
+  useContext,
   useState,
   type ComponentProps,
   type ComponentType,
@@ -112,6 +114,9 @@ export function ToolbarDivider() {
   return <span className="landmarks-toolbar-divider inline-block w-2 shrink-0" aria-hidden />;
 }
 
+/** Rail chrome sets this to `right` so a tooltip does not cover the control below it. */
+export const ChromeTooltipSideContext = createContext<"top" | "bottom" | "left" | "right">("bottom");
+
 export function ChromeTooltip({
   label,
   shortcut,
@@ -122,11 +127,12 @@ export function ChromeTooltip({
   shortcut?: string;
   children: ReactElement;
 }) {
+  const side = useContext(ChromeTooltipSideContext);
   return (
     <Tooltip>
       <TooltipTrigger render={children} />
       <TooltipContent
-        side="bottom"
+        side={side}
         sideOffset={8}
         className={cn(chromeTooltipClass, shortcut && "flex items-center gap-3")}
       >
@@ -214,6 +220,7 @@ export function ModeToggle({
       variant="default"
       size="sm"
       spacing={1}
+      orientation="vertical"
       value={value ? [value] : []}
       className="landmarks-mode-toggle gap-1"
       onValueChange={(next) => {
