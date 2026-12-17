@@ -341,6 +341,8 @@ channels
 contrast_limits
     SpatialData-only image contrast ``(min, max)`` for the Inspect cube.
     Defaults to the coarsest pyramid level's 1st percentile and max.
+state
+    Optional opening ``w.state`` dict. Partial dicts merge onto the defaults.
 
 Notes
 -----
@@ -423,6 +425,10 @@ class ColorValueError(traitlets.TraitError, ValueError):
     """``color`` names a column or gene that cannot be shown; exported as ``milume.ColorValueError``."""
 
 
+class StateError(traitlets.TraitError, ValueError):
+    """``state`` has an unknown key, a bad range, or an unknown channel; exported as ``milume.StateError``."""
+
+
 class LandmarksWidget(AnyWidget):
     """Draw landmarks on AnnData or SpatialData coordinates.
 
@@ -460,6 +466,8 @@ class LandmarksWidget(AnyWidget):
     # centre when no window is placed); False closes it and exits Inspect, like Exit.
     # The browser writes False when the user closes the cube or leaves Inspect.
     inspect_open = traitlets.Bool(False).tag(sync=True)
+    # JSON view of camera, cells, image, z, tab, and inspect. Partial dicts merge; a full dict replaces.
+    state = traitlets.Dict(default_value={}).tag(sync=True)
     active_category = traitlets.Unicode("").tag(sync=True)  # Deprecated: derived from color; removed in 3.0.
     # View-only gene selection (chrome ↔ engine); not a notebook analysis API.
     active_genes = traitlets.List(traitlets.Unicode(), default_value=[]).tag(sync=True)  # Deprecated: derived from color; removed in 3.0.
@@ -543,8 +551,17 @@ class LandmarksWidget(AnyWidget):
     _image_channels = traitlets.List(traitlets.Dict(), default_value=[]).tag(sync=True)
     _image_visible = traitlets.Bool(True).tag(sync=True)
     _image_alpha = traitlets.Float(0.55).tag(sync=True)
+    # Headless / notebook view of fields the chrome used to keep only in the browser.
+    _map_camera = traitlets.Dict(allow_none=True, default_value=None).tag(sync=True)
+    _shell_tab = traitlets.Unicode("layers").tag(sync=True)
+    _inspect_preset = traitlets.Unicode(allow_none=True, default_value="top").tag(sync=True)
+    _inspect_camera = traitlets.Dict(allow_none=True, default_value=None).tag(sync=True)
+    _inspect_mode = traitlets.Unicode("additive").tag(sync=True)
+    _inspect_gamma = traitlets.Float(1.0).tag(sync=True)
 
     _color_derived_sync = False
+    _state_syncing = False
+    _state_ready = False
 
     def _map_gene_payload(self, payload: dict[str, str]) -> dict[str, str]:
         out: dict[str, str] = {}
@@ -618,6 +635,7 @@ class LandmarksWidget(AnyWidget):
         shapes: str | bool | None = None,
         channels: list[str] | None = None,
         contrast_limits: tuple[float, float] | None = None,
+        state: dict | None = None,
     ) -> None:
         """Build from AnnData or SpatialData.
 
@@ -798,6 +816,17 @@ class LandmarksWidget(AnyWidget):
         self._refresh_color_options()
         self.observe(self._on_annotations_changed, names=["landmarks", "neighborhoods", "pseudospace"])
         self.observe(self._on_selections, names=["selections"])
+        from .landmarks_state import STATE_SOURCE_TRAITS
+
+        self._state_syncing = True
+        try:
+            self.state = self._assemble_public_state()
+        finally:
+            self._state_syncing = False
+        self._state_ready = True
+        self.observe(self._refresh_public_state, names=list(STATE_SOURCE_TRAITS))
+        if state is not None:
+            self.state = state
         if self._sdata is not None:
             self._persist_annotations()
 
@@ -882,6 +911,81 @@ class LandmarksWidget(AnyWidget):
             with self.hold_sync():
                 self.inspect_cx, self.inspect_cy = centre
         return True
+
+    def _assemble_public_state(self) -> dict[str, Any]:
+        from .landmarks_state import assemble_state
+
+        return assemble_state(self)
+
+    def _refresh_public_state(self, _change: object = None) -> None:
+        if self._state_syncing:
+            return
+        assembled = self._assemble_public_state()
+        if assembled == self.state:
+            return
+        self._state_syncing = True
+        try:
+            self.state = assembled
+        finally:
+            self._state_syncing = False
+
+    @traitlets.validate("state")
+    def _validate_state(self, proposal: dict[str, Any]) -> dict[str, Any]:
+        if self._state_syncing or not self._state_ready:
+            value = proposal["value"]
+            return dict(value) if isinstance(value, dict) else {}
+        from .landmarks_state import prepare_state
+
+        return prepare_state(self, proposal["value"])
+
+    @traitlets.observe("state")
+    def _on_public_state(self, change: dict[str, Any]) -> None:
+        if self._state_syncing or not self._state_ready:
+            return
+        from .landmarks_state import apply_state
+
+        self._state_syncing = True
+        try:
+            apply_state(self, change["new"])
+            assembled = self._assemble_public_state()
+            if assembled != self.state:
+                self.state = assembled
+        finally:
+            self._state_syncing = False
+
+    def save_state(self, path: str | Any) -> Any:
+        """Write ``w.state`` as JSON and return the path."""
+        import json
+        from pathlib import Path
+
+        out = Path(path)
+        out.write_text(json.dumps(self.state, indent=2) + "\n", encoding="utf-8")
+        return out
+
+    def load_state(self, path: str | Any) -> dict[str, Any]:
+        """Read a JSON state file, assign it to ``w.state``, and return the live state."""
+        import json
+        from pathlib import Path
+
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+        self.state = payload
+        return dict(self.state)
+
+    def snapshot(
+        self,
+        path: str | Any | None = None,
+        *,
+        width: int = 960,
+        height: int = 640,
+        state: dict | None = None,
+        theme: str | None = None,
+    ) -> bytes:
+        """Render the widget headlessly and return PNG bytes. Does not keep ``state``."""
+        from .snapshot import snapshot_widget
+
+        return snapshot_widget(
+            self, path, width=width, height=height, state=state, theme=theme
+        )
 
     @command
     def volume_get(self, msg: object, buffers: list[bytes]) -> tuple[object, list[bytes]]:
@@ -1597,6 +1701,10 @@ _PUBLIC_TRAITS: dict[str, str] = {
     "inspect_cy": "Inspect window centre y in spatial units, or None before placement; set it to move the window and the open cube.",
     "inspect_size_um": "Inspect window side length in µm.",
     "inspect_open": "Whether the Inspect cube is open; True opens it at inspect_cx/cy, or at the volume centre when no window is placed; False closes it and exits Inspect. ValueError without a 3D image.",
+    "state": "JSON view of camera, cells, image, z, tab, and inspect. Partial dicts merge; a dict with every top-level key replaces. color stays on w.color. Bad keys or ranges raise StateError and leave the widget unchanged.",
+    "save_state": "Write w.state as JSON and return the path.",
+    "load_state": "Read a JSON state file into w.state and return the live dict.",
+    "snapshot": "Headless PNG of the widget render, including the Inspect cube. Optional path writes the file. Does not keep a temporary state.",
     "volume": "The 3D image behind the Inspect cube (image path, cell polygons path and size, voxel size, origin, contrast); {} without one. Read it, don't set it.",
     "volume_cut": "Cube cut box [x0, x1, y0, y1, z0, z1] in µm; the browser writes it on slider release, assign it to cut from Python.",
     "active_category": "Deprecated: derived from color; removed in 3.0.",

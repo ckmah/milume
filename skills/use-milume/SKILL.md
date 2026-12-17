@@ -101,6 +101,15 @@ w.landmarks = geodataframe_to_landmarks(gdf)
   SpatialData on every edit. These two functions warn and stay through 3.0.
 - Needs the optional `geopandas` and `shapely`.
 
+## Save the view and take a snapshot
+
+```python
+w.state = {"cells": {"point_size": 3.0}, "tab": "layers"}
+print(sorted(w.state))
+```
+
+`w.state` is a JSON dict with `camera`, `cells`, `image`, `z`, `tab`, and `inspect`. A partial dict merges. A dict with every top-level key replaces. `w.color` stays the colour key. Unknown keys, bad ranges, or unknown channel names raise `milume.StateError` and leave the widget unchanged. `w.snapshot` needs Chrome or Chromium on the machine.
+
 ## Open, move and close the Inspect cube
 
 The Inspect cube needs a 3D image, so build the widget from SpatialData:
@@ -203,6 +212,10 @@ w_moran.color = adata.uns["moranI"]["I"].idxmax()
 | `w.inspect_cy` | trait | Inspect window centre y in spatial units, or None before placement; set it to move the window and the open cube. |
 | `w.inspect_size_um` | trait | Inspect window side length in µm. |
 | `w.inspect_open` | trait | Whether the Inspect cube is open; True opens it at inspect_cx/cy, or at the volume centre when no window is placed; False closes it and exits Inspect. ValueError without a 3D image. |
+| `w.state` | trait | JSON view of camera, cells, image, z, tab, and inspect. Partial dicts merge; a dict with every top-level key replaces. color stays on w.color. Bad keys or ranges raise StateError and leave the widget unchanged. |
+| `w.save_state()` | method | Write w.state as JSON and return the path. |
+| `w.load_state()` | method | Read a JSON state file into w.state and return the live dict. |
+| `w.snapshot()` | method | Headless PNG of the widget render, including the Inspect cube. Optional path writes the file. Does not keep a temporary state. |
 | `w.volume` | trait | The 3D image behind the Inspect cube (image path, cell polygons path and size, voxel size, origin, contrast); {} without one. Read it, don't set it. |
 | `w.volume_cut` | trait | Cube cut box [x0, x1, y0, y1, z0, z1] in µm; the browser writes it on slider release, assign it to cut from Python. |
 | `w.active_category` | trait | Deprecated: derived from color; removed in 3.0. |

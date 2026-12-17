@@ -43,6 +43,7 @@ import {
 } from "./helpers";
 import { wrapLandmarksModel } from "./model";
 import { isWindowSaved, useInspectCube } from "./use-inspect-cube";
+import { useHeadlessStateSync } from "./use-headless-state-sync";
 import { useLandmarksModel } from "./use-landmarks-model";
 import { usePointZExtent } from "./use-point-z-extent";
 import { useWidgetFullscreen } from "./use-widget-fullscreen";
@@ -114,6 +115,7 @@ export function LandmarksView({
   const wasFullscreenRef = useRef(false);
 
   const inspectCube = useInspectCube(facade, lm, engine);
+  useHeadlessStateSync(facade, engine, shellTab, setShellTab);
   // One decoded-chunk cache per widget, kept across cube opens.
   const chunkCache = useMemo(() => new ChunkCache(), []);
   const volumeComm = useMemo(() => volumeCommClientFor(model), [model]);
@@ -584,6 +586,10 @@ export function LandmarksView({
             onPanEnd={inspectCube.panEnd}
             onCutLive={inspectCube.onCutLive}
             onCutCommit={inspectCube.onCutCommit}
+            onInspectCamera={(camera) => {
+              facade.set("_inspect_camera", camera);
+              facade.save_changes();
+            }}
             labelAlpha={labelAlpha}
             meshLook={meshLook}
           />

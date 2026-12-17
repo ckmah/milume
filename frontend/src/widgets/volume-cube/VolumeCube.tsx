@@ -156,6 +156,20 @@ export type VolumeCubeProps = {
   onBounds?: (b: CubeBounds) => void;
   /** The preset the camera matches, or null after orbiting away from all of them. */
   onPreset?: (p: ViewPreset | null) => void;
+  /** Notebook camera. Applied when the object identity or values change. */
+  camera?: {
+    rotation_x: number;
+    rotation_orbit: number;
+    zoom: number;
+    target: number[];
+  } | null;
+  /** Live camera after orbit, zoom, or a preset. */
+  onCamera?: (camera: {
+    rotation_x: number;
+    rotation_orbit: number;
+    zoom: number;
+    target: number[];
+  }) => void;
   /** Voxels the target window may load. Default WINDOW_VOXEL_BUDGET. */
   budget?: number;
   /** Load a region around the window instead (preview): its centre, and its side as `scale` × the window. */
@@ -381,6 +395,8 @@ export function VolumeCube({
   onLoadState,
   onBounds,
   onPreset,
+  camera = null,
+  onCamera,
   budget = WINDOW_VOXEL_BUDGET,
   region = null,
   coarse = null,
@@ -961,6 +977,44 @@ export function VolumeCube({
   useLayoutEffect(() => {
     if (hasCamera) onPresetRef.current?.(cameraPreset);
   }, [cameraPreset, hasCamera, onPresetRef]);
+
+  const applyingCamera = useRef(false);
+  const appliedCameraKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (!camera || !viewState) return;
+    const key = `${camera.rotation_x},${camera.rotation_orbit},${camera.zoom},${camera.target.join(",")}`;
+    if (appliedCameraKey.current === key) return;
+    appliedCameraKey.current = key;
+    const same =
+      Math.abs(viewState.rotationX - camera.rotation_x) < 1e-4 &&
+      Math.abs(viewState.rotationOrbit - camera.rotation_orbit) < 1e-4 &&
+      Math.abs(viewState.zoom - camera.zoom) < 1e-4;
+    if (same) return;
+    applyingCamera.current = true;
+    setViewState((prev) =>
+      prev
+        ? {
+            ...prev,
+            rotationX: camera.rotation_x,
+            rotationOrbit: camera.rotation_orbit,
+            zoom: camera.zoom,
+            target: camera.target.length ? [...camera.target] : prev.target,
+          }
+        : prev,
+    );
+    applyingCamera.current = false;
+  }, [camera, viewState]);
+
+  const onCameraRef = useLatest(onCamera);
+  useEffect(() => {
+    if (!viewState || applyingCamera.current) return;
+    onCameraRef.current?.({
+      rotation_x: viewState.rotationX,
+      rotation_orbit: viewState.rotationOrbit,
+      zoom: viewState.zoom,
+      target: [...viewState.target],
+    });
+  }, [viewState, onCameraRef]);
 
   const onViewStateChange = useCallback(
     ({ viewState: next }: { viewId: string; viewState: ViewState }) => {

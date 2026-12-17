@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 from . import datasets
-from .landmarks import _LANDMARKS_API_DOC, ColorKeyError, ColorValueError, LandmarksWidget
+from .landmarks import (
+    _LANDMARKS_API_DOC,
+    ColorKeyError,
+    ColorValueError,
+    LandmarksWidget,
+    StateError,
+)
 from .measure import (
     along_positions,
     composition,
@@ -56,6 +62,7 @@ __all__ = [
     "ColorKeyError",
     "ColorValueError",
     "LandmarksWidget",
+    "StateError",
     "__version__",
     "along_positions",
     "composition",

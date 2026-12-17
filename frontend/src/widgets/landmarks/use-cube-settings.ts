@@ -38,15 +38,26 @@ export type CubeSettingsPatch = Omit<Partial<CubeSettings>, "render"> & {
 export function useCubeSettings(
   initialContrast: [number, number],
   initialCut: RelativeCut,
+  initial?: {
+    preset?: CubeSettings["preset"];
+    imageMode?: CubeSettings["imageMode"];
+    imageGamma?: number;
+  },
 ): [CubeSettings, (patch: CubeSettingsPatch) => void] {
   const [settings, setSettings] = useState<CubeSettings>(() => ({
     open: false,
-    imageMode: "additive",
-    preset: "top",
+    imageMode: initial?.imageMode ?? "additive",
+    preset: initial?.preset ?? "top",
     resetTick: 0,
     showImage: true,
     showLabels: true,
-    render: DEFAULT_RENDER,
+    render: {
+      ...DEFAULT_RENDER,
+      imageGamma:
+        typeof initial?.imageGamma === "number" && Number.isFinite(initial.imageGamma)
+          ? initial.imageGamma
+          : DEFAULT_RENDER.imageGamma,
+    },
     contrast: initialContrast,
     cut: initialCut,
     bounds: null,
