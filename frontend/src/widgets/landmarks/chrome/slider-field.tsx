@@ -117,7 +117,11 @@ export function SliderField({
           onValueCommit ? (next) => onValueCommit(asSliderValue(next, value)) : undefined
         }
       />
-      <span className="shrink-0 tabular-nums" title={text} data-slider-readout="">
+      <span
+        className="shrink-0 text-foreground tabular-nums group-data-[disabled=true]/field:text-muted-foreground"
+        title={text}
+        data-slider-readout=""
+      >
         {text}
       </span>
       {onReset ? (

@@ -35,6 +35,9 @@ import { SliderField } from "./slider-field";
 
 const GAMMA_LOG2 = 2.32;
 
+const SELECTED_TOGGLE =
+  "border border-transparent aria-pressed:bg-background aria-pressed:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground dark:aria-pressed:border-input dark:aria-pressed:bg-input/30 dark:aria-pressed:text-foreground dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30 dark:data-[state=on]:text-foreground";
+
 export type InspectLoad =
   | { readonly state: "refining" }
   | { readonly state: "ready" }
@@ -240,13 +243,13 @@ export function InspectTab({
             if (picked) patch({ preset: picked as ViewPreset });
           }}
         >
-          <ToggleGroupItem value="top" role="radio" aria-checked={settings.preset === "top"} aria-label="Top view">
+          <ToggleGroupItem value="top" role="radio" aria-checked={settings.preset === "top"} aria-label="Top view" className={SELECTED_TOGGLE}>
             Top
           </ToggleGroupItem>
-          <ToggleGroupItem value="iso" role="radio" aria-checked={settings.preset === "iso"} aria-label="Oblique view">
+          <ToggleGroupItem value="iso" role="radio" aria-checked={settings.preset === "iso"} aria-label="Oblique view" className={SELECTED_TOGGLE}>
             Iso
           </ToggleGroupItem>
-          <ToggleGroupItem value="side" role="radio" aria-checked={settings.preset === "side"} aria-label="Side view">
+          <ToggleGroupItem value="side" role="radio" aria-checked={settings.preset === "side"} aria-label="Side view" className={SELECTED_TOGGLE}>
             Side
           </ToggleGroupItem>
         </ToggleGroup>
@@ -299,10 +302,10 @@ export function InspectTab({
             if (picked) patch({ imageMode: picked as CubeSettings["imageMode"] });
           }}
         >
-          <ToggleGroupItem value="additive" role="radio" aria-checked={settings.imageMode === "additive"}>
+          <ToggleGroupItem value="additive" role="radio" aria-checked={settings.imageMode === "additive"} className={SELECTED_TOGGLE}>
             Additive
           </ToggleGroupItem>
-          <ToggleGroupItem value="mip" role="radio" aria-checked={settings.imageMode === "mip"} aria-label="MIP">
+          <ToggleGroupItem value="mip" role="radio" aria-checked={settings.imageMode === "mip"} aria-label="MIP" className={SELECTED_TOGGLE}>
             MIP
           </ToggleGroupItem>
         </ToggleGroup>
