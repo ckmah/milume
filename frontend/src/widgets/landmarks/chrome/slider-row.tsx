@@ -25,7 +25,14 @@ function nameSliderThumbs(host: HTMLElement, labels: string[], valueText: string
     const input = thumb.querySelector("input");
     if (!label || !input) return;
     thumb.setAttribute("role", "slider");
-    thumb.tabIndex = 0;
+    const off = input.disabled || thumb.hasAttribute("data-disabled");
+    if (off) {
+      thumb.setAttribute("aria-disabled", "true");
+      thumb.tabIndex = -1;
+    } else {
+      thumb.removeAttribute("aria-disabled");
+      thumb.tabIndex = 0;
+    }
     thumb.setAttribute("aria-label", label);
     for (const name of ["aria-valuenow", "aria-valuemin", "aria-valuemax", "aria-orientation"] as const) {
       const value = input.getAttribute(name);
