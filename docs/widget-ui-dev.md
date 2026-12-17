@@ -27,7 +27,7 @@ cd frontend && npm run dev:fixture
 
 ## Panel spacing feedback (no DOM vocabulary needed)
 
-Pick any row or section in the harness preview (or say “too tight on the right”, “black bars”, “text clipped”). Agents follow [`.cursor/rules/panel-grid-feedback.mdc`](../.cursor/rules/panel-grid-feedback.mdc): they map the pick or plain text to `landmarks-panel-grid` / tokens in `tactical.css`, not ad-hoc padding on the parent you clicked. Global inset tweaks: change `--lm-panel-pad` or `--lm-edge-end` on `.milume-widget`. Regression: `npx playwright test e2e/landmarks/panel-grid.spec.ts`.
+Pick any row or section in the harness preview (or say “too tight on the right”, “black bars”, “text clipped”). Agents follow [`.cursor/rules/panel-grid-feedback.mdc`](../.cursor/rules/panel-grid-feedback.mdc): they map the pick or plain text to the panel-grid block in `landmarks.css`, not ad-hoc padding on the parent you clicked. Global inset tweaks: change `--lm-panel-pad` or `--lm-edge-end` on `.landmarks`.
 
 ## Widget UI design loop (impeccable)
 
@@ -78,7 +78,6 @@ CI runs the same build; consumers never need Node.
 | Goal | Command |
 | ---- | ------- |
 | Fast UI edits | `npm run dev:landmarks` |
-| UI component harness | `npm run dev:design-system` (http://127.0.0.1:5177) |
 | Refresh mock state | `npm run dev:fixture` |
 | Design detect (source) | `.cursor/skills/impeccable/scripts/impeccable detect --json src/widgets/landmarks` |
 | Rendered design scan | dev server + `node scripts/design-scan.mjs --ci` |
@@ -125,13 +124,13 @@ cd frontend && npm run dev:landmarks-volume-xsmall
 
 ## PR previews
 
-A pull request that changes `frontend/` publishes an ephemeral static build on the `gh-pages` branch, which is what GitHub Pages serves. The default toy widget harness (no real volumes) is at `https://ckmah.github.io/milume/pr/<N>/`. When `frontend/dev/design-system` is in the tree, the same preview includes it at `https://ckmah.github.io/milume/pr/<N>/design-system/`. One sticky PR comment lists the links that were built and the head SHA. Closing the PR deletes `/pr/<N>/`; a daily sweep deletes any `/pr/<N>/` whose PR is already closed.
+A pull request that changes `frontend/` publishes an ephemeral static build on the `gh-pages` branch, which is what GitHub Pages serves. The default toy widget harness (no real volumes) is at `https://ckmah.github.io/milume/pr/<N>/`. One sticky PR comment lists the links that were built and the head SHA. Closing the PR deletes `/pr/<N>/`; a daily sweep deletes any `/pr/<N>/` whose PR is already closed.
 
 A same-repo pull request that runs Pages also publishes the assembled site at `/pr/<N>/docs/`. The sticky comment gains a Docs link. Closing the PR and the daily sweep still delete the whole `/pr/<N>/`. Harness publish leaves `docs/` in place, and docs publish leaves the harness files in place.
 
 The docs publish and harness previews push to the same branch. The docs publish replaces the site root and leaves `pr/` in place, including `pr/<N>/docs/`, and it removes a leftover `dashboard/` directory with the rest of the root. Preview publish, remove, and sweep only touch `pr/<N>/`. The jobs that push `gh-pages` share the lock `pages-push-refs/heads/main` and do not cancel each other. Those jobs are `publish-site`, `publish-docs-preview`, and preview publish, remove, and sweep. The path filter, the site build, and `pages-ok` queue per pull request, so one pull request cannot cancel another's `pages-ok`. The sweep deletes a directory only when the API reports that PR as `CLOSED` or `MERGED`, or returns a definite 404. Any other lookup error leaves the directory in place. The publish re-checks that the PR is `OPEN` immediately before the push and skips the push otherwise.
 
-`cd frontend && PR_NUMBER=<N> npm run build:preview` writes that tree to `frontend/dist/preview`. `npm run dev:design-system` serves `frontend/dev/design-system` locally.
+`cd frontend && PR_NUMBER=<N> npm run build:preview` writes that tree to `frontend/dist/preview`.
 
 ## Gotchas
 

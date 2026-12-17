@@ -26,8 +26,6 @@ import {
   Trash2Icon,
   type LucideProps,
 } from "lucide-react";
-import "@/styles/tactical.css";
-
 import { BandPlate } from "./motion/group-rise";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";

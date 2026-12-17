@@ -53,13 +53,22 @@
   --lm-ruler-reserve: 0px;
   --lm-ruler-inset: var(--lm-chrome-band);
 
-  /* Shared Soft Float surface — panels + toolbars (shadow-only elevation) */
-  --lm-float-radius: calc(var(--radius) + 0.25rem);
-  --lm-float-border: transparent;
-  /* One fill for every theme: dense enough that chrome text holds AA over tissue. */
-  --lm-float-bg: color-mix(in oklab, var(--card) 88%, transparent);
-  --lm-float-blur: blur(10px);
-  --lm-float-shadow: 0 4px 12px color-mix(in srgb, #000 8%, transparent);
+  /* Dock and hit sizing. Colour and corner radius come from tokens.css. */
+  --lm-dock-width: 17rem;
+  --lm-hit-size: 32px;
+  --lm-lead: 32px;
+  --lm-row-gap: 4px;
+  --lm-text-start: 36px;
+  --lm-edge-end: 20px;
+  --lm-band-inset: 4px;
+  --lm-sub-gap: 6px;
+  --lm-panel-pad: 10px;
+  /* Float shell uses the stock card token. No veil, blur, or square corner. */
+  --lm-float-radius: var(--radius);
+  --lm-float-border: var(--border);
+  --lm-float-bg: var(--card);
+  --lm-float-blur: none;
+  --lm-float-shadow: none;
 
   /*
    * Shared chrome tokens — every toolbar (main, view, context L1/L2, Inspect
@@ -70,7 +79,7 @@
   --lm-toolbar-pad: 0.25rem;
   --lm-toolbar-gap: 0.25rem;
   --lm-toolbar-divider: color-mix(in oklab, var(--foreground) 22%, transparent);
-  --lm-hit-radius: 0px;
+  --lm-hit-radius: var(--radius);
   --lm-hit-fg: color-mix(in oklab, var(--foreground) 72%, transparent);
   --lm-hit-hover-bg: color-mix(in oklab, var(--foreground) 9%, transparent);
   --lm-hit-hover-fg: var(--foreground);
@@ -130,7 +139,6 @@
 }
 
 .landmarks ::-webkit-scrollbar-thumb {
-  border-radius: 0;
   background: color-mix(in oklab, var(--muted-foreground) 40%, transparent);
   border: 2px solid transparent;
   background-clip: padding-box;
@@ -154,10 +162,8 @@
     --lm-halo: #ffffff;
     /* Opaque radius-neighborhood wash (~30% #00e5cc on black). */
     --lm-neigh-fill: #00453d;
-    --lm-float-border: transparent;
-    --lm-float-shadow:
-      0 1px 0 rgb(255 255 255 / 5%) inset,
-      0 5px 14px color-mix(in srgb, #000 28%, transparent);
+    --lm-float-border: var(--border);
+    --lm-float-shadow: none;
   }
 }
 
@@ -175,18 +181,13 @@
   --lm-tooltip-text: #111111;
   --lm-halo: #ffffff;
   --lm-neigh-fill: #00453d;
-  --lm-float-border: transparent;
-  --lm-float-shadow:
-    0 1px 0 rgb(255 255 255 / 5%) inset,
-    0 5px 14px color-mix(in srgb, #000 28%, transparent);
+  --lm-float-border: var(--border);
+  --lm-float-shadow: none;
 }
 
 .landmarks.landmarks--image {
   --lm-plot-bg: var(--lm-plot-bg-image);
-  --lm-float-shadow:
-    0 0 0 1px rgb(255 255 255 / 9%),
-    0 1px 0 rgb(255 255 255 / 5%) inset,
-    0 5px 14px rgb(0 0 0 / 60%);
+  --lm-float-shadow: none;
 }
 
 .landmarks.landmarks--light {
@@ -199,8 +200,8 @@
   --lm-tooltip-text: #ffffff;
   --lm-halo: #ffffff;
   --lm-neigh-fill: #b3f2e8;
-  --lm-float-border: transparent;
-  --lm-float-shadow: 0 4px 12px color-mix(in srgb, #000 7%, transparent);
+  --lm-float-border: var(--border);
+  --lm-float-shadow: none;
   --lm-swatch-ring: color-mix(in oklab, var(--foreground) 55%, transparent);
 }
 
@@ -215,7 +216,6 @@
   height: auto;
   box-sizing: border-box;
   border: 1px solid color-mix(in oklab, var(--lm-border) 70%, transparent);
-  border-radius: 0;
   overflow: hidden;
   background: var(--lm-bg);
   box-shadow:
@@ -291,7 +291,7 @@
   transform: none;
   pointer-events: none;
   color: #111111;
-  font-family: var(--tact-mono, ui-monospace, monospace);
+  font-family: inherit;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
@@ -336,7 +336,6 @@
   width: 100%;
   height: 100%;
   border: none;
-  border-radius: 0;
   outline: none;
   z-index: 1;
   background: var(--lm-plot-bg);
@@ -406,7 +405,6 @@
   overflow: auto;
   padding: 6px 8px;
   border: 1px solid var(--lm-border);
-  border-radius: 0;
   background: color-mix(in srgb, var(--lm-bg) 88%, transparent);
   box-shadow: 0 1px 2px color-mix(in srgb, #000 12%, transparent);
   pointer-events: auto;
@@ -430,7 +428,6 @@
 
 .landmarks__legend-bar {
   width: 10px;
-  border-radius: 0;
   border: 1px solid var(--lm-border);
   flex-shrink: 0;
 }
@@ -459,7 +456,6 @@
   flex: 1;
   height: 100%;
   min-height: 0;
-  border-radius: 0;
 }
 
 .landmarks:fullscreen .landmarks__figure,
@@ -490,7 +486,6 @@
   flex: 1;
   height: 100%;
   min-height: 0;
-  border-radius: 0;
 }
 
 .landmarks--overlay-fs .landmarks__figure {
@@ -535,7 +530,6 @@
   top: 50%;
   width: 40px;
   height: 4px;
-  border-radius: 0;
   transform: translate(-50%, -50%);
   background: var(--lm-text-muted);
   opacity: 0.45;
@@ -568,7 +562,7 @@
   display: none !important;
 }
 
-/* Floating glass chrome — one surface system for docks, sheets, toolbars */
+/* Float shell. Fill is the card token so docks stay readable over the plot. */
 
 .landmarks-float {
   border-radius: var(--lm-float-radius);
@@ -579,11 +573,9 @@
   box-shadow: var(--lm-float-shadow);
 }
 
-/* Beat shadcn Card opaque bg/radius so glass corners don't flash black. */
+/* Card utilities lose to this unlayered rule. The fill stays the card token. */
 .landmarks-float[data-slot="card"],
 .landmarks-float.bg-card {
-  /* background-color only. The shorthand resets background-image and
-     wipes the corner brackets on the Layers card. */
   background-color: var(--lm-float-bg) !important;
   border-color: transparent !important;
   box-shadow: var(--lm-float-shadow) !important;
@@ -604,31 +596,20 @@
 /* The portal host sits on document.body, outside .landmarks, so the float tokens
    have to be set on the host or a portaled panel has no background. */
 [data-milume-portal] {
-  --lm-float-radius: 0px;
-  --lm-float-border: transparent;
-  --lm-float-bg: color-mix(in oklab, var(--card) 88%, transparent);
-  --lm-float-blur: blur(10px);
-  --lm-float-shadow: 0 4px 12px color-mix(in srgb, #000 8%, transparent);
-}
-
-[data-milume-portal].dark,
-.dark [data-milume-portal] {
-  --lm-float-border: transparent;
-  --lm-float-shadow:
-    0 1px 0 rgb(255 255 255 / 5%) inset,
-    0 5px 14px color-mix(in srgb, #000 28%, transparent);
-}
-
-[data-milume-portal].landmarks--image {
-  --lm-float-shadow:
-    0 0 0 1px rgb(255 255 255 / 9%),
-    0 1px 0 rgb(255 255 255 / 5%) inset,
-    0 5px 14px rgb(0 0 0 / 60%);
-}
-
-[data-milume-portal].landmarks--light {
-  --lm-float-border: transparent;
-  --lm-float-shadow: 0 4px 12px color-mix(in srgb, #000 7%, transparent);
+  --lm-dock-width: 17rem;
+  --lm-hit-size: 32px;
+  --lm-lead: 32px;
+  --lm-row-gap: 4px;
+  --lm-text-start: 36px;
+  --lm-edge-end: 20px;
+  --lm-band-inset: 4px;
+  --lm-sub-gap: 6px;
+  --lm-panel-pad: 10px;
+  --lm-float-radius: var(--radius);
+  --lm-float-border: var(--border);
+  --lm-float-bg: var(--card);
+  --lm-float-blur: none;
+  --lm-float-shadow: none;
 }
 
 .landmarks-float-clip {
@@ -976,7 +957,6 @@
   height: var(--lm-trail-hit) !important;
   min-width: var(--lm-trail-hit) !important;
   padding: 0 !important;
-  border-radius: 0 !important;
 }
 
 /* Captions on glass: mix from foreground so tissue behind Soft Float stays readable. */
@@ -1006,7 +986,6 @@
   min-width: 0;
   align-items: center;
   gap: 0.375rem;
-  border-radius: 0;
   text-align: left;
   color: color-mix(in oklab, var(--foreground) 78%, transparent);
   cursor: pointer;
@@ -1026,8 +1005,6 @@
   flex: none;
   font-size: 12px;
   font-weight: 400;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 .landmarks-panel-section-header__main:has(.landmarks-panel-section-header__pin) {
@@ -1049,7 +1026,6 @@
   align-items: center;
   gap: 0.25rem;
   overflow: hidden;
-  border-radius: 0;
   border: none;
   background: var(--lm-chip-bg);
   padding-inline: 0.375rem 0.125rem;
@@ -1059,7 +1035,6 @@
   width: 0.375rem;
   height: 0.375rem;
   flex: none;
-  border-radius: 0;
 }
 
 .landmarks-panel-section-header__pin-label {
@@ -1166,7 +1141,7 @@
 .pseudospace-note--empty {
   width: 100%;
   margin: 0;
-  color: var(--tact-accent);
+  color: var(--primary);
   font-weight: 600;
   text-align: center;
 }
@@ -1186,7 +1161,7 @@
 
 .pseudospace-row--floating .landmarks-layer-row {
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--tact-accent) 45%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent),
     0 12px 28px color-mix(in srgb, var(--foreground) 22%, transparent);
 }
 
@@ -1233,7 +1208,6 @@ body.landmarks-pseudospace-dragging * {
 }
 
 .milume-widget.landmarks .landmarks-panel-section__scroll::-webkit-scrollbar-thumb {
-  border-radius: 0;
   background: color-mix(in oklab, var(--muted-foreground) 40%, transparent);
   border: 2px solid transparent;
   background-clip: padding-box;
@@ -1350,11 +1324,6 @@ body.landmarks-pseudospace-dragging * {
   --lm-slider-height: 24px;
   --lm-slider-value-size: 0.6875rem;
   --lm-slider-value-weight: 500;
-  --lm-slider-thumb-w: 1px;
-  --lm-slider-thumb-h: 13px;
-  --lm-slider-fill: var(--tact-mark);
-  --lm-slider-thumb: var(--tact-mark);
-  --lm-slider-thumb-on: var(--tact-mark);
   --lm-slider-value-color: var(--foreground);
 
   position: relative;
@@ -1364,7 +1333,6 @@ body.landmarks-pseudospace-dragging * {
   min-height: var(--lm-slider-height);
   flex: 1 1 auto;
   padding: 0;
-  border-radius: 0;
   background: transparent;
   box-shadow: none;
   backdrop-filter: none;
@@ -1387,63 +1355,11 @@ body.landmarks-pseudospace-dragging * {
   height: 100% !important;
 }
 
-.landmarks-slider-control [data-slot="slider-track"] {
-  height: 1px;
-  border-radius: 0;
-  background: var(--tact-track);
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-.landmarks-slider-row--disabled .landmarks-slider-control {
-  --lm-slider-fill: var(--tact-range);
-  --lm-slider-thumb: var(--tact-muted);
-  --lm-slider-thumb-on: var(--tact-muted);
-}
-
-.landmarks-slider-row--disabled .landmarks-slider-control [data-slot="slider-track"] {
-  background: color-mix(in srgb, var(--tact-track) 40%, transparent);
-}
-
-.landmarks-slider-control [data-slot="slider-range"] {
-  border-radius: 0;
-  background: var(--lm-slider-fill);
-  box-shadow: none;
-}
-
-.landmarks-slider-control [data-fill="zero"] {
-  position: absolute;
-  top: 50%;
-  z-index: 1;
-  height: 1px;
-  transform: translateY(-50%);
-  background: var(--lm-slider-fill);
-  pointer-events: none;
-}
-
-.landmarks-slider-control:has([data-fill="zero"]) [data-slot="slider-range"] {
-  opacity: 0;
-}
-
-.landmarks-slider-control [data-slot="slider-thumb"],
-.landmarks-slider-control .landmarks-slider-thumb-mark {
-  width: var(--lm-slider-thumb-w);
-  height: var(--lm-slider-thumb-h);
-  border-radius: 0;
-  opacity: 1;
-  background: var(--lm-slider-thumb);
-}
 
 /* Radix thumbs: compose onto centering — never replace -50% or tracking breaks. */
 .landmarks-slider-control [data-slot="slider"] > [data-slot="slider-thumb"] {
   pointer-events: auto;
   transform: var(--radix-slider-thumb-transform, translateX(-50%));
-}
-
-.landmarks-slider-control [data-slot="slider-thumb"]:active,
-.landmarks-slider-control .landmarks-slider-thumb-mark:active {
-  background: var(--lm-slider-thumb-on);
 }
 
 /* Value overlays the left of the fill (DESIGN SliderRow). */
@@ -1517,6 +1433,16 @@ body.landmarks-pseudospace-dragging * {
   width: auto;
 }
 
+.tact-readout {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+
+.landmarks-slider-row--disabled .tact-readout {
+  color: var(--muted-foreground);
+}
+
 .landmarks-slider-row--inline .tact-readout {
   flex: 0 0 3.75rem;
   width: 3.75rem;
@@ -1533,11 +1459,9 @@ body.landmarks-pseudospace-dragging * {
   text-overflow: ellipsis;
   font-size: 11px;
   font-weight: 400;
-  font-variant: small-caps;
-  letter-spacing: 0.1em;
   line-height: 1;
   text-transform: none;
-  color: var(--tact-muted);
+  color: var(--muted-foreground);
   white-space: nowrap;
 }
 
@@ -1910,7 +1834,6 @@ body.landmarks-pseudospace-dragging * {
    (`.landmarks--cube-open`, below). Square like `.landmarks__body`. */
 .landmarks__cube-immersive {
   z-index: 21;
-  border-radius: 0;
   overflow: hidden;
   animation: landmarks-cube-open var(--duration-quick, 180ms) var(--ease-out, ease-out);
 }
@@ -1925,7 +1848,6 @@ body.landmarks-pseudospace-dragging * {
 .landmarks--fs .landmarks__cube-immersive,
 .landmarks:fullscreen .landmarks__cube-immersive,
 .landmarks--overlay-fs .landmarks__cube-immersive {
-  border-radius: 0;
 }
 
 /* Cut plates sit on the grabbable faces. Near and hover strengthen the fill
@@ -1974,7 +1896,6 @@ body.landmarks-pseudospace-dragging * {
   position: absolute;
   height: 1.5rem;
   padding: 0 0.55rem;
-  border-radius: 0;
   font-size: 0.6875rem;
   font-weight: 600;
   line-height: 1.5rem;
@@ -2138,7 +2059,6 @@ body.landmarks-pseudospace-dragging * {
 }
 
 .landmarks-overlay-scroll::-webkit-scrollbar-thumb {
-  border-radius: 0;
   background: color-mix(in oklab, var(--muted-foreground) 40%, transparent);
   border: 2px solid transparent;
   background-clip: padding-box;
@@ -2190,12 +2110,10 @@ body.landmarks-pseudospace-dragging * {
 
 .landmarks__chrome-minimap .landmarks-minimap-float,
 .landmarks__chrome-minimap .landmarks-float-clip {
-  border-bottom-right-radius: 0;
 }
 
 .landmarks__chrome-minimap canvas {
   border-radius: calc(var(--lm-float-radius) - 1px);
-  border-bottom-right-radius: 0;
 }
 
 .landmarks--narrow .landmarks__chrome-minimap {
@@ -2316,7 +2234,6 @@ body.landmarks-pseudospace-dragging * {
   position: relative;
   height: 100%;
   width: 100%;
-  border-radius: 0;
   background: transparent;
 }
 
@@ -2327,7 +2244,6 @@ body.landmarks-pseudospace-dragging * {
   top: 0;
   bottom: 0;
   width: 0.625rem;
-  border-radius: 0;
   background: color-mix(in oklab, var(--foreground) 7%, transparent);
   pointer-events: none;
 }
@@ -2336,7 +2252,6 @@ body.landmarks-pseudospace-dragging * {
   position: absolute;
   left: 0;
   width: 0.625rem;
-  border-radius: 0;
   background: color-mix(in oklab, var(--foreground) 26%, var(--card));
   cursor: grab;
   touch-action: none;
@@ -2357,7 +2272,6 @@ body.landmarks-pseudospace-dragging * {
   margin-left: -0.4375rem;
   padding: 0;
   border: 0;
-  border-radius: 0;
   background: color-mix(in oklab, var(--foreground) 70%, var(--muted-foreground));
   cursor: ns-resize;
 }
@@ -2387,7 +2301,6 @@ body.landmarks-pseudospace-dragging * {
   width: 4px;
   height: 4px;
   margin-left: -2px;
-  border-radius: 0;
   background: var(--foreground);
   transform: translateY(50%);
   pointer-events: none;
@@ -2821,12 +2734,10 @@ body.landmarks-pseudospace-dragging * {
 
 .landmarks__peek-tab--left {
   left: 0;
-  border-radius: 0;
 }
 
 .landmarks__peek-tab--right {
   right: 0;
-  border-radius: 0;
 }
 
 /* Open cube: the docks and peek tabs float over it (Soft Float glass at the
@@ -2865,4 +2776,292 @@ body.landmarks-pseudospace-dragging * {
 
 .landmarks--narrow .landmarks-rulers {
   /* same frame rulers */
+}
+
+@media (pointer: coarse) {
+  .milume-widget,
+  [data-milume-portal] {
+    --lm-hit-size: 44px;
+  }
+}
+
+/* Panel grid placement. Gutters, columns, and scroll lane. No paint. */
+
+.landmarks-slider-row:not(.landmarks-slider-row--inline) .tact-readout {
+  flex: 0 0 4rem;
+  width: 4rem;
+  max-width: 4rem;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.milume-widget [data-panel-row] {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: var(--lm-lead) minmax(0, 1fr) auto;
+  column-gap: var(--lm-row-gap);
+  align-items: center;
+}
+
+.milume-widget [data-panel-row].landmarks-layer-row,
+.milume-widget [data-panel-row].landmarks-cat-trigger {
+  min-height: var(--lm-layer-row-h);
+  max-height: var(--lm-layer-row-h);
+}
+
+.milume-widget .landmarks-overlay-scroll [data-panel-row] {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: var(--lm-lead) minmax(0, 1fr) auto;
+  column-gap: var(--lm-row-gap);
+  align-items: center;
+  width: calc(100% + (2 * var(--lm-overlay-inset-x)));
+  margin-inline-start: calc(-1 * var(--lm-overlay-inset-x));
+  padding-left: 0;
+  padding-right: var(--lm-edge-end);
+}
+
+.milume-widget [data-panel-lead] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--lm-lead);
+  min-width: var(--lm-lead);
+  height: var(--lm-hit-size);
+}
+
+.milume-widget [data-panel-lead] > .landmarks-cat-chevron,
+.milume-widget [data-panel-lead] > .landmarks-panel-section-header__toggle {
+  width: var(--lm-lead);
+  height: var(--lm-hit-size);
+  flex: 0 0 var(--lm-lead);
+}
+
+.milume-widget [data-panel-text] {
+  min-width: 0;
+}
+
+.milume-widget [data-panel-end] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--lm-row-gap);
+  min-width: 0;
+}
+
+.milume-widget .landmarks-panel-band {
+  position: relative;
+}
+
+.milume-widget .landmarks-panel-band__plate {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  bottom: 0;
+  left: var(--lm-band-inset);
+  right: var(--lm-band-inset);
+  pointer-events: none;
+}
+
+.milume-widget .landmarks-overlay-scroll .landmarks-panel-band__plate {
+  left: calc(-1 * var(--lm-overlay-inset-x) + var(--lm-band-inset));
+  right: calc(-1 * var(--lm-overlay-inset-x) + var(--lm-band-inset));
+}
+
+.milume-widget .landmarks-panel-band > :not(.landmarks-panel-band__plate) {
+  position: relative;
+  z-index: 1;
+}
+
+.milume-widget .landmarks-overlay-scroll .landmarks-panel-rule {
+  height: 1px;
+  margin-top: var(--lm-sub-gap);
+  margin-bottom: var(--lm-sub-gap);
+  margin-left: calc(-1 * var(--lm-overlay-inset-x) + var(--lm-text-start));
+  margin-right: calc(-1 * var(--lm-overlay-inset-x) + var(--lm-edge-end));
+}
+
+.milume-widget .landmarks__layers-panel .landmarks-layers-stack__nested {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.milume-widget .landmarks-panel-grid .landmarks-pseudospace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lm-sub-gap);
+  width: 100%;
+  min-width: 0;
+}
+
+.milume-widget .landmarks-panel-grid .pseudospace-group {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  margin-inline: 0;
+  padding-block: var(--lm-sub-gap);
+  padding-inline: 0;
+  min-height: calc(var(--lm-hit-size) + var(--lm-sub-gap));
+}
+
+.milume-widget .landmarks-panel-grid .pseudospace-group__label {
+  margin: 0;
+  padding-inline: var(--lm-panel-pad);
+  padding-block-end: var(--lm-sub-gap);
+}
+
+.milume-widget .landmarks-panel-grid .pseudospace-group--empty {
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  margin-inline: var(--lm-panel-pad);
+}
+
+.milume-widget .landmarks-panel-grid .pseudospace-outside {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  min-height: var(--lm-hit-size);
+  padding-block-start: var(--lm-sub-gap);
+}
+
+.milume-widget .landmarks-overlay-scroll .landmarks-layers-stack__nested {
+  box-sizing: border-box;
+  width: 100%;
+  margin-inline: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.milume-widget .landmarks-panel-grid .landmarks-layers-stack {
+  gap: var(--lm-sub-gap);
+}
+
+.milume-widget .landmarks-panel-grid .landmarks-layers-stack__row {
+  width: 100%;
+  min-width: 0;
+}
+
+.milume-widget .landmarks-panel-grid .landmarks-layers-stack__nested {
+  gap: var(--lm-sub-gap);
+  padding: 0;
+}
+
+.milume-widget .landmarks-panel-grid .landmarks-layers-stack__nested .landmarks-slider-row {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  padding-block: 0;
+  padding-inline-start: calc(var(--lm-panel-pad) + var(--lm-text-start));
+  padding-inline-end: var(--lm-panel-pad);
+}
+
+.milume-widget .landmarks-panel-grid .landmarks-layers-stack__nested .landmarks-slider-row--inline {
+  min-height: var(--lm-layer-row-h);
+  max-height: var(--lm-layer-row-h);
+}
+
+.milume-widget .landmarks-panel-grid .landmarks-layers-stack__nested .landmarks-slider-row--inline .tact-readout {
+  flex: 0 0 4.25rem;
+  width: 4.25rem;
+}
+
+.milume-widget .landmarks-panel-grid .landmarks-panel-section__body [data-slot="field-description"] {
+  padding-inline: var(--lm-panel-pad);
+  padding-block: 0;
+  text-indent: var(--lm-text-start);
+}
+
+.milume-widget .landmarks-panel-grid [data-panel-row] {
+  box-sizing: border-box;
+  width: 100%;
+  margin-inline: 0;
+  padding-block: 0;
+  padding-inline-start: 0;
+  padding-inline-end: var(--lm-panel-pad);
+}
+
+.milume-widget .landmarks-panel-grid > .landmarks-panel-section-header,
+.milume-widget .landmarks-panel-grid > [data-panel-row].landmarks-panel-section-header {
+  height: auto;
+  min-height: var(--lm-hit-size);
+  max-height: none;
+  align-items: center;
+}
+
+.milume-widget
+  .landmarks-panel-grid
+  > .landmarks-panel-section-header:has([data-panel-end] .landmarks-trail-hit) {
+  min-height: calc(var(--lm-hit-size) + var(--lm-sub-gap));
+}
+
+.milume-widget .landmarks-panel-grid.landmarks-panel-section--open > .landmarks-panel-section-header {
+  padding-block: 0;
+  padding-inline-start: 0;
+  padding-inline-end: var(--lm-panel-pad);
+}
+
+.milume-widget .landmarks-panel-grid .landmarks-panel-section-header [data-panel-lead] .landmarks-panel-section-header__toggle {
+  box-sizing: border-box;
+  width: var(--lm-lead);
+  min-width: var(--lm-lead);
+  height: var(--lm-hit-size);
+  margin: 0;
+  padding: 0;
+  justify-content: center;
+  align-items: center;
+}
+
+.milume-widget .landmarks-panel-grid [data-panel-lead] > .landmarks-cat-chevron,
+.milume-widget .landmarks-panel-grid [data-panel-lead] > .landmarks-panel-section-header__toggle,
+.milume-widget .landmarks-panel-grid [data-panel-lead] > .landmarks-hit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.milume-widget .landmarks-panel-grid .landmarks-panel-section-header__main {
+  gap: var(--lm-row-gap);
+  padding: 0;
+}
+
+.milume-widget .landmarks-panel-grid.landmarks-panel-section:not(.landmarks-panel-section--open)
+  > .landmarks-panel-section-header {
+  padding-block: var(--lm-panel-pad);
+}
+
+.milume-widget .landmarks-panel-grid .landmarks-panel-section__scroll {
+  --lm-overlay-inset-x: 0;
+  margin-inline-end: 0;
+  padding-inline: 0;
+  padding-block-end: calc(var(--lm-panel-pad) / 2);
+}
+
+.milume-widget .landmarks-panel-grid.landmarks-overlay-scroll {
+  --lm-overlay-inset-x: 0;
+  margin-inline-end: 0;
+  padding-inline-start: 0;
+  padding-inline-end: 8px;
+}
+
+.milume-widget .landmarks-panel-grid [data-group-rise],
+.milume-widget .landmarks-panel-grid [data-group-row],
+.milume-widget .landmarks-panel-grid .group\/cat {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.milume-widget .landmarks__explore-panel .landmarks-panel-grid__inset-x {
+  box-sizing: border-box;
+  padding-inline: var(--lm-panel-pad);
+}
+
+.milume-widget .landmarks__layers-panel .landmarks-panel-band__plate {
+  display: none;
 }

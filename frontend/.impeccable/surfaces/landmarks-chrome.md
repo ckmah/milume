@@ -31,7 +31,7 @@ A computational biologist inside a marimo/Jupyter cell, reading tissue and cell 
 
 ## Signature move
 
-Bracketed Tactical Veil: one square translucent surface (`--tact-surface`, 4px blur) for every float over live tissue, with 10px corner brackets and gold (`--tact-mark`) inverted hits for active controls.
+Bracketed stock card: docks use `--card`, `--radius`, and `--border` from `tokens.css`. No corner brackets and no gold accent.
 
 ## Open decisions
 
