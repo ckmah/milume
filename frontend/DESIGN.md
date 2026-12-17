@@ -1,6 +1,6 @@
 ---
 name: milume
-description: Notebook-native spatial omics widgets. Bracketed tactical veil over live tissue.
+description: Notebook-native spatial omics widgets. Stock base-mira chrome on tokens.css.
 colors:
   tact-mark: "#edb54a"
   tact-accent-ink: "#111111"
@@ -159,11 +159,9 @@ components:
 
 ## Overview
 
-**Creative North Star: "Bracketed Tactical Veil"**
+**Creative North Star: stock base-mira**
 
-milume floats instrument chrome over a live spatial plot. The chrome is square, translucent, and bracketed at the corners. IBM Plex Mono carries the labels. Gold (`#edb54a`) is the only chromatic chrome color, and it marks the active state.
-
-Docks, sheets, toolbars, and `.tact-popup` share one veil. The fill is `--tact-surface`, the blur is 4px, the edge is 1px `--tact-edge`, and the shadow is `--tact-lift`. Each corner draws a 10px by 1px `--tact-rule` stroke. An active hit, a highlighted menu row, and the on half of a switch fill with `--tact-accent` and set the ink to `#111111`.
+The Tactical skin (square corners, corner brackets, uppercase monospace labels, the gold accent, custom slider paint, and the veil) is removed. Components render with stock base-mira classes. Colour lives only in `src/styles/tokens.css`. `landmarks.css` keeps layout: placement, sizing, and the panel grid. The tables below record the retired skin. Do not reintroduce them.
 
 The surface is Operate. The data and the tools lead. A control that only tunes the picture stays off screen when the default is right for most datasets. Tokens live on `.milume-widget` and `[data-milume-portal]`, never on `:root`.
 
@@ -212,8 +210,6 @@ Landmark cyan, magenta, and lime (and amber, violet, and mint) are for annotatio
 - **Selection strokes (quiet):** `#a3a3a3`, `#8a8a8a`, `#737373`, `#c4c4c4`.
 - **Multi-gene additive channels:** `#ff0099`, `#5cbf00`, `#0088cc` (`GENE_COLORS`).
 - **Cube depth highlight neutral:** `#737373` (`cube-highlight.ts`).
-
-**Dev harness only.** `frontend/dev/design-system` gallery fixtures may use saturated demo accents (`#3d7dff`, `#ff8a00`, `#ff3b3b`) to stress-test layer swatches. Those colors are not part of the shipped Landmarks chrome palette.
 
 ### Plot ground
 
@@ -495,7 +491,7 @@ Reduced motion is one rule. Height, `x`, `y`, scale, and rotate snap. Opacity ma
 - **Don't** set global `:root` or `body` colors from widget CSS.
 - **Don't** apply drop shadows to the plot canvas.
 - **Don't** hand-roll a button or input when a shadcn component exists.
-- **Don't** invent a second float material. Use `landmarks-float` and let tactical.css supply the veil.
+- **Don't** invent a second float material. Floats use `--card` and `--radius` from `tokens.css`.
 - **Don't** move a control between containers when entering minimise mode.
 - **Don't** close one left-dock section because another opened.
 - **Don't** draw points in the Inspect preview or cube.

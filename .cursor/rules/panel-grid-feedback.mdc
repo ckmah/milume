@@ -10,9 +10,9 @@ Clarence does not need to name DOM nodes or CSS layers. When he picks something 
 ## Contract (single implementation surface)
 
 - **Shell:** `landmarks-panel-grid` on framed `PanelBand` and the explore category scroll (`right-stack.tsx`).
-- **CSS:** one block in `frontend/src/styles/tactical.css` under `.milume-widget .landmarks-panel-grid …`.
-- **Tokens:** `--lm-panel-pad`, `--lm-edge-end`, `--lm-text-start`, `--lm-layer-row-h` on `.milume-widget`.
-- **Spec:** `frontend/e2e/landmarks/panel-grid.spec.ts`.
+- **CSS:** the panel-grid block at the end of `frontend/src/widgets/landmarks/landmarks.css` (`.milume-widget .landmarks-panel-grid …`).
+- **Tokens:** `--lm-panel-pad`, `--lm-edge-end`, `--lm-text-start`, `--lm-layer-row-h` on `.landmarks` and `[data-milume-portal]`.
+- **Spec:** the pixel spec was removed with the Tactical skin. Spacing changes still go through this block.
 
 Do not add per-dock padding, scroll inline inset, or `padding-block` on `[data-panel-row].landmarks-layer-row`. Do not reintroduce `padding-inline: 0` on section headers.
 
@@ -49,4 +49,4 @@ Use `component_stack` / `visible_text` only to disambiguate; implementation alwa
 
 ## Verify
 
-After spacing changes touching tactical or panel chrome: `cd frontend && npx playwright test e2e/landmarks/panel-grid.spec.ts`.
+After spacing changes, edit the panel-grid block in `frontend/src/widgets/landmarks/landmarks.css`.

@@ -491,7 +491,7 @@
       },
       {
         "name": "The Scoped Widget Rule",
-        "body": "Never set `:root` theme tokens globally. Tokens live under `.milume-widget` and `[data-milume-portal]`, including the dark ancestor selectors in `tactical.css`.",
+        "body": "Never set `:root` theme tokens globally. Tokens live under `.milume-widget` and `[data-milume-portal]` in `tokens.css`.",
         "section": "colors"
       },
       {
@@ -548,7 +548,7 @@
       "**Don't** set global `:root` or `body` colors from widget CSS.",
       "**Don't** apply drop shadows to the plot canvas.",
       "**Don't** hand-roll a button or input when a shadcn component exists.",
-      "**Don't** invent a second float material. Use `landmarks-float` and let tactical.css supply the veil.",
+      "**Don't** invent a second float material. Floats use `--card` and `--radius` from `tokens.css`.",
       "**Don't** move a control between containers when entering minimise mode.",
       "**Don't** close one left-dock section because another opened.",
       "**Don't** draw points in the Inspect preview or cube.",

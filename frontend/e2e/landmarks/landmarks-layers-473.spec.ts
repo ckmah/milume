@@ -55,14 +55,14 @@ test("cells visibility, micrometre diameter, image sliders, and scale bar", asyn
   const readout = size.locator(".tact-readout");
   await expect(readout).toHaveText("8.0 µm");
   await expect(size.getByRole("slider")).toBeEnabled();
-  expect(await readout.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(237, 181, 74)");
+  expect(await readout.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(255, 255, 255)");
   await expect(page.getByTestId("layer-cells-opacity")).toBeVisible();
 
   const before = await page.evaluate(() => (window as any).__landmarksModel.get("point_size"));
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await expect(size.getByRole("slider")).toBeDisabled();
-  expect(await readout.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(208, 208, 208)");
+  expect(await readout.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(153, 153, 153)");
   await expect.poll(async () => page.evaluate(() => (window as any).__landmarksEngine.getLayerIds() as string[])).not.toContain("landmarks-points");
   expect(await page.evaluate(() => (window as any).__landmarksModel.get("point_size"))).toBe(before);
 
