@@ -5,7 +5,7 @@ const PORTAL_THEME = ["dark", "landmarks--light", "landmarks--dark", "landmarks-
 
 function portalClassName(widget: HTMLElement) {
   return cn(
-    "milume-widget pointer-events-none fixed inset-0 z-50 [&>*]:pointer-events-auto",
+    "pointer-events-none fixed inset-0 z-50 [&>*]:pointer-events-auto",
     PORTAL_THEME.filter((name) => widget.classList.contains(name)),
   );
 }
