@@ -127,8 +127,20 @@ test.describe("Landmarks volume smoke", () => {
 
   test("inspect toolbar visible before cube", async ({ page }) => {
     await page.getByRole("radio", { name: "Inspect", exact: true }).click();
-    await expect(page.getByTestId("context-inspect-toolbar")).toBeVisible();
+    const bar = page.getByTestId("context-inspect-toolbar");
+    await expect(bar).toBeVisible();
     await expect(layerToggle(page, "image")).toBeVisible();
+    const gamma = bar.getByRole("group").filter({ hasText: "Image gamma" });
+    await expect(gamma.locator("[data-slider-readout]")).toHaveText("1.00");
+    const panel = page.locator("[data-shell-panel]");
+    const panelBox = (await panel.boundingBox())!;
+    const readout = bar.locator("[data-slider-readout]").first();
+    const reset = bar.getByRole("button", { name: "Reset image" });
+    const readoutBox = (await readout.boundingBox())!;
+    const resetBox = (await reset.boundingBox())!;
+    expect(readoutBox.x + readoutBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width - 6);
+    expect(resetBox.x + resetBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width - 6);
+    expect(resetBox.x).toBeGreaterThanOrEqual(panelBox.x + 6);
   });
 
   test("one esc closes the cube and leaves Inspect", async ({ page }) => {

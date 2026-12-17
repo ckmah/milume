@@ -2917,6 +2917,10 @@ body.landmarks-pseudospace-dragging * {
 .landmarks-shell:focus-within :is(.landmarks-shell__rail, .landmarks-shell__slot),
 .landmarks-shell[data-tap] :is(.landmarks-shell__rail, .landmarks-shell__slot) { opacity: 1; transition-duration: 220ms; transition-delay: 120ms; }
 .landmarks-shell__panel, .landmarks-shell__page { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; }
+.landmarks-shell__page [data-testid="info-context-row"] { padding-inline: 0.5rem; }
+.milume-widget :is([data-testid="info-stacked-bar"], [data-testid="info-allcells-bar"], [data-testid="info-selection-bar"]) [data-slot="progress-track"] { background: color-mix(in srgb, var(--foreground) 22%, transparent); }
+.landmarks-shell__slot[data-tab="inspect"] .landmarks-shell__page { box-sizing: border-box; min-width: 0; padding: var(--lm-panel-pad); }
+.landmarks-shell__page [data-testid="context-inspect-toolbar"] { min-width: 0; width: 100%; }
 /* Inspect tools live in the panel. The old bar was centered on the plot and wider than the dock, so Top sat off the left edge. */
 .landmarks-shell__page .landmarks__chrome-context { position: relative; inset: auto; left: auto; bottom: auto; transform: none; width: 100%; max-width: 100%; pointer-events: auto; }
 .landmarks-shell__page .landmarks__chrome-context .landmarks-toolbar { flex-wrap: wrap; width: 100%; max-width: 100%; }

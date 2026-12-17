@@ -37,6 +37,32 @@ test("Info category composition is a table of Progress bars inside the chart wel
   await expect(table.getByRole("progressbar").first()).toBeVisible();
   await expect(page.getByTestId("info-donut")).toHaveCount(0);
 
+  const caption = page.getByTestId("info-context-row").locator("p").last();
+  const firstCell = table.locator("td").first();
+  const captionBox = (await caption.boundingBox())!;
+  const cellBox = (await firstCell.boundingBox())!;
+  const cellPad = await firstCell.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+  expect(Math.abs(captionBox.x - (cellBox.x + cellPad))).toBeLessThan(2);
+
+  const rows = table.locator("tbody tr");
+  const rowCount = await rows.count();
+  expect(rowCount).toBeGreaterThan(1);
+  const counts: number[] = [];
+  for (let i = 0; i < rowCount; i++) {
+    counts.push(Number((await rows.nth(i).locator("td").nth(1).innerText()).replace(/,/g, "")));
+  }
+  const total = counts.reduce((sum, n) => sum + n, 0);
+  expect(total).toBeGreaterThan(0);
+  const shareTableBox = (await table.boundingBox())!;
+  for (let i = 0; i < rowCount; i++) {
+    const track = rows.nth(i).locator('[data-slot="progress-track"]');
+    const indicator = rows.nth(i).locator('[data-slot="progress-indicator"]');
+    const trackBox = (await track.boundingBox())!;
+    const indicatorBox = (await indicator.boundingBox())!;
+    expect(trackBox.width).toBeGreaterThan(shareTableBox.width * 0.25);
+    expect(indicatorBox.width / trackBox.width).toBeCloseTo(counts[i]! / total, 1);
+  }
+
   const well = page.getByTestId("info-chart-well");
   const tableBox = (await table.boundingBox())!;
   const wellBox = (await well.boundingBox())!;

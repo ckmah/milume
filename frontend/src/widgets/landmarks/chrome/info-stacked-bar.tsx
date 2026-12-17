@@ -34,7 +34,7 @@ function CompositionTable({
         <TableRow>
           <TableHead>Category</TableHead>
           <TableHead>Cells</TableHead>
-          <TableHead>Share</TableHead>
+          <TableHead className="w-full">Share</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -56,8 +56,8 @@ function CompositionTable({
                 </span>
               </TableCell>
               <TableCell className="tabular-nums">{slice.value.toLocaleString()}</TableCell>
-              <TableCell>
-                <Progress value={pct} aria-label={`${slice.label} share`} />
+              <TableCell className="w-full">
+                <Progress className="w-full" value={pct} aria-label={`${slice.label} share`} />
               </TableCell>
             </TableRow>
           );

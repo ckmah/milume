@@ -71,6 +71,7 @@ function ScalarSlider({
   max,
   step,
   value,
+  formatValue,
   onValueChange,
 }: {
   label: string;
@@ -78,6 +79,7 @@ function ScalarSlider({
   max: number;
   step: number;
   value: number;
+  formatValue?: (value: number) => string;
   onValueChange: (value: number) => void;
 }) {
   return (
@@ -87,6 +89,7 @@ function ScalarSlider({
       max={max}
       step={step}
       value={value}
+      formatValue={formatValue}
       onValueChange={(next) => {
         if (typeof next === "number") onValueChange(next);
       }}
@@ -358,6 +361,7 @@ export function InspectTab({
           max={GAMMA_LOG2}
           step={0.05}
           value={gammaLog2}
+          formatValue={(v) => formatSliderReadout(2 ** v, 0.01)}
           onValueChange={(v) => patch({ render: { imageGamma: 2 ** v } })}
         />
       </section>
