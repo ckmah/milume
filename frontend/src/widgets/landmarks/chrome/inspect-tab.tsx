@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Toolbar } from "@base-ui/react/toolbar";
 import {
   BookmarkCheckIcon,
@@ -19,7 +19,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
-import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
@@ -32,6 +31,7 @@ import type { CubeSettings, CubeSettingsPatch } from "../use-cube-settings";
 import type { AdjustSection as Section } from "../use-inspect-cube";
 import { ChromeLoadIndicator } from "./load-indicator";
 import { formatSliderReadout } from "./slider-readout";
+import { SliderField } from "./slider-field";
 
 const GAMMA_LOG2 = 2.32;
 
@@ -44,48 +44,6 @@ export function toInspectLoad(load: InspectLoad["state"], loadError: string): In
   if (load === "error") return { state: "error", message: loadError };
   if (load === "refining") return { state: "refining" };
   return { state: "ready" };
-}
-
-function asNumbers(value: number | readonly number[]): number[] {
-  return typeof value === "number" ? [value] : [...value];
-}
-
-function nameSliderThumbs(host: HTMLElement, labels: string[], valueText: string[]) {
-  const thumbs = host.querySelectorAll<HTMLElement>('[data-slot="slider-thumb"]');
-  thumbs.forEach((thumb, index) => {
-    const label = labels[index];
-    const input = thumb.querySelector("input");
-    if (!label || !input) return;
-    thumb.setAttribute("role", "slider");
-    thumb.tabIndex = 0;
-    thumb.setAttribute("aria-label", label);
-    for (const name of ["aria-valuenow", "aria-valuemin", "aria-valuemax", "aria-orientation"] as const) {
-      const value = input.getAttribute(name);
-      if (value != null) thumb.setAttribute(name, value);
-    }
-    const text = valueText[index];
-    if (text) thumb.setAttribute("aria-valuetext", text);
-    input.setAttribute("aria-hidden", "true");
-    input.removeAttribute("aria-label");
-    if (thumb.dataset.rangeKeys === "1") return;
-    thumb.dataset.rangeKeys = "1";
-    thumb.addEventListener("focus", () => {
-      input.focus({ preventScroll: true });
-    });
-    thumb.addEventListener("keydown", (event) => {
-      if (event.target !== thumb || event.altKey || event.metaKey || event.ctrlKey) return;
-      input.focus({ preventScroll: true });
-      const forwarded = new KeyboardEvent("keydown", {
-        key: event.key,
-        code: event.code,
-        bubbles: true,
-        cancelable: true,
-        shiftKey: event.shiftKey,
-      });
-      input.dispatchEvent(forwarded);
-      if (forwarded.defaultPrevented) event.preventDefault();
-    });
-  });
 }
 
 function gradientCss(name: PaletteName): string {
@@ -122,29 +80,17 @@ function ScalarSlider({
   value: number;
   onValueChange: (value: number) => void;
 }) {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const readout = formatSliderReadout(value, step);
-  useLayoutEffect(() => {
-    const host = hostRef.current;
-    if (host) nameSliderThumbs(host, [label], [readout]);
-  });
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <div className="flex items-center justify-between gap-2">
-        <Label>{label}</Label>
-        <span className="text-muted-foreground text-xs tabular-nums">{readout}</span>
-      </div>
-      <div ref={hostRef}>
-        <Slider
-          aria-label={label}
-          min={min}
-          max={max}
-          step={step}
-          value={[value]}
-          onValueChange={(next) => onValueChange(asNumbers(next)[0] ?? value)}
-        />
-      </div>
-    </div>
+    <SliderField
+      label={label}
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      onValueChange={(next) => {
+        if (typeof next === "number") onValueChange(next);
+      }}
+    />
   );
 }
 
@@ -169,45 +115,21 @@ function RangeSlider({
   onLive: (v: Range) => void;
   onCommit: (v: Range) => void;
 }) {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const lo = formatSliderReadout(value[0] - offset, step);
-  const hi = formatSliderReadout(value[1] - offset, step);
-  useLayoutEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    nameSliderThumbs(
-      host,
-      [`${label}, minimum`, `${label}, maximum`],
-      [`${lo}${unit ? ` ${unit}` : ""}`, `${hi}${unit ? ` ${unit}` : ""}`],
-    );
-  });
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <div className="flex items-center justify-between gap-2">
-        <Label>{label}</Label>
-        <span className="text-muted-foreground text-xs tabular-nums">
-          {lo}–{hi}
-          {unit ? ` ${unit}` : ""}
-        </span>
-      </div>
-      <div ref={hostRef}>
-        <Slider
-          aria-label={label}
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          onValueChange={(next) => {
-            const nums = asNumbers(next);
-            onLive([nums[0] ?? value[0], nums[1] ?? value[1]]);
-          }}
-          onValueCommitted={(next) => {
-            const nums = asNumbers(next);
-            onCommit([nums[0] ?? value[0], nums[1] ?? value[1]]);
-          }}
-        />
-      </div>
-    </div>
+    <SliderField
+      label={label}
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      formatValue={(v) => `${formatSliderReadout(v - offset, step)}${unit ? ` ${unit}` : ""}`}
+      onValueChange={(next) => {
+        if (Array.isArray(next)) onLive([next[0]!, next[1]!]);
+      }}
+      onValueCommit={(next) => {
+        if (Array.isArray(next)) onCommit([next[0]!, next[1]!]);
+      }}
+    />
   );
 }
 
