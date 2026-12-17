@@ -5,10 +5,10 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
 
 import { MODE_LABELS, MODE_SHORTCUTS } from "../helpers";
 import {
@@ -17,6 +17,8 @@ import {
   chromeMenuClass,
   modeIcon,
 } from "./primitives";
+import { useWidgetPortalContainer } from "./use-widget-portal";
+
 /** Last-used mode per group (keyed by `modes.join()`), remembered across renders. */
 const lastUsedByGroup = new Map<string, string>();
 
@@ -48,6 +50,7 @@ export function ModeDropdown({
   defaultMode?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [wrapRef] = useWidgetPortalContainer();
 
   if (!modes.length) return null;
   const key = modes.join(",");
@@ -68,7 +71,7 @@ export function ModeDropdown({
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      <div className="relative">
+      <div ref={wrapRef} className="relative">
         <ChromeTooltip
           label={`${label} · right-click for ${menuNoun}`}
           shortcut={MODE_SHORTCUTS[current]}
@@ -106,30 +109,33 @@ export function ModeDropdown({
           sideOffset={8}
           className={chromeMenuClass}
         >
-          {modes.map((id) => {
-            const ItemIcon = modeIcon(id);
-            const itemLabel = MODE_LABELS[id] ?? id;
-            const isActive = mode === id;
-            return (
-              <DropdownMenuItem
-                key={id}
-                className={cn(
-                  "gap-2 py-1 text-xs",
-                  isActive &&
-                    "bg-accent text-accent-foreground focus:bg-accent focus:text-accent-foreground",
-                )}
-                onClick={() => armMode(id)}
-              >
-                <ItemIcon className="size-3.5" />
-                <span className="flex-1">{itemLabel}</span>
-                {MODE_SHORTCUTS[id] ? (
-                  <span className="text-[10px] text-muted-foreground tabular-nums">
-                    {MODE_SHORTCUTS[id]}
-                  </span>
-                ) : null}
-              </DropdownMenuItem>
-            );
-          })}
+          <DropdownMenuRadioGroup
+            value={current}
+            onValueChange={(next) => {
+              if (typeof next === "string" && next) armMode(next);
+            }}
+          >
+            {modes.map((id) => {
+              const ItemIcon = modeIcon(id);
+              const itemLabel = MODE_LABELS[id] ?? id;
+              return (
+                <DropdownMenuRadioItem
+                  key={id}
+                  value={id}
+                  closeOnClick
+                  className="gap-2 py-1 text-xs"
+                >
+                  <ItemIcon className="size-3.5" />
+                  <span className="flex-1">{itemLabel}</span>
+                  {MODE_SHORTCUTS[id] ? (
+                    <span className="text-[10px] text-muted-foreground tabular-nums">
+                      {MODE_SHORTCUTS[id]}
+                    </span>
+                  ) : null}
+                </DropdownMenuRadioItem>
+              );
+            })}
+          </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </div>
     </DropdownMenu>

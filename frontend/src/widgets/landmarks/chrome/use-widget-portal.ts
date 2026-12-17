@@ -5,12 +5,30 @@ const PORTAL_THEME = ["dark", "landmarks--light", "landmarks--dark", "landmarks-
 
 function portalClassName(widget: HTMLElement) {
   return cn(
-    "milume-widget pointer-events-none fixed inset-0 z-50",
+    "pointer-events-none fixed inset-0 z-50 [&>*]:pointer-events-auto",
     PORTAL_THEME.filter((name) => widget.classList.contains(name)),
   );
 }
 
-/** Fixed portal host in the widget shadow root so popups keep widget theme tokens. */
+/** Host lives inside `.milume-widget` so `widget.contains(menu)` stays true, including fullscreen. */
+export function widgetPortalHost(widget: HTMLElement | null): HTMLElement | null {
+  if (!widget) return null;
+  const existing = widget.querySelector(":scope > [data-milume-portal]");
+  return existing instanceof HTMLElement ? existing : null;
+}
+
+export function ensureWidgetPortalHost(widget: HTMLElement): HTMLElement {
+  let host = widgetPortalHost(widget);
+  if (!host) {
+    host = widget.ownerDocument.createElement("div");
+    host.setAttribute("data-milume-portal", "");
+    widget.appendChild(host);
+  }
+  host.className = portalClassName(widget);
+  return host;
+}
+
+/** Portal host inside the widget root (same shadow root as the widget). */
 export function useWidgetPortalContainer() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [portalEl, setPortalEl] = useState<HTMLElement | null>(null);
@@ -21,19 +39,7 @@ export function useWidgetPortalContainer() {
     ) as HTMLElement | null;
     if (!widget) return;
 
-    const root = widget.getRootNode();
-    const parent =
-      root instanceof ShadowRoot
-        ? root
-        : widget.ownerDocument?.body || document.body;
-    let host = parent.querySelector(
-      "[data-milume-portal]",
-    ) as HTMLElement | null;
-    if (!host) {
-      host = widget.ownerDocument.createElement("div");
-      host.setAttribute("data-milume-portal", "");
-      parent.appendChild(host);
-    }
+    const host = ensureWidgetPortalHost(widget);
     const apply = () => {
       host.className = portalClassName(widget);
     };

@@ -492,7 +492,7 @@ test.describe("LandmarksWidget", () => {
     await landmark.click();
     await expect.poll(() => getModel(page, "mode")).toBe("spline");
     await landmark.click({ button: "right" });
-    await page.getByRole("menuitem", { name: /Point/ }).click();
+    await page.getByRole("menuitemradio", { name: /Point/ }).click();
     await expect.poll(() => getModel(page, "mode")).toBe("point");
     await bar.getByRole("radio", { name: "Select" }).click();
     await bar.getByRole("button", { name: /Point\. Right-click for landmark menu/ }).click();

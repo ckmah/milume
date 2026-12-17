@@ -12,6 +12,7 @@ import {
 import {
   CUBE_VIEW_SEL,
   CUBE_VOLUME_INSET,
+  clickCubePreset,
   analyzeIssue395PanckSitesInCubeView,
   canvasStatsGl,
   expectIssue395PanckMagentaSitesInCubeMainViewport,
@@ -91,7 +92,7 @@ export async function openIssue395CubeAtInspectCentre(page: Page) {
 }
 
 export async function setCubePreset(page: Page, preset: "Top view" | "Oblique view") {
-  await page.getByRole("radio", { name: preset }).click();
+  await clickCubePreset(page, preset);
   await waitCubeRefined(page);
   await page.waitForTimeout(preset === "Oblique view" ? 800 : 600);
 }
@@ -167,6 +168,8 @@ export async function prepareIssue395DapiOnlyObliqueDirectOrder(page: Page) {
 }
 
 export async function setCubeLabels(page: Page, on: boolean) {
+  const inspect = page.getByRole("tab", { name: "Inspect", exact: true });
+  if ((await inspect.getAttribute("aria-selected")) !== "true") await inspect.click();
   const btn = page.getByRole("button", { name: "Labels" });
   const pressed = (await btn.getAttribute("aria-pressed")) === "true";
   if (pressed !== on) await btn.click();

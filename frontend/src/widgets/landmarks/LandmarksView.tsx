@@ -609,7 +609,7 @@ export function LandmarksView({
             </Suspense>
           </div>
         ) : null}
-        <LandmarkCanvasMenu lm={lm} engine={engine} rootEl={rootEl} />
+        <LandmarkCanvasMenu lm={lm} engine={engine} />
               </div>
             </>
           }

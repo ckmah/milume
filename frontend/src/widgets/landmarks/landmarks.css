@@ -593,8 +593,7 @@
   background: var(--lm-float-bg);
 }
 
-/* The portal host sits on document.body, outside .landmarks, so the float tokens
-   have to be set on the host or a portaled panel has no background. */
+/* The portal host is inside .landmarks. Float tokens still sit on the host so a portaled panel keeps its background. */
 [data-milume-portal] {
   --lm-dock-width: 17rem;
   --lm-hit-size: 32px;
@@ -3086,8 +3085,13 @@ body.landmarks-pseudospace-dragging * {
 .landmarks-shell:focus-within :is(.landmarks-shell__rail, .landmarks-shell__slot),
 .landmarks-shell[data-tap] :is(.landmarks-shell__rail, .landmarks-shell__slot) { opacity: 1; transition-duration: 220ms; transition-delay: 120ms; }
 .landmarks-shell__panel, .landmarks-shell__page { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; }
+/* Inspect tools live in the panel. The old bar was centered on the plot and wider than the dock, so Top sat off the left edge. */
+.landmarks-shell__page .landmarks__chrome-context { position: relative; inset: auto; left: auto; bottom: auto; transform: none; width: 100%; max-width: 100%; pointer-events: auto; }
+.landmarks-shell__page .landmarks__chrome-context .landmarks-toolbar { flex-wrap: wrap; width: 100%; max-width: 100%; }
+/* Layer settings used to open upward from a bar at the bottom of the plot. In the panel that puts the slider above the widget. */
+.landmarks-shell__page [data-testid="context-l2-anchor"] { top: calc(100% + 0.375rem); bottom: auto; }
 .landmarks-shell__tabs { flex: none; width: 100%; }
-.milume-widget .landmarks-shell__rail :is(.landmarks-toolbar, .landmarks__chrome-context, .landmarks__chrome-tools, .landmarks__chrome-view) { display: flex; position: static; transform: none; inset: auto; width: 40px; max-width: 40px; min-height: 0; flex-direction: column; align-items: stretch; pointer-events: auto; }
+.milume-widget .landmarks-shell__rail :is(.landmarks-toolbar, .landmarks__chrome-context, .landmarks__chrome-tools, .landmarks__chrome-view) { display: flex; position: static; transform: none; inset: auto; width: 40px; max-width: 40px; min-height: 0; flex-direction: column; align-items: stretch; pointer-events: auto; overflow: hidden; }
 .landmarks-shell__rail .landmarks__chrome-tools > * { grid-area: auto; position: static; }
 .landmarks--narrow .landmarks-shell__slot { display: flex; }
 @container (max-width: 520px) {

@@ -30,6 +30,7 @@ import {
   expectMapBandShowsMultichannelImage,
   expectNoDeckShaderCompileOverlay,
   hideMapPointsForImageAssert,
+  clickCubePreset,
 } from "../helpers/shader-and-pixels";
 import {
   getModel,
@@ -109,7 +110,7 @@ test.describe("multichannel 3D (#395) — landmarks-volume harness", () => {
 
   test("contrast drag changes cube GL readback for each channel", async ({ page }) => {
     await openIssue395CubeAtInspectCentre(page);
-    await page.getByRole("radio", { name: "Oblique view" }).click();
+    await clickCubePreset(page, "Oblique view");
     await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-refining", "false", { timeout: 120_000 });
     await openImagePanelInInspect(page);
 
@@ -253,7 +254,7 @@ test.describe("multichannel 3D (#395) — landmarks-volume harness", () => {
 
   test("screenshot: cube two-channel blend", async ({ page }) => {
     await openIssue395CubeAtInspectCentre(page);
-    await page.getByRole("radio", { name: "Oblique view" }).click();
+    await clickCubePreset(page, "Oblique view");
     await page.waitForTimeout(800);
     await stabilizeUi(page);
     const widget = page.locator(".milume-widget.landmarks");

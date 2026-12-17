@@ -13,6 +13,30 @@ export const CUBE_VOLUME_INSET = { x0: 0.2, y0: 0.2, x1: 0.8, y1: 0.8 } as const
 export const CUBE_MAIN_VIEWPORT_RIGHT_MARGIN_PX = 60;
 export const CUBE_MAIN_VIEWPORT = { x0: 0.2, y0: 0.1, x1: 1, y1: 0.85 } as const;
 
+/** Camera radios live on the Inspect tab. Layers hides that tab, so open it before the click. */
+export async function clickCubePreset(page: Page, preset: "Top view" | "Oblique view") {
+  const radio = page.getByRole("radio", { name: preset });
+  if (!(await radio.isVisible())) {
+    await page.getByRole("tab", { name: "Inspect", exact: true }).click();
+  }
+  await radio.click();
+}
+
+/** Channel switches live on the Layers tab. Inspect hides that tab. */
+export async function revealLayerChannels(page: Page) {
+  const panel = page.locator("[data-shell-panel]");
+  if ((await panel.getAttribute("data-collapsed")) === "true") {
+    await page.getByRole("button", { name: "Show left panel" }).click();
+  }
+  await page.getByRole("tab", { name: "Layers", exact: true }).click();
+  const layers = page.getByTestId("panel-section-layers");
+  if (await layers.getByRole("button", { name: "Expand Layers" }).count()) {
+    await layers.click({ force: true });
+  }
+  const row = page.getByTestId("layers-image-row");
+  if ((await row.getAttribute("aria-expanded")) !== "true") await row.click({ force: true });
+}
+
 export type ChannelTintCounts = { dapi: number; panck: number; bright: number };
 
 export type MainViewportSample = ChannelTintCounts & {
@@ -303,7 +327,7 @@ export async function expectIssue395PanckMagentaSitesInCubeMainViewport(
   page: Page,
   preset: "Top view" | "Oblique view",
 ) {
-  await page.getByRole("radio", { name: preset }).click();
+  await clickCubePreset(page, preset);
   await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-refining", "false", { timeout: 120_000 });
   await page.waitForTimeout(600);
   const analysis = await analyzeIssue395PanckSitesInCubeView(page);
@@ -327,7 +351,7 @@ export async function expectCubeMainViewportMultichannelTints(
   preset: "Top view" | "Oblique view",
   minDapi = preset === "Top view" ? 150 : MAIN_VIEWPORT_MIN_DAPI,
 ) {
-  await page.getByRole("radio", { name: preset }).click();
+  await clickCubePreset(page, preset);
   await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-refining", "false", { timeout: 120_000 });
   await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-image-format", /r8unorm|r16unorm|r32float/, {
     timeout: 120_000,
@@ -448,7 +472,7 @@ export async function cubeGlFootprintSample(
   page: Page,
   preset: "Top view" | "Oblique view",
 ): Promise<number[] | null> {
-  await page.getByRole("radio", { name: preset }).click();
+  await clickCubePreset(page, preset);
   await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-refining", "false", { timeout: 120_000 });
   await page.waitForTimeout(500);
   return page.evaluate(
@@ -540,6 +564,7 @@ export async function expectCubeFootprintChangesTopToIso(page: Page) {
 }
 
 export async function expectCubeDapiContrastRemovesBlue(page: Page) {
+  await revealLayerChannels(page);
   await page.getByTestId("layer-channel-PanCK").click({ force: true });
   await expect
     .poll(async () => {
@@ -560,7 +585,7 @@ export async function expectCubeDapiContrastRemovesBlue(page: Page) {
     await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
     await expect(page.getByRole("dialog", { name: "Cube" })).toBeVisible({ timeout: 60_000 });
     await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-refining", "false", { timeout: 120_000 });
-    await page.getByRole("radio", { name: "Oblique view" }).click();
+    await clickCubePreset(page, "Oblique view");
     await page.waitForTimeout(800);
   };
   await reopenCube();
@@ -594,6 +619,7 @@ export async function expectCubePanckOffRemovesMagenta(page: Page) {
   expect(before).toBeTruthy();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Cube" })).toHaveCount(0, { timeout: 30_000 });
+  await revealLayerChannels(page);
   await page.getByTestId("layer-channel-PanCK").click({ force: true });
   await expect
     .poll(async () => {
@@ -611,7 +637,7 @@ export async function expectCubePanckOffRemovesMagenta(page: Page) {
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
   await expect(page.getByRole("dialog", { name: "Cube" })).toBeVisible({ timeout: 60_000 });
   await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-refining", "false", { timeout: 120_000 });
-  await page.getByRole("radio", { name: "Oblique view" }).click();
+  await clickCubePreset(page, "Oblique view");
   await page.waitForTimeout(800);
   const after = await cubeGlTintStats(page);
   expect(after).toBeTruthy();
@@ -622,7 +648,7 @@ export async function expectCubePanckOffRemovesMagenta(page: Page) {
 }
 
 export async function expectCubePanckOffDimsMagentaLive(page: Page) {
-  await page.getByRole("radio", { name: "Oblique view" }).click();
+  await clickCubePreset(page, "Oblique view");
   await page.waitForTimeout(600);
   const before = await cubeGlTintStats(page, CUBE_CONTRAST_INSET);
   expect(before).toBeTruthy();
@@ -677,7 +703,7 @@ export async function expectCubeDapiOnlyShowsVolume(page: Page) {
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
   await expect(page.getByRole("dialog", { name: "Cube" })).toBeVisible({ timeout: 60_000 });
   await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-refining", "false", { timeout: 120_000 });
-  await page.getByRole("radio", { name: "Oblique view" }).click();
+  await clickCubePreset(page, "Oblique view");
   await page.waitForTimeout(600);
   const stats = await cubeGlTintStats(page);
   expect(stats).toBeTruthy();
@@ -706,7 +732,7 @@ export async function expectCubeMainViewportScreenshot(
   preset: "Top view" | "Oblique view",
   attachName: string,
 ) {
-  await page.getByRole("radio", { name: preset }).click();
+  await clickCubePreset(page, preset);
   await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-refining", "false", { timeout: 120_000 });
   await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-image-format", /r8unorm|r16unorm|r32float/, {
     timeout: 120_000,
@@ -764,7 +790,7 @@ export async function expectMapCubeImageChannelStateAligned(page: Page) {
 
 /** PanCK off/on via layers UI while cube is open; main viewport magenta must drop then return. */
 export async function expectCubeMainViewportChangesWhenPanckToggledViaLayers(page: Page) {
-  await page.getByRole("radio", { name: "Oblique view" }).click();
+  await clickCubePreset(page, "Oblique view");
   await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-refining", "false", { timeout: 120_000 });
   await page.waitForTimeout(500);
   await rejectCubeViewportSolidFill(page, "PanCK toggle baseline");
@@ -787,6 +813,7 @@ export async function expectCubeMainViewportChangesWhenPanckToggledViaLayers(pag
   await expectMapCubeImageChannelStateAligned(page);
   const pngTwoChannel = await page.locator(CUBE_VIEW_SEL).screenshot();
 
+  await revealLayerChannels(page);
   const panckSwitch = page.getByTestId("layer-channel-PanCK");
   await expect(panckSwitch).toBeVisible();
   const clickPanckSwitch = async () => {
