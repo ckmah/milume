@@ -17,12 +17,12 @@ import {
 } from "../helpers";
 import { ModeDropdown } from "./mode-dropdown";
 import {
-  ChromeTooltip,
+  Hint,
   ModeToggle,
   TOOLBAR_CLASS,
   ToolbarDivider,
   chromeHitClass,
-} from "./primitives";
+} from "./toolbar-chrome";
 
 export function Topbar({
   modes,
@@ -109,7 +109,7 @@ export function ZoomControls({
 }) {
   return (
     <>
-      <ChromeTooltip label="Zoom in" shortcut="=">
+      <Hint label="Zoom in" shortcut="=">
         <Button
           type="button"
           variant="ghost"
@@ -123,8 +123,8 @@ export function ZoomControls({
         >
           <PlusIcon className="size-4" />
         </Button>
-      </ChromeTooltip>
-      <ChromeTooltip label="Zoom out" shortcut="-">
+      </Hint>
+      <Hint label="Zoom out" shortcut="-">
         <Button
           type="button"
           variant="ghost"
@@ -138,8 +138,8 @@ export function ZoomControls({
         >
           <MinusIcon className="size-4" />
         </Button>
-      </ChromeTooltip>
-      <ChromeTooltip label="Reset view" shortcut="0">
+      </Hint>
+      <Hint label="Reset view" shortcut="0">
         <Button
           type="button"
           variant="ghost"
@@ -153,7 +153,7 @@ export function ZoomControls({
         >
           <Maximize2Icon className="size-4" />
         </Button>
-      </ChromeTooltip>
+      </Hint>
     </>
   );
 }
@@ -162,7 +162,7 @@ export function ZoomControls({
 export function FullscreenButton({ fullscreen, onToggle }: { fullscreen: boolean; onToggle: () => void }) {
   const label = fullscreen ? "Exit full screen" : "Full screen";
   return (
-    <ChromeTooltip label={label} shortcut="F">
+    <Hint label={label} shortcut="F">
       <Button
         type="button"
         variant="ghost"
@@ -174,6 +174,6 @@ export function FullscreenButton({ fullscreen, onToggle }: { fullscreen: boolean
       >
         {fullscreen ? <MinimizeIcon className="size-4" /> : <MaximizeIcon className="size-4" />}
       </Button>
-    </ChromeTooltip>
+    </Hint>
   );
 }

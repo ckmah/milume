@@ -665,7 +665,7 @@ export async function expectCubePanckOffDimsMagentaLive(page: Page) {
   await page.getByRole("tab", { name: "Layers", exact: true }).click();
   const layers = page.getByTestId("panel-section-layers");
   if (await layers.getByRole("button", { name: "Expand Layers" }).count()) {
-    await layers.click({ force: true });
+    await layers.getByRole("button", { name: "Expand Layers" }).click({ force: true });
   }
   const row = page.getByTestId("layers-image-row");
   if ((await row.getAttribute("aria-expanded")) !== "true") await row.click({ force: true });

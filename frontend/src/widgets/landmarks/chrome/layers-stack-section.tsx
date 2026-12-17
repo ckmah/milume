@@ -1,18 +1,20 @@
-import {
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactElement,
-} from "react";
-import { ChevronRightIcon } from "lucide-react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { FieldDescription } from "@/components/ui/field";
-import { Button } from "@/components/ui/button";
-import { GroupBody, GroupChevron } from "./motion/group-rise";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemMedia,
+  ItemTitle,
+} from "@/components/ui/item";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
 
 import { channelDisplayColor } from "@/widgets/volume-cube/tint-palette";
 
@@ -20,8 +22,7 @@ import type { ImageChannelRow, LandmarksModel } from "../use-landmarks-model";
 import { ChannelColorPicker } from "./channel-color-picker";
 import { cellSizeControl, knownUmPerUnit } from "./layers-size";
 import { formatSliderReadout } from "./slider-readout";
-import { PanelRow } from "./primitives";
-import { TactSliderRow } from "./slider-row";
+import { SliderField } from "./slider-field";
 
 const MAX_VISIBLE_CHANNELS = 6;
 
@@ -39,7 +40,7 @@ function contrastCeiling(name: string, hi: number, domain: Map<string, number>):
   return next;
 }
 
-function imageSliderRows({
+function ImageSliderRows({
   ch,
   fallbackAlpha,
   domain,
@@ -51,45 +52,47 @@ function imageSliderRows({
   domain: Map<string, number>;
   solo: boolean;
   lm: LandmarksModel;
-}): ReactElement[] {
+}) {
   const lo = ch.contrast_limits?.[0] ?? 0;
   const hi = ch.contrast_limits?.[1] ?? 255;
   const ceiling = contrastCeiling(ch.name, hi, domain);
   const alpha = channelAlpha(ch, fallbackAlpha);
   const contrastLabel = `${ch.name} contrast`;
   const opacityLabel = `${ch.name} opacity`;
-  return [
-    <TactSliderRow
-      key={`${ch.name}-contrast`}
-      inline
-      className="landmarks-slider-row--contrast"
-      caption={contrastLabel}
-      aria-label={contrastLabel}
-      testId={solo ? "layer-image-contrast" : `layer-channel-contrast-${ch.name}`}
-      min={0}
-      max={ceiling}
-      step={1}
-      value={[lo, hi]}
-      readout={`${formatSliderReadout(lo, 1)}–${formatSliderReadout(hi, 1)}`}
-      onValueChange={(v) => {
-        lm.patchImageChannel(ch.name, { contrast_limits: [v[0]!, v[1]!] });
-      }}
-    />,
-    <TactSliderRow
-      key={`${ch.name}-opacity`}
-      inline
-      className="landmarks-slider-row--alpha"
-      caption={opacityLabel}
-      aria-label={opacityLabel}
-      testId={solo ? "layer-image-opacity" : `layer-channel-opacity-${ch.name}`}
-      min={0}
-      max={1}
-      step={0.01}
-      value={[alpha]}
-      readout={formatSliderReadout(alpha, 0.01)}
-      onValueChange={(v) => lm.patchImageChannel(ch.name, { alpha: v[0] ?? alpha })}
-    />,
-  ];
+  return (
+    <>
+      <SliderField
+        className="landmarks-slider-row--contrast"
+        label={contrastLabel}
+        ariaLabel={contrastLabel}
+        testId={solo ? "layer-image-contrast" : `layer-channel-contrast-${ch.name}`}
+        min={0}
+        max={ceiling}
+        step={1}
+        value={[lo, hi]}
+        formatValue={(v) => formatSliderReadout(v, 1)}
+        onValueChange={(next) => {
+          if (!Array.isArray(next)) return;
+          lm.patchImageChannel(ch.name, { contrast_limits: [next[0]!, next[1]!] });
+        }}
+        onReset={() => lm.patchImageChannel(ch.name, { contrast_limits: [0, Math.min(255, ceiling)] })}
+      />
+      <SliderField
+        className="landmarks-slider-row--alpha"
+        label={opacityLabel}
+        ariaLabel={opacityLabel}
+        testId={solo ? "layer-image-opacity" : `layer-channel-opacity-${ch.name}`}
+        min={0}
+        max={1}
+        step={0.01}
+        value={alpha}
+        onValueChange={(next) => {
+          if (typeof next === "number") lm.patchImageChannel(ch.name, { alpha: next });
+        }}
+        onReset={() => lm.patchImageChannel(ch.name, { alpha: fallbackAlpha })}
+      />
+    </>
+  );
 }
 
 function formatImageHeaderLabel(channels: ImageChannelRow[]): string {
@@ -104,58 +107,60 @@ function ImageChannelRowControl({
   ch,
   index,
   solo,
-  onFocus,
   onToggle,
   onColor,
 }: {
   ch: ImageChannelRow;
   index: number;
   solo: boolean;
-  onFocus?: () => void;
   onToggle: (next: boolean) => void;
   onColor: (next: string | null) => void;
 }) {
   const tint = channelDisplayColor(ch.color, index, solo);
-
-  const onRowKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      onToggle(!ch.visible);
-    }
-  };
-
   return (
-    <PanelRow
-      role="button"
-      tabIndex={0}
+    <Item
+      size="xs"
       data-testid={`layer-channel-row-${ch.name}`}
-      className="landmarks-image-channel-row"
+      className="landmarks-image-channel-row cursor-pointer"
+      tabIndex={0}
       onClick={() => onToggle(!ch.visible)}
-      onFocus={() => onFocus?.()}
-      onKeyDown={onRowKey}
-      lead={<ChannelColorPicker name={ch.name} color={tint} onColorChange={onColor} />}
-      end={
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onToggle(!ch.visible);
+        }
+      }}
+    >
+      <ItemMedia>
+        <span
+          className="landmarks-layer-swatch landmarks-channel-color-swatch"
+          style={{ backgroundColor: tint }}
+          aria-hidden
+        />
+      </ItemMedia>
+      <ItemContent>
+        <ItemTitle className="landmarks-image-channel-row__name">{ch.name}</ItemTitle>
+      </ItemContent>
+      <ItemActions>
+        <span onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+          <ChannelColorPicker name={ch.name} color={tint} onColorChange={onColor} />
+        </span>
         <Switch
           size="sm"
           checked={ch.visible}
           aria-label={`Show ${ch.name}`}
           data-testid={`layer-channel-${ch.name}`}
+          onClick={(event) => event.stopPropagation()}
           onCheckedChange={(next) => onToggle(next)}
-          onClick={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
         />
-      }
-    >
-      <span className="landmarks-image-channel-row__name">{ch.name}</span>
-    </PanelRow>
+      </ItemActions>
+    </Item>
   );
 }
 
-/** Layers accordion body — Cells (map style) and optional Image (volume). */
+/** Layers accordion body: Cells and optional Image. */
 export function LayersStackSection({ lm }: { lm: LandmarksModel }) {
   const { category_columns, volume, active_category } = lm;
-  const [cellsOpen, setCellsOpen] = useState(true);
-  const [imageOpen, setImageOpen] = useState(false);
   const contrastDomain = useRef(new Map<string, number>());
   const [channelCapHint, setChannelCapHint] = useState(false);
   const hasImage = Boolean(volume?.image_url);
@@ -210,7 +215,7 @@ export function LayersStackSection({ lm }: { lm: LandmarksModel }) {
 
   if (!category_columns.length && !hasImage) {
     return (
-      <FieldDescription className="px-0 pb-2">
+      <FieldDescription>
         No layers yet. Load category columns or a volume image in the notebook.
       </FieldDescription>
     );
@@ -218,198 +223,131 @@ export function LayersStackSection({ lm }: { lm: LandmarksModel }) {
 
   const multiImage = displayChannels.length > 1;
   const imageBody = (
-    <GroupBody
-      open={imageOpen}
-      className="landmarks-layers-stack__nested landmarks-image-controls flex flex-col pb-1"
-    >
+    <div className="landmarks-layers-stack__nested landmarks-image-controls flex flex-col">
       {multiImage
-        ? displayChannels.flatMap((ch, index) => [
-            <ImageChannelRowControl
-              key={`${ch.name}-row`}
-              ch={ch}
-              index={index}
-              solo={ch.visible && visibleChannels.length === 1}
-              onToggle={(next) => toggleChannel(ch.name, next)}
-              onColor={(next) => lm.patchImageChannel(ch.name, { color: next })}
-            />,
-            ...imageSliderRows({
-              ch,
-              fallbackAlpha: imageAlpha,
-              domain: contrastDomain.current,
-              solo: false,
-              lm,
-            }),
-          ])
+        ? displayChannels.map((ch, index) => (
+            <div key={ch.name} className="flex flex-col">
+              <ImageChannelRowControl
+                ch={ch}
+                index={index}
+                solo={ch.visible && visibleChannels.length === 1}
+                onToggle={(next) => toggleChannel(ch.name, next)}
+                onColor={(next) => lm.patchImageChannel(ch.name, { color: next })}
+              />
+              <ImageSliderRows
+                ch={ch}
+                fallbackAlpha={imageAlpha}
+                domain={contrastDomain.current}
+                solo={false}
+                lm={lm}
+              />
+            </div>
+          ))
         : displayChannels[0]
-          ? imageSliderRows({
-              ch: displayChannels[0],
-              fallbackAlpha: imageAlpha,
-              domain: contrastDomain.current,
-              solo: true,
-              lm,
-            })
+          ? (
+            <ImageSliderRows
+              ch={displayChannels[0]}
+              fallbackAlpha={imageAlpha}
+              domain={contrastDomain.current}
+              solo={true}
+              lm={lm}
+            />
+          )
           : null}
       {multiImage && channelCapHint ? (
-        <p key="channel-cap" className="m-0 text-[11px] text-foreground/80">
+        <p className="m-0 text-xs text-foreground/80">
           At most {MAX_VISIBLE_CHANNELS} channels at once.
         </p>
       ) : null}
-    </GroupBody>
+    </div>
   );
 
   return (
-    <div className="landmarks-layers-stack flex flex-col gap-0">
+    <Accordion defaultValue={["cells"]} className="landmarks-layers-stack rounded-none border-0">
       {category_columns.length ? (
-        <div className="landmarks-layers-stack__row">
-          <PanelRow
-            className="landmarks-layer-row text-xs text-foreground"
-            data-testid="layers-cells-row"
-            lead={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="landmarks-cat-chevron shrink-0"
-                aria-expanded={cellsOpen}
-                aria-label={cellsOpen ? "Collapse cells layer" : "Expand cells layer"}
-                data-testid="layers-cells-header"
-                onClick={() => setCellsOpen((v) => !v)}
-              >
-                <GroupChevron open={cellsOpen}>
-                  <ChevronRightIcon
-                    className="landmarks-layer-icon landmarks-cat-chevron-icon size-[0.875rem] shrink-0 opacity-70"
-                    aria-hidden
-                  />
-                </GroupChevron>
-              </Button>
-            }
-            end={
-              <Switch
-                size="sm"
-                className="shrink-0"
-                checked={cellsVisible}
-                aria-label={cellsVisible ? "Hide cells layer" : "Show cells layer"}
-                data-testid="layer-toggle-cells"
-                onCheckedChange={(next) => lm.setCellsVisible(next)}
-              />
-            }
-          >
-            <Button
-              type="button"
-              variant="ghost"
-              className="landmarks-layers-image-trigger h-full min-h-0 min-w-0 justify-start px-0 text-xs font-normal text-foreground hover:bg-transparent"
-              onClick={() => setCellsOpen((v) => !v)}
+        <AccordionItem value="cells">
+          <div className="flex items-center" data-testid="layers-cells-row">
+            <AccordionTrigger
+              className="flex-1"
+              data-testid="layers-cells-header"
+              aria-label="Cells layer"
             >
-              <span
-                className={cn(
-                  "landmarks-layer-label min-w-0 flex-1 truncate text-left",
-                  !cellsVisible && "opacity-45",
-                )}
-              >
-                {cellsHeader}
-              </span>
-            </Button>
-          </PanelRow>
-          <GroupBody
-            open={cellsOpen}
-            className="landmarks-layers-stack__nested flex flex-col pb-1"
-          >
-            <TactSliderRow
-              inline
+              <span className="landmarks-layer-label">{cellsHeader}</span>
+            </AccordionTrigger>
+            <Switch
+              size="sm"
+              checked={cellsVisible}
+              aria-label={cellsVisible ? "Hide cells layer" : "Show cells layer"}
+              data-testid="layer-toggle-cells"
+              onCheckedChange={(next) => lm.setCellsVisible(next)}
+            />
+          </div>
+          <AccordionContent>
+            <SliderField
               className="landmarks-slider-row--point-size"
-              caption={sizeControl.caption}
-              aria-label={umPerUnit != null ? "Cell dot diameter" : "Cell point size"}
+              label={sizeControl.caption}
+              ariaLabel={umPerUnit != null ? "Cell dot diameter" : "Cell point size"}
               testId="layer-cells-point-size"
               min={sizeControl.min}
               max={sizeControl.max}
               step={sizeControl.step}
               disabled={!cellsVisible}
-              value={[sizeControl.value]}
+              value={sizeControl.value}
               formatValue={(v) => `${formatSliderReadout(v, sizeControl.step)} ${sizeControl.unit}`}
-              onValueChange={(v) => {
-                const next = v[0];
-                if (next == null || !cellsVisible) return;
+              onValueChange={(next) => {
+                if (typeof next !== "number" || !cellsVisible) return;
                 lm.setPointSize(sizeControl.toPointSize(next));
               }}
+              onReset={() => lm.setPointSize(1)}
             />
-            <TactSliderRow
-              inline
+            <SliderField
               className="landmarks-slider-row--cells-opacity"
-              caption="Opacity"
-              aria-label="Cells opacity"
+              label="Opacity"
+              ariaLabel="Cells opacity"
               testId="layer-cells-opacity"
               min={0}
               max={1}
               step={0.01}
-              value={[cellsOpacity]}
-              onValueChange={(v) => lm.setCellsOpacity(v[0] ?? cellsOpacity)}
+              value={cellsOpacity}
+              onValueChange={(next) => {
+                if (typeof next === "number") lm.setCellsOpacity(next);
+              }}
+              onReset={() => lm.setCellsOpacity(0.8)}
             />
-          </GroupBody>
-        </div>
+          </AccordionContent>
+        </AccordionItem>
       ) : null}
 
-      {category_columns.length && hasImage ? (
-        <div className="landmarks-panel-rule" data-panel-rule="" />
-      ) : null}
       {hasImage ? (
-        <div className="landmarks-layers-stack__row">
-          <PanelRow
-            className="landmarks-layer-row text-xs text-foreground"
-            data-testid="layers-image-header"
-            lead={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="landmarks-cat-chevron shrink-0"
-                aria-expanded={imageOpen}
-                aria-label={imageOpen ? "Collapse image layer" : "Expand image layer"}
-                data-testid="layers-image-row"
-                onClick={() => setImageOpen((v) => !v)}
-              >
-                <GroupChevron open={imageOpen}>
-                  <ChevronRightIcon
-                    className="landmarks-layer-icon landmarks-cat-chevron-icon size-[0.875rem] shrink-0 opacity-70"
-                    aria-hidden
-                  />
-                </GroupChevron>
-              </Button>
-            }
-            end={
-              <Switch
-                size="sm"
-                className="shrink-0"
-                checked={imageVisible}
-                aria-label={imageVisible ? "Hide image layer" : "Show image layer"}
-                data-testid="layer-toggle-image"
-                onCheckedChange={(next) => lm.setImageVisible(next)}
-              />
-            }
-          >
-            <Button
-              type="button"
-              variant="ghost"
-              className="landmarks-layers-image-trigger h-full min-h-0 min-w-0 justify-start px-0 text-xs font-normal text-foreground hover:bg-transparent"
-              onClick={() => setImageOpen((v) => !v)}
+        <AccordionItem value="image">
+          <div className="flex items-center" data-testid="layers-image-header">
+            <AccordionTrigger
+              className="flex-1"
+              data-testid="layers-image-row"
+              aria-label="Image layer"
             >
-              <span className="landmarks-layer-label min-w-0 flex-1 truncate text-left">
-                {imageHeaderLabel}
-              </span>
-            </Button>
-          </PanelRow>
-          {multiImage ? (
-            <div
-              className="landmarks-image-channel-list overflow-x-hidden"
-              data-testid="layer-channel-list"
-            >
-              {imageBody}
-            </div>
-          ) : (
-            imageBody
-          )}
-        </div>
+              <span className="landmarks-layer-label">{imageHeaderLabel}</span>
+            </AccordionTrigger>
+            <Switch
+              size="sm"
+              checked={imageVisible}
+              aria-label={imageVisible ? "Hide image layer" : "Show image layer"}
+              data-testid="layer-toggle-image"
+              onCheckedChange={(next) => lm.setImageVisible(next)}
+            />
+          </div>
+          <AccordionContent>
+            {multiImage ? (
+              <div className="landmarks-image-channel-list overflow-x-hidden" data-testid="layer-channel-list">
+                {imageBody}
+              </div>
+            ) : (
+              imageBody
+            )}
+          </AccordionContent>
+        </AccordionItem>
       ) : null}
-    </div>
+    </Accordion>
   );
 }
 

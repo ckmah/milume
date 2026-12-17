@@ -422,7 +422,7 @@ Below 640px, Info (capped), then Layers (flex-fill and scroll), share one top-le
 
 ### Chrome tokens
 
-One set for the tool cluster, View control, context levels, Inspect tab, and peek tabs. Class constants live in `chrome/primitives.tsx`. Tactical overrides the on-state and the float material.
+One set for the tool cluster, View control, context levels, Inspect tab, and peek tabs. Class constants live in `chrome/toolbar-chrome.tsx`.
 
 | Role | Class | Tokens |
 | --- | --- | --- |

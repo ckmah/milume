@@ -12,11 +12,11 @@ import {
 
 import { MODE_LABELS, MODE_SHORTCUTS } from "../helpers";
 import {
-  ChromeTooltip,
+  Hint,
   chromeHitWideClass,
   chromeMenuClass,
   modeIcon,
-} from "./primitives";
+} from "./toolbar-chrome";
 import { useWidgetPortalContainer } from "./use-widget-portal";
 
 /** Last-used mode per group (keyed by `modes.join()`), remembered across renders. */
@@ -72,7 +72,7 @@ export function ModeDropdown({
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <div ref={wrapRef} className="relative">
-        <ChromeTooltip
+        <Hint
           label={`${label} · right-click for ${menuNoun}`}
           shortcut={MODE_SHORTCUTS[current]}
         >
@@ -103,7 +103,7 @@ export function ModeDropdown({
             <Icon className="size-4" />
             <ChevronDownIcon className="size-2.5 shrink-0 opacity-70" />
           </DropdownMenuTrigger>
-        </ChromeTooltip>
+        </Hint>
         <DropdownMenuContent
           align="start"
           sideOffset={8}

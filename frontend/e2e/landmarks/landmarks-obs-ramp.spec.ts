@@ -81,6 +81,7 @@ test.describe("Landmarks numeric obs heat strip", () => {
 
     const strip = right.getByTestId("num-heat-strip");
     await expect(strip).toBeVisible();
+    await expect(strip.getByRole("img")).toBeVisible();
     await expect(strip.getByTestId("num-heat-max")).toHaveText(
       formatLegendValue(obsColor.color_vmax),
     );

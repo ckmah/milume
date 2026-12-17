@@ -24,7 +24,7 @@ async function openLayersSection(page: import("@playwright/test").Page) {
   }
   const layers = page.getByTestId("panel-section-layers");
   if (await layers.getByRole("button", { name: "Expand Layers" }).count()) {
-    await layers.click();
+    await layers.getByRole("button", { name: "Expand Layers" }).click();
   }
 }
 

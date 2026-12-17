@@ -3,7 +3,6 @@ import { Toolbar } from "@base-ui/react/toolbar";
 import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { ChromeTooltipSideContext } from "./primitives";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -89,7 +88,7 @@ export function LandmarkShell({
         className="landmarks-shell__rail"
         data-testid="landmarks-rail"
       >
-        <ChromeTooltipSideContext.Provider value="right">{rail}</ChromeTooltipSideContext.Provider>
+        {rail}
         <Button
           type="button"
           variant="ghost"

@@ -37,9 +37,9 @@ async function expectSliderRowMidline(row: Locator) {
       return box.y + box.height / 2;
     };
     return {
-      label: mid(el.querySelector(".landmarks-slider-caption")),
+      label: mid(el.querySelector('[data-slot="field-label"]')),
       track: mid(el.querySelector('[data-slot="slider-track"]')),
-      value: mid(el.querySelector(".tact-readout")),
+      value: mid(el.querySelector("[data-slider-readout]")),
     };
   });
   expect(centers.label).not.toBeNull();
@@ -50,9 +50,10 @@ async function expectSliderRowMidline(row: Locator) {
 }
 
 async function openLayers(page: Page) {
-  const header = page.getByTestId("panel-section-layers");
-  const expanded = await header.getByRole("button", { name: "Collapse Layers" }).count();
-  if (!expanded) await header.click();
+  const section = page.getByTestId("panel-section-layers");
+  if (await section.getByRole("button", { name: "Expand Layers" }).count()) {
+    await section.getByRole("button", { name: "Expand Layers" }).click();
+  }
   await expect(page.getByTestId("layers-cells-row")).toBeVisible();
 }
 
@@ -75,8 +76,8 @@ test("cells visibility, micrometre diameter, image sliders, and scale bar", asyn
   await stabilizeUi(page);
 
   const landmarksHeader = page.getByTestId("panel-section-landmarks");
-  if (!(await landmarksHeader.getByRole("button", { name: "Collapse Landmarks" }).count())) {
-    await landmarksHeader.click();
+  if (await landmarksHeader.getByRole("button", { name: "Expand Landmarks" }).count()) {
+    await landmarksHeader.getByRole("button", { name: "Expand Landmarks" }).click();
   }
   const selectionMenu = page.getByTestId("landmark-row").first().getByRole("button", { name: "Layer actions" });
   const dock = page.locator(".landmarks__chrome-dock--left");
@@ -94,7 +95,7 @@ test("cells visibility, micrometre diameter, image sliders, and scale bar", asyn
 
   const size = page.getByTestId("layer-cells-point-size");
   await expectSliderRowMidline(size);
-  const readout = size.locator(".tact-readout");
+  const readout = size.locator("[data-slider-readout]");
   await expect(readout).toHaveText("8.0 µm");
   await expect(size.getByRole("slider")).toBeEnabled();
   expect(await readout.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(255, 255, 255)");
@@ -118,7 +119,7 @@ test("cells visibility, micrometre diameter, image sliders, and scale bar", asyn
 
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
-  await expect(size.locator(".tact-readout")).toHaveText("8.0 µm");
+  await expect(size.locator("[data-slider-readout]")).toHaveText("8.0 µm");
   expect(await page.evaluate(() => (window as any).__landmarksModel.get("point_size"))).toBe(before);
   await expect.poll(async () => page.evaluate(() => (window as any).__landmarksEngine.getLayerIds() as string[])).toContain("landmarks-points");
 
@@ -127,8 +128,8 @@ test("cells visibility, micrometre diameter, image sliders, and scale bar", asyn
   await expect(page.locator(".landmarks__layers-panel").getByText("Channels", { exact: true })).toHaveCount(0);
   await expect(page.getByTestId("layer-image-opacity")).toBeVisible();
   await expect(page.getByTestId("layer-image-contrast")).toBeVisible();
-  await expect(page.locator(".landmarks-slider-caption").filter({ hasText: "DAPI contrast" })).toBeVisible();
-  await expect(page.locator(".landmarks-slider-caption").filter({ hasText: "Opacity" }).last()).toBeVisible();
+  await expect(page.locator('[data-slot="field-label"]').filter({ hasText: "DAPI contrast" })).toBeVisible();
+  await expect(page.locator('[data-slot="field-label"]').filter({ hasText: "Opacity" }).last()).toBeVisible();
 
   const scale = page.getByTestId("map-scale-bar");
   const plot = page.locator(".landmarks__plot");
@@ -190,9 +191,9 @@ test("cells visibility, micrometre diameter, image sliders, and scale bar", asyn
   await expectSliderRowMidline(contrastRow);
   await expectSliderRowMidline(page.getByTestId("layer-image-opacity"));
   const [captionBox, trackBox, readoutBox] = await Promise.all([
-    contrastRow.locator(".landmarks-slider-caption").boundingBox(),
-    contrastRow.locator(".landmarks-slider-control").boundingBox(),
-    contrastRow.locator(".tact-readout").boundingBox(),
+    contrastRow.locator('[data-slot="field-label"]').boundingBox(),
+    contrastRow.locator('[data-slot="slider"]').boundingBox(),
+    contrastRow.locator("[data-slider-readout]").boundingBox(),
   ]);
   expect(captionBox && trackBox && readoutBox).toBeTruthy();
   expect(captionBox!.x).toBeLessThan(trackBox!.x);
@@ -202,9 +203,11 @@ test("cells visibility, micrometre diameter, image sliders, and scale bar", asyn
   await page.getByRole("tab", { name: "Explore", exact: true }).click();
   await page.getByRole("tab", { name: "cat" }).click();
   await page.getByRole("button", { name: "Expand region" }).click();
-  const regionList = page.locator(".group\\/cat").filter({ hasText: "Cortex" });
   await expect(page.getByTestId("category-row")).toHaveCount(3);
-  await expect(regionList.locator("[data-group-row] .landmarks-layer-label")).toHaveCount(4);
+  const regionItem = page.locator("[data-slot='accordion-item']").filter({
+    has: page.getByRole("button", { name: /region/ }),
+  });
+  await expect(regionItem.locator(".landmarks-layer-label")).toHaveCount(4);
 });
 
 test("image layer sliders are independent and long labels truncate", async ({ page }) => {
@@ -258,7 +261,7 @@ test("image layer sliders are independent and long labels truncate", async ({ pa
     }),
   ).toEqual({ dapiAlpha: 1, dapiHi: 199, panckAlpha: 0.7, panckHi: 180 });
 
-  const caption = page.locator(".landmarks-slider-caption", { hasText: `${longName} contrast` });
+  const caption = page.locator('[data-slot="field-label"]', { hasText: `${longName} contrast` });
   await caption.scrollIntoViewIfNeeded();
   await expect(caption).toHaveAttribute("title", `${longName} contrast`);
   const truncated = await caption.evaluate((el) => {

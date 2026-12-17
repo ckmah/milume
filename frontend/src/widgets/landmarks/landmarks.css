@@ -618,7 +618,7 @@
 /*
  * One toolbar: main tools, View CTA, context L1 + L2, Inspect bar and the
  * "no 3D image" pill all use `.landmarks-toolbar` on the float surface
- * (`TOOLBAR_CLASS` in chrome/primitives.tsx). Unlayered, so it beats Tailwind.
+ * (`TOOLBAR_CLASS` in chrome/toolbar-chrome.tsx). Unlayered, so it beats Tailwind.
  */
 .landmarks-toolbar {
   display: flex;
@@ -1110,9 +1110,17 @@
 }
 
 .landmarks__layers-panel .landmarks-panel-section--open {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   /* Keep the header and one row when a sibling list takes the leftover. */
   min-height: calc(var(--lm-hit-size) + var(--lm-layer-row-h));
+}
+
+.landmarks__layers-panel .landmarks-panel-section--open > [data-slot="accordion-content"] {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* A short pseudospace list stays in the section. Proportional shrink was
@@ -1187,6 +1195,8 @@ body.landmarks-pseudospace-dragging * {
 .landmarks__layers-panel .landmarks-panel-section__scroll {
   flex: 1 1 auto;
   min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
   overscroll-behavior: contain;
 }
 
@@ -1314,7 +1324,7 @@ body.landmarks-pseudospace-dragging * {
 }
 
 /*
- * Slider row tokens — shared by TactCapsuleSlider + TactSignedSlider.
+ * Slider row tokens for the stock Slider layout.
  * Keep regular + bidirectional visually in sync; do not fork thumb/fill/value here.
  */
 .landmarks-slider-control {
@@ -1629,10 +1639,14 @@ body.landmarks-pseudospace-dragging * {
   padding-inline: 0.25rem;
 }
 
-.landmarks-adjust .landmarks-slider-control {
+.landmarks-adjust .landmarks-slider-control,
+.landmarks-adjust [data-slot="slider"] {
   flex: none;
   width: 10rem;
   min-width: 10rem;
+}
+.landmarks-layer-panel {
+  min-width: 16rem;
 }
 
 .landmarks-adjust__reset.landmarks-hit {
@@ -2903,6 +2917,10 @@ body.landmarks-pseudospace-dragging * {
 .landmarks-shell:focus-within :is(.landmarks-shell__rail, .landmarks-shell__slot),
 .landmarks-shell[data-tap] :is(.landmarks-shell__rail, .landmarks-shell__slot) { opacity: 1; transition-duration: 220ms; transition-delay: 120ms; }
 .landmarks-shell__panel, .landmarks-shell__page { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; }
+.landmarks-shell__page [data-testid="info-context-row"] { padding-inline: 0.5rem; }
+.milume-widget :is([data-testid="info-stacked-bar"], [data-testid="info-allcells-bar"], [data-testid="info-selection-bar"]) [data-slot="progress-track"] { background: color-mix(in srgb, var(--foreground) 22%, transparent); }
+.landmarks-shell__slot[data-tab="inspect"] .landmarks-shell__page { box-sizing: border-box; min-width: 0; padding: var(--lm-panel-pad); }
+.landmarks-shell__page [data-testid="context-inspect-toolbar"] { min-width: 0; width: 100%; }
 /* Inspect tools live in the panel. The old bar was centered on the plot and wider than the dock, so Top sat off the left edge. */
 .landmarks-shell__page .landmarks__chrome-context { position: relative; inset: auto; left: auto; bottom: auto; transform: none; width: 100%; max-width: 100%; pointer-events: auto; }
 .landmarks-shell__page .landmarks__chrome-context .landmarks-toolbar { flex-wrap: wrap; width: 100%; max-width: 100%; }

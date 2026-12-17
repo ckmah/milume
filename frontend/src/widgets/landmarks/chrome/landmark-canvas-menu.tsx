@@ -20,7 +20,7 @@ import {
 import type { EngineHandle } from "../engine";
 import { NODE_EDITABLE } from "../helpers";
 import type { LandmarksModel } from "../use-landmarks-model";
-import { chromeMenuClass } from "./primitives";
+import { chromeMenuClass } from "./toolbar-chrome";
 import { useWidgetPortalContainer } from "./use-widget-portal";
 
 type MenuState = {

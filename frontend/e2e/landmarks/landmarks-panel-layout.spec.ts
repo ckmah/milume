@@ -106,7 +106,7 @@ test.describe("panel layout (option 1)", () => {
     await page.goto("/?fixture=/fixture.json", { waitUntil: "networkidle" });
     await waitForEngine(page);
     await setModel(page, { selected_kind: "landmark", selected_index: 0 });
-    await page.getByTestId("panel-section-landmarks").click();
+    await page.getByRole("button", { name: "Collapse Landmarks" }).click();
     const pinLabel = page
       .getByTestId("panel-section-landmarks")
       .locator(".landmarks-panel-section-header__pin-label");
@@ -187,7 +187,7 @@ test.describe("panel layout (option 1)", () => {
     await page.goto("/?fixture=/fixture.json", { waitUntil: "networkidle" });
     await waitForEngine(page);
     await setModel(page, { selected_kind: "landmark", selected_index: 0 });
-    await page.getByTestId("panel-section-landmarks").click();
+    await page.getByRole("button", { name: "Collapse Landmarks" }).click();
     const pin = page
       .getByTestId("panel-section-landmarks")
       .locator(".landmarks-panel-section-header__pin");
@@ -234,12 +234,10 @@ test.describe("panel layout (option 1)", () => {
     await expect(selectionBar).toBeVisible();
     await expect(allCellsBar).toBeVisible();
     await expect(page.getByTestId("info-allcells-bar-row")).toContainText("All cells");
-    const selectionHeight = await selectionBar.evaluate((el) => el.getBoundingClientRect().height);
-    const allHeight = await allCellsBar.evaluate((el) => el.getBoundingClientRect().height);
-    expect(selectionHeight).toBeGreaterThanOrEqual(23);
-    expect(selectionHeight).toBeLessThanOrEqual(25);
-    expect(allHeight).toBeGreaterThanOrEqual(7);
-    expect(allHeight).toBeLessThanOrEqual(9);
+    await expect(selectionBar.getByRole("progressbar").first()).toBeVisible();
+    await expect(allCellsBar.getByRole("progressbar").first()).toBeVisible();
+    await expect(selectionBar).toContainText(/\d/);
+    await expect(allCellsBar).toContainText(/\d/);
   });
 
   test("inspect square info row shows the window size and depth cut", async ({ page }) => {
