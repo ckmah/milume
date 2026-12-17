@@ -2,16 +2,13 @@ import { cn } from "@/lib/utils";
 
 import { formatLegendValue } from "../helpers";
 import type { LandmarksModel } from "../use-landmarks-model";
-import { obsPaletteGradient } from "./obs-ramp-math";
+import { ColorRamp } from "./color-ramp";
 
 export function isObsNumericColor(lm: LandmarksModel): boolean {
   return lm.color_mode === "obs";
 }
 
-/**
- * Sequential obs ramp: column title plus vmin/vmax beside the bar
- * (same footprint as the single-gene expression strip).
- */
+/** Sequential obs ramp: title, value ticks, and one ColorRamp bar. */
 export function ObsRampLegend({
   lm,
   className,
@@ -33,24 +30,22 @@ export function ObsRampLegend({
       data-testid="obs-ramp-legend"
     >
       {title ? (
-        <p className="m-0 max-w-full truncate text-[11px] font-semibold text-foreground">
+        <p className="m-0 max-w-full truncate text-xs font-semibold text-foreground">
           {title}
         </p>
       ) : null}
-      <div className="flex items-stretch gap-1.5">
-        <div
-          className="flex flex-col justify-between py-0.5 text-[11px] font-medium tabular-nums text-foreground/70"
-          data-testid="obs-ramp-scale"
-        >
-          <span data-testid="obs-ramp-vmax">{formatLegendValue(vmax)}</span>
-          <span data-testid="obs-ramp-vmin">{formatLegendValue(vmin)}</span>
-        </div>
-        <div
-          className="h-10 w-2.5 shrink-0 border border-border/60"
-          style={{ background: obsPaletteGradient(palette) }}
-          role="img"
-          aria-label={`${title || "Observation"} scale`}
+      <div className="flex w-full items-center gap-1.5">
+        <span className="tabular-nums text-muted-foreground" data-testid="obs-ramp-vmin">
+          {formatLegendValue(vmin)}
+        </span>
+        <ColorRamp
+          colors={palette}
+          label={`${title || "Observation"} scale`}
+          className="min-w-0 flex-1"
         />
+        <span className="tabular-nums text-muted-foreground" data-testid="obs-ramp-vmax">
+          {formatLegendValue(vmax)}
+        </span>
       </div>
     </div>
   );

@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { Rise } from "./motion/rise";
-
 import type { EngineHandle } from "../engine";
 import type { LandmarksModel } from "../use-landmarks-model";
 import { formatParam } from "../helpers";
@@ -71,9 +69,9 @@ export function CanvasRulers({
     return { x: axis(x0, x1), y: axis(y0, y1) };
   }, [bounds]);
 
+  if (!show) return null;
   return (
-    <Rise
-      show={show}
+    <div
       className="landmarks-rulers pointer-events-none absolute inset-0 z-[5]"
       data-testid="canvas-rulers"
       aria-hidden={!show}
@@ -118,6 +116,6 @@ export function CanvasRulers({
           </span>
         ))}
       </div>
-    </Rise>
+    </div>
   );
 }

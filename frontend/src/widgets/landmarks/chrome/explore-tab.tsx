@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 
 import { FieldDescription } from "@/components/ui/field";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 import type { EngineHandle } from "../engine";
@@ -23,10 +24,8 @@ import {
 import { GenesCombobox } from "./genes-legend";
 import { InfoPanel } from "./info-panel";
 import { MinimiseColorChip } from "./minimise-color-chip";
-import { PanelBand, PanelGridScroll } from "./primitives";
 import { RasterSection } from "./raster-section";
-import { EMBEDDED_PANEL, PILL_TABS_TRIGGER, STACK_GAP_SM } from "./sections";
-import { TactSlidingTabsList } from "./sliding-tabs";
+import { EMBEDDED_PANEL, STACK_GAP_SM } from "./sections";
 
 /** Explore tab: color-by controls. Info lives on its own shell tab. */
 export function ExploreTab({
@@ -40,10 +39,8 @@ export function ExploreTab({
   lm: LandmarksModel;
   engine?: EngineHandle | null;
   minimise?: boolean;
-  /** When minimise is on, false shows the single color chip row only. */
   rightCardExpanded?: boolean;
   onExpandRightCard?: () => void;
-  /** The shell's Info tab owns the chart. Explore keeps the color controls. */
   showInfo?: boolean;
 }) {
   const modelSignal = colorSignal(lm);
@@ -83,79 +80,60 @@ export function ExploreTab({
       {chipMode ? (
         <MinimiseColorChip lm={lm} onExpand={() => onExpandRightCard?.()} />
       ) : null}
-      <div
-        className={cn(
-          "landmarks__chrome-stack-body flex min-h-0 flex-1 flex-col",
-          chipMode && "hidden",
-        )}
-      >
+      {chipMode ? null : (
+      <div className="landmarks__chrome-stack-body flex min-h-0 flex-1 flex-col">
         <Tabs
           value={colorBy}
           onValueChange={onColorBy}
           className="flex min-h-0 flex-1 flex-col gap-2"
           data-testid="explore-color-by"
         >
-          <div className="landmarks-panel-grid__inset-x shrink-0">
-            <TactSlidingTabsList value={colorBy} aria-label="Color">
-              {(lm.category_columns?.length ?? 0) > 0 ? (
-                <TabsTrigger value="categories" className={PILL_TABS_TRIGGER}>
-                  cat
-                </TabsTrigger>
-              ) : null}
-              <TabsTrigger value="numeric" className={PILL_TABS_TRIGGER}>
-                num
-              </TabsTrigger>
-              <TabsTrigger value="genes" className={PILL_TABS_TRIGGER}>
-                genes
-              </TabsTrigger>
-              <TabsTrigger value="embedding" className={PILL_TABS_TRIGGER}>
-                embed
-              </TabsTrigger>
-            </TactSlidingTabsList>
-          </div>
+          <TabsList aria-label="Color" className="w-full">
+            {(lm.category_columns?.length ?? 0) > 0 ? (
+              <TabsTrigger value="categories">cat</TabsTrigger>
+            ) : null}
+            <TabsTrigger value="numeric">num</TabsTrigger>
+            <TabsTrigger value="genes">genes</TabsTrigger>
+            <TabsTrigger value="embedding">embed</TabsTrigger>
+          </TabsList>
           <span className="sr-only absolute" data-testid="explore-coloring-by">
             {detail}
           </span>
 
           {showInfo ? (
-            <div className="landmarks-panel-grid__inset-x shrink-0">
-              <InfoPanel lm={lm} engine={engine} embedded bare />
-            </div>
+            <InfoPanel lm={lm} engine={engine} embedded bare />
           ) : null}
 
-          <div className="landmarks-panel-grid__inset-x shrink-0">
-            <RasterSection lm={lm} />
-          </div>
+          <RasterSection lm={lm} />
 
-          <PanelBand className="landmarks-panel-section--open flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-            <PanelGridScroll data-testid="explore-panel">
-              <div data-testid="explore-color-controls">
-                <TabsContent value="categories" className="m-0 flex-none">
-                  <CategoriesControls lm={lm} signal={colorBy} />
-                </TabsContent>
-                <TabsContent value="numeric" className="m-0 flex-none">
-                  <NumericObsCombobox lm={lm} />
-                </TabsContent>
-                <TabsContent value="genes" className="m-0 flex-none">
-                  {lm.gene_names.length ? (
-                    <GenesCombobox lm={lm} />
-                  ) : (
-                    <FieldDescription>
-                      No genes loaded. Pass genes=… to LandmarksWidget (default:
-                      all var names) or call set_expression.
-                    </FieldDescription>
-                  )}
-                </TabsContent>
-                <TabsContent value="embedding" className="m-0 flex-none">
-                  <div className={STACK_GAP_SM}>
-                    <EmbeddingCombobox lm={lm} />
-                  </div>
-                </TabsContent>
-              </div>
-            </PanelGridScroll>
-          </PanelBand>
+          <ScrollArea className="min-h-0 min-w-0 flex-1" data-testid="explore-panel">
+            <div data-testid="explore-color-controls">
+              <TabsContent value="categories" className="flex-none">
+                <CategoriesControls lm={lm} signal={colorBy} />
+              </TabsContent>
+              <TabsContent value="numeric" className="flex-none">
+                <NumericObsCombobox lm={lm} />
+              </TabsContent>
+              <TabsContent value="genes" className="flex-none">
+                {lm.gene_names.length ? (
+                  <GenesCombobox lm={lm} />
+                ) : (
+                  <FieldDescription>
+                    No genes loaded. Pass genes=… to LandmarksWidget (default:
+                    all var names) or call set_expression.
+                  </FieldDescription>
+                )}
+              </TabsContent>
+              <TabsContent value="embedding" className="flex-none">
+                <div className={STACK_GAP_SM}>
+                  <EmbeddingCombobox lm={lm} />
+                </div>
+              </TabsContent>
+            </div>
+          </ScrollArea>
         </Tabs>
       </div>
+      )}
     </div>
   );
 }

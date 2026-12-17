@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-import { ChromeTooltip, chromeHitClass } from "./primitives";
+import { Hint, chromeHitClass } from "./toolbar-chrome";
 
 type DockSide = "left" | "right";
 
@@ -21,7 +21,7 @@ export function PanelCollapseButton({
   const label = side === "left" ? "Collapse left panel" : "Collapse right panel";
   return (
     <TooltipProvider delay={80}>
-      <ChromeTooltip label={label}>
+      <Hint label={label}>
         <Button
           type="button"
           variant="ghost"
@@ -39,7 +39,7 @@ export function PanelCollapseButton({
             {glyph}
           </span>
         </Button>
-      </ChromeTooltip>
+      </Hint>
     </TooltipProvider>
   );
 }
@@ -58,7 +58,7 @@ export function PanelPeekTab({
   const label = side === "left" ? "Show left panel" : "Show right panel";
   return (
     <TooltipProvider delay={80}>
-      <ChromeTooltip label={label}>
+      <Hint label={label}>
         <Button
           type="button"
           variant="ghost"
@@ -76,7 +76,7 @@ export function PanelPeekTab({
             {glyph}
           </span>
         </Button>
-      </ChromeTooltip>
+      </Hint>
     </TooltipProvider>
   );
 }

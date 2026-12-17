@@ -1,5 +1,4 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import { Rise } from "./chrome/motion/rise";
 import "./chrome/motion/skip-motion";
 
 import { useNotebookTheme } from "@/hooks/use-notebook-theme";
@@ -425,7 +424,7 @@ export function LandmarksView({
                 onMouseDown={(e) => e.stopPropagation()}
                 onWheel={(e) => e.stopPropagation()}
               >
-                <Rise ref={toolPillRef} show inert={false}>
+                <div ref={toolPillRef}>
                   <Topbar
                     modes={ALL_MODES}
                     mode={lm.mode}
@@ -438,7 +437,7 @@ export function LandmarksView({
                     onZoomOut={() => engineRef.current?.zoomBy(-1)}
                     onReset={() => engineRef.current?.resetZoom()}
                   />
-                </Rise>
+                </div>
               </div>
               <SelectionToolbar lm={lm} engine={engine} />
               <div

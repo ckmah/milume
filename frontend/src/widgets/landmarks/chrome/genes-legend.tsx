@@ -5,7 +5,12 @@ import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
 import { Button } from "@/components/ui/button";
-import { PanelRow } from "./primitives";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemTitle,
+} from "@/components/ui/item";
 import {
   Combobox,
   ComboboxChip,
@@ -28,24 +33,23 @@ import { GENE_AGGREGATES, type GeneAggregate } from "../gene-store.js";
 import { GENE_COLORS, MAX_ACTIVE_GENES, geneColor } from "../helpers";
 import type { LandmarksModel } from "../use-landmarks-model";
 import { colorSignal } from "./coloring";
-import { CHIP_CLASS, ChromeTooltip, ColorSwatch } from "./primitives";
+import { CHIP_CLASS, ColorSwatch, Hint } from "./toolbar-chrome";
 import { MUTED_CONTROL } from "./sections";
 import { useWidgetPortalContainer } from "./use-widget-portal";
 
 function ScaleInfoTip({ label }: { label: string }) {
   return (
-    <ChromeTooltip label={label}>
+    <Hint label={label}>
       <Button
         type="button"
         variant="ghost"
         size="icon-xs"
-        className="size-5 text-foreground/55 hover:bg-transparent hover:text-foreground"
         aria-label={label}
         onClick={(e) => e.preventDefault()}
       >
         <InfoIcon />
       </Button>
-    </ChromeTooltip>
+    </Hint>
   );
 }
 
@@ -60,7 +64,7 @@ function GeneQueryName({ name, query }: { name: string; query: string }) {
   return (
     <>
       {name.slice(0, index)}
-      <span className="tact-gene-hit">{name.slice(index, index + q.length)}</span>
+      <span className="font-medium">{name.slice(index, index + q.length)}</span>
       {name.slice(index + q.length)}
     </>
   );
@@ -139,9 +143,14 @@ export function GenesScaleToggles({ lm }: { lm: LandmarksModel }) {
   return (
     <TooltipProvider delay={80}>
       <div className="flex flex-col gap-0">
-        <PanelRow
-          className="landmarks-layer-row text-xs text-foreground"
-          end={
+        <Item size="xs" className="landmarks-layer-row">
+          <ItemContent>
+            <ItemTitle>
+              Shared scale
+              <ScaleInfoTip label="Max of selected genes" />
+            </ItemTitle>
+          </ItemContent>
+          <ItemActions>
             <Switch
               size="sm"
               checked={gene_scale_mode === "shared"}
@@ -149,16 +158,16 @@ export function GenesScaleToggles({ lm }: { lm: LandmarksModel }) {
                 lm.setGeneScaleMode(on ? "shared" : "independent")
               }
             />
-          }
-        >
-          <span className="inline-flex min-w-0 items-center gap-0.5">
-            Shared scale
-            <ScaleInfoTip label="Max of selected genes" />
-          </span>
-        </PanelRow>
-        <PanelRow
-          className="landmarks-layer-row text-xs text-foreground"
-          end={
+          </ItemActions>
+        </Item>
+        <Item size="xs" className="landmarks-layer-row">
+          <ItemContent>
+            <ItemTitle>
+              Log scale
+              <ScaleInfoTip label="Compress high expression" />
+            </ItemTitle>
+          </ItemContent>
+          <ItemActions>
             <Switch
               size="sm"
               checked={!!gene_log1p}
@@ -167,13 +176,8 @@ export function GenesScaleToggles({ lm }: { lm: LandmarksModel }) {
                 if (!gene_expression_logged) lm.setGeneLog1p(on);
               }}
             />
-          }
-        >
-          <span className="inline-flex min-w-0 items-center gap-0.5">
-            Log scale
-            <ScaleInfoTip label="Compress high expression" />
-          </span>
-        </PanelRow>
+          </ItemActions>
+        </Item>
       </div>
     </TooltipProvider>
   );

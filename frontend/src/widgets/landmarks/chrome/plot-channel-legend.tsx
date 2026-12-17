@@ -1,10 +1,18 @@
 import type { ReactNode } from "react";
 
+import {
+  Item,
+  ItemContent,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from "@/components/ui/item";
 import { cn } from "@/lib/utils";
 
 import { GENE_COLORS, blendHex, geneColor } from "../helpers";
 import type { LandmarksModel } from "../use-landmarks-model";
 import { colorSignal } from "./coloring";
+import { ColorRamp } from "./color-ramp";
 import { cubeCornerLabel } from "./rgb-cube";
 import { RgbCubeLegend } from "./rgb-cube-legend";
 
@@ -46,21 +54,12 @@ function LegendAnchor({
   );
 }
 
-/** Vertical color strip — same footprint as the resting RGB cube. */
 function VerticalChannelBar({ colors }: { colors: string[] }) {
-  const gradient =
+  const stops =
     colors.length === 1
-      ? `linear-gradient(to top, var(--background), ${colors[0]})`
-      : `linear-gradient(to top, ${colors[0]}, ${blendHex(colors[0], colors[1])}, ${colors[1]})`;
-
-  return (
-    <div
-      className="h-10 w-2.5"
-      style={{ background: gradient }}
-      role="img"
-      aria-label="Expression scale"
-    />
-  );
+      ? ["var(--background)", colors[0]!]
+      : [colors[0]!, blendHex(colors[0]!, colors[1]!), colors[1]!];
+  return <ColorRamp colors={stops} label="Expression scale" className="h-10 w-2.5" />;
 }
 
 function GenesPlotLegend({ lm }: { lm: LandmarksModel }) {
@@ -78,6 +77,22 @@ function GenesPlotLegend({ lm }: { lm: LandmarksModel }) {
   const colors = selected.length > GENE_COLORS.length ? [geneColor(0, selected.length)] : selected.map((_, i) => geneColor(i, selected.length));
   return (
     <LegendAnchor testId="genes-channel-legend">
+      <ItemGroup>
+        {selected.map((name, i) => (
+          <Item key={name} size="xs">
+            <ItemMedia>
+              <span
+                className="landmarks-layer-swatch size-2 shrink-0"
+                style={{ background: geneColor(i, selected.length) }}
+                aria-hidden
+              />
+            </ItemMedia>
+            <ItemContent>
+              <ItemTitle className="truncate">{name}</ItemTitle>
+            </ItemContent>
+          </Item>
+        ))}
+      </ItemGroup>
       <VerticalChannelBar colors={colors} />
     </LegendAnchor>
   );

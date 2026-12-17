@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Rise } from "./motion/rise";
 import {
   ArrowLeftRightIcon,
   ChevronDownIcon,
@@ -29,21 +28,17 @@ import {
   normalizeBufferSide,
 } from "../helpers";
 import type { LandmarksModel } from "../use-landmarks-model";
-import {
-  TactCapsuleSlider,
-  TactSignedSlider,
-  TactSliderReset,
-} from "./slider-row";
+import { SliderField } from "./slider-field";
 import {
   CHIP_CLASS,
-  ChromeTooltip,
   ColorSwatch,
+  Hint,
   TOOLBAR_CLASS,
   ToolbarDivider,
   chromeHitClass,
   chromeHitOnClass,
   chromeHitWideClass,
-} from "./primitives";
+} from "./toolbar-chrome";
 
 export function IconBtn({
   title,
@@ -70,7 +65,7 @@ export function IconBtn({
   ariaHasPopup?: React.AriaAttributes["aria-haspopup"];
 }) {
   return (
-    <ChromeTooltip label={title}>
+    <Hint label={title}>
       <Button
         type="button"
         variant="ghost"
@@ -99,7 +94,7 @@ export function IconBtn({
           />
         ) : null}
       </Button>
-    </ChromeTooltip>
+    </Hint>
   );
 }
 
@@ -196,7 +191,7 @@ export function ToolStack({
   return (
     <div className="relative flex flex-col items-center">
       {open ? (
-        <Rise
+        <div
           className={cn(
             "pointer-events-auto absolute bottom-[calc(100%+0.375rem)] z-10",
             align === "end" && "right-0",
@@ -205,7 +200,7 @@ export function ToolStack({
           data-testid="context-l2-anchor"
         >
           <div className={TOOLBAR_CLASS}>{panel}</div>
-        </Rise>
+        </div>
       ) : null}
       {children}
     </div>
@@ -236,35 +231,39 @@ function SignedBufferSlider({
       data-testid="context-buffer-panel"
     >
       {isPoint ? (
-        <TactCapsuleSlider
+        <SliderField
           value={Math.abs(signed)}
           min={0}
           max={max}
           step={max / 200 || 0.01}
-          onValueChange={(v) => onSigned(v, both)}
-          displayValue={formatParam(Math.abs(signed), "0")}
-          caption="Buffer"
-          aria-label="Buffer radius"
+          onValueChange={(v) => {
+            if (typeof v === "number") onSigned(v, both);
+          }}
+          formatValue={(v) => formatParam(v, "0")}
+          label="Buffer"
+          ariaLabel="Buffer radius"
           testId="context-buffer-width"
           className="min-w-0 flex-1"
           onReset={onReset}
-          resetTitle="Reset buffer"
+          resetLabel="Reset buffer"
           resetTestId="context-buffer-reset"
         />
       ) : (
         <>
-          <TactSignedSlider
+          <SliderField
             value={both ? Math.abs(signed) : signed}
             min={both ? 0 : -max}
             max={max}
-            both={both}
-            onChange={(v) => onSigned(v, both)}
-            caption="Buffer"
-            aria-label={both ? "Buffer width" : `Buffer. ${signHint}`}
-            hint={both ? undefined : signHint}
-            ends={!both}
+            onValueChange={(v) => {
+              if (typeof v === "number") onSigned(v, both);
+            }}
+            label="Buffer"
+            ariaLabel={both ? "Buffer width" : `Buffer. ${signHint}`}
             testId="context-buffer-width"
             className="min-w-0 flex-1"
+            onReset={onReset}
+            resetLabel="Reset buffer"
+            resetTestId="context-buffer-reset"
           />
           <IconBtn
             title="Both sides"
@@ -274,11 +273,6 @@ function SignedBufferSlider({
           >
             <ChevronsLeftRightIcon className="size-4" />
           </IconBtn>
-          <TactSliderReset
-            title="Reset buffer"
-            testId="context-buffer-reset"
-            onClick={onReset}
-          />
         </>
       )}
     </div>
@@ -449,22 +443,19 @@ export function SelectionToolbar({
                         className="flex min-w-[15rem] px-0.5"
                         data-testid="context-tension"
                       >
-                        <TactCapsuleSlider
-                          caption="Tension"
+                        <SliderField
+                          label="Tension"
                           value={Number(selectedLm?.tension ?? 0)}
                           min={0}
                           max={1}
                           step={0.01}
-                          onValueChange={(v) =>
-                            lm.patchLandmark({ tension: v })
-                          }
-                          displayValue={formatParam(
-                            Number(selectedLm?.tension ?? 0),
-                            "0",
-                          )}
-                          aria-label="Tension"
+                          onValueChange={(v) => {
+                            if (typeof v === "number") lm.patchLandmark({ tension: v });
+                          }}
+                          formatValue={(v) => formatParam(v, "0")}
+                          ariaLabel="Tension"
                           onReset={() => lm.patchLandmark({ tension: 0 })}
-                          resetTitle="Reset tension"
+                          resetLabel="Reset tension"
                           resetTestId="context-tension-reset"
                         />
                       </div>
@@ -623,12 +614,12 @@ export function SelectionToolbar({
                   data-testid="context-hood-radius-mode"
                   className={chromeHitWideClass}
                 >
-                  <ChromeTooltip label="Radius neighborhood">
+                  <Hint label="Radius neighborhood">
                     <span className="inline-flex items-center gap-0.5">
                       <CircleDotDashedIcon className="size-4" />
                       <ChevronDownIcon className="size-2.5 opacity-70" />
                     </span>
-                  </ChromeTooltip>
+                  </Hint>
                 </ToggleGroupItem>
                 )}
                 <ToggleGroupItem
@@ -639,12 +630,12 @@ export function SelectionToolbar({
                   data-testid="context-hood-knn-mode"
                   className={chromeHitWideClass}
                 >
-                  <ChromeTooltip label="k-NN neighborhood">
+                  <Hint label="k-NN neighborhood">
                     <span className="inline-flex items-center gap-0.5">
                       <WaypointsIcon className="size-4" />
                       <ChevronDownIcon className="size-2.5 opacity-70" />
                     </span>
-                  </ChromeTooltip>
+                  </Hint>
                 </ToggleGroupItem>
               </ToggleGroup>
               {hoodMode !== "off" ? (
@@ -652,8 +643,8 @@ export function SelectionToolbar({
                   <ToolbarDivider />
                   <div className="flex min-w-[13rem] items-center gap-1.5 px-0.5">
                     {hoodMode === "radius" ? (
-                      <TactCapsuleSlider
-                        caption="r"
+                      <SliderField
+                        label="r"
                         testId="context-hood-radius"
                         value={Math.min(
                           Number(hood?.neighborhood_radius || 0),
@@ -662,32 +653,27 @@ export function SelectionToolbar({
                         min={0}
                         max={rMax}
                         step={rMax / 200 || 1}
-                        onValueChange={(v) =>
+                        onValueChange={(v) => {
+                          if (typeof v !== "number") return;
                           lm.patchNeighborhood({
                             neighborhood: "radius",
                             neighborhood_radius: v,
-                          })
-                        }
-                        displayValue={formatParam(
-                          Math.min(
-                            Number(hood?.neighborhood_radius || 0),
-                            rMax,
-                          ),
-                          "0",
-                        )}
-                        aria-label="r"
+                          });
+                        }}
+                        formatValue={(v) => formatParam(v, "0")}
+                        ariaLabel="r"
                         onReset={() =>
                           lm.patchNeighborhood({
                             neighborhood: "radius",
                             neighborhood_radius: 0,
                           })
                         }
-                        resetTitle="Reset radius"
+                        resetLabel="Reset radius"
                         resetTestId="context-hood-radius-reset"
                       />
                     ) : (
-                      <TactCapsuleSlider
-                        caption="k"
+                      <SliderField
+                        label="k"
                         testId="context-hood-k"
                         value={Math.min(
                           Number(hood?.neighborhood_k || 12),
@@ -696,24 +682,22 @@ export function SelectionToolbar({
                         min={1}
                         max={kMax}
                         step={1}
-                        onValueChange={(v) =>
+                        onValueChange={(v) => {
+                          if (typeof v !== "number") return;
                           lm.patchNeighborhood({
                             neighborhood: "knn",
                             neighborhood_k: v,
-                          })
-                        }
-                        displayValue={Math.min(
-                          Number(hood?.neighborhood_k || 12),
-                          kMax,
-                        )}
-                        aria-label="k"
+                          });
+                        }}
+                        formatValue={(v) => String(v)}
+                        ariaLabel="k"
                         onReset={() =>
                           lm.patchNeighborhood({
                             neighborhood: "knn",
                             neighborhood_k: 12,
                           })
                         }
-                        resetTitle="Reset k"
+                        resetLabel="Reset k"
                         resetTestId="context-hood-k-reset"
                       />
                     )}

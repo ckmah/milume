@@ -6,11 +6,11 @@ import { cn } from "@/lib/utils";
 
 import type { LandmarksModel } from "../use-landmarks-model";
 import {
-  ChromeTooltip,
+  Hint,
   TOOLBAR_CLASS,
   chromeHitClass,
   chromeHitOnClass,
-} from "./primitives";
+} from "./toolbar-chrome";
 
 /**
  * Soft Float View CTA — top-right. Points↔Raster toggle, rulers, minimise panels.
@@ -38,7 +38,7 @@ export function ViewCta({
         className={TOOLBAR_CLASS}
         data-testid="view-cta"
       >
-        <ChromeTooltip label="Canvas rulers">
+        <Hint label="Canvas rulers">
           <Button
             type="button"
             variant="ghost"
@@ -52,8 +52,8 @@ export function ViewCta({
           >
             <Ruler className="size-4" />
           </Button>
-        </ChromeTooltip>
-        <ChromeTooltip label="points/raster">
+        </Hint>
+        <Hint label="points/raster">
           <Button
             type="button"
             variant="ghost"
@@ -72,8 +72,8 @@ export function ViewCta({
               )}
             </span>
           </Button>
-        </ChromeTooltip>
-        <ChromeTooltip label={minimiseLabel} shortcut="Shift+\\">
+        </Hint>
+        <Hint label={minimiseLabel} shortcut="Shift+\\">
           <Button
             type="button"
             variant="ghost"
@@ -89,7 +89,7 @@ export function ViewCta({
               <SquareMinus className="size-4" strokeWidth={2} aria-hidden />
             )}
           </Button>
-        </ChromeTooltip>
+        </Hint>
       </div>
     </TooltipProvider>
   );
