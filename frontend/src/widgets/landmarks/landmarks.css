@@ -281,7 +281,7 @@
 .landmarks-scale-bar {
   position: absolute;
   z-index: 4;
-  right: calc(var(--lm-chrome-inset) + min(11.5rem, 30vw) + var(--lm-chrome-gap));
+  right: var(--lm-chrome-inset);
   left: auto;
   bottom: var(--lm-chrome-inset);
   display: flex;
@@ -306,9 +306,7 @@
 }
 
 .landmarks--rulers .landmarks-scale-bar {
-  right: calc(
-    var(--lm-chrome-inset) + var(--lm-ruler-band) + min(11.5rem, 30vw) + var(--lm-chrome-gap)
-  );
+  right: calc(var(--lm-chrome-inset) + var(--lm-ruler-band));
 }
 
 .landmarks--narrow .landmarks-scale-bar {
