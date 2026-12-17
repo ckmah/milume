@@ -42,7 +42,7 @@ function sameCubeModel(a: LandmarksModel, b: LandmarksModel): boolean {
 
 /**
  * The Inspect cube taking over the widget's plot area, full-bleed. Its load
- * status goes to the settings for the Inspect pill, which holds Save and Exit.
+ * status goes to the Inspect tab, which holds Save and Exit.
  * Esc in Inspect returns to the map. It also snapshots the window it shows for
  * the inspect entries' thumbnails in the Selections panel.
  */

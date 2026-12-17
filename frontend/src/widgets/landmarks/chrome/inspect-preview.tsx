@@ -28,14 +28,16 @@ const VolumeCube = lazy(() =>
   import("@/widgets/volume-cube/VolumeCube").then((m) => ({ default: m.VolumeCube })),
 );
 
-/** The preview cube's side (CSS px). */
+/** The preview cube's largest side (CSS px). */
 export const PREVIEW_PX = 480;
-/** The float's side: the cube itself (no frame around it). */
-const FLOAT_PX = PREVIEW_PX;
+/** Shrink steps from DESIGN.md before the float overlaps the cursor. */
+const FLOAT_SIZES = [480, 360, 280] as const;
 /** Gap between the hover square's edge and the float. */
 const SQUARE_GAP_PX = 12;
-/** Insets of a float pinned in a widget corner: clear of the top tools and the peek tabs. */
-const PIN_INSET = { top: 56, side: 48, bottom: 16 };
+/** Keep the float this far from the cursor. */
+const CURSOR_GAP_PX = 24;
+/** Insets of a float pinned in a plot corner. */
+const PIN_INSET = { top: 8, side: 8, bottom: 8 };
 /** A recentred region leads the cursor by its velocity over this long. */
 const LEAD_MS = 150;
 /** Hover samples this recent make the velocity. */
@@ -107,37 +109,55 @@ function placeFloat(
   ay: number,
   sizePx: number,
   widget: { width: number; height: number },
-): { left: number; top: number } {
+): { left: number; top: number; size: number } {
   const { width, height } = widget;
   const clamp = (v: number, max: number) => Math.max(0, Math.min(Math.max(0, max), v));
-  const offset = sizePx / 2 + SQUARE_GAP_PX;
-  const top = clamp(ay - FLOAT_PX / 2, height - FLOAT_PX);
-  if (ax + offset + FLOAT_PX <= width) return { left: ax + offset, top };
-  if (ax - offset - FLOAT_PX >= 0) return { left: ax - offset - FLOAT_PX, top };
-  // Corner edges: [near, far] from the cursor, inset (clear of the chrome), then flush.
-  const edges = (low: number, high: number, cursorLow: boolean) => (cursorLow ? [low, high] : [high, low]);
-  const xs = [
-    edges(PIN_INSET.side, width - PIN_INSET.side - FLOAT_PX, ax < width / 2),
-    edges(0, width - FLOAT_PX, ax < width / 2),
-  ];
-  const ys = [
-    edges(PIN_INSET.top, height - PIN_INSET.bottom - FLOAT_PX, ay < height / 2),
-    edges(0, height - FLOAT_PX, ay < height / 2),
-  ];
-  // The far corner first, then the two beside it; inset, then flush for a
-  // widget too small for an inset corner to clear the cursor.
-  const corners = [0, 1].flatMap((k) =>
-    [
-      [1, 1],
-      [1, 0],
-      [0, 1],
-    ].map(([i, j]) => ({ left: clamp(xs[k]![i]!, width - FLOAT_PX), top: clamp(ys[k]![j]!, height - FLOAT_PX) })),
-  );
-  const covers = (p: { left: number; top: number }) =>
-    ax >= p.left && ax <= p.left + FLOAT_PX && ay >= p.top && ay <= p.top + FLOAT_PX;
-  // None clears it (a widget about the float's size): the one centred farthest away.
-  const dist = (p: { left: number; top: number }) => Math.hypot(p.left + FLOAT_PX / 2 - ax, p.top + FLOAT_PX / 2 - ay);
-  return corners.find((p) => !covers(p)) ?? corners.reduce((a, b) => (dist(b) > dist(a) ? b : a));
+  const covers = (p: { left: number; top: number }, size: number) =>
+    ax >= p.left - CURSOR_GAP_PX &&
+    ax <= p.left + size + CURSOR_GAP_PX &&
+    ay >= p.top - CURSOR_GAP_PX &&
+    ay <= p.top + size + CURSOR_GAP_PX;
+
+  const placeAt = (size: number): { left: number; top: number } | null => {
+    if (size > width || size > height) return null;
+    const offset = sizePx / 2 + SQUARE_GAP_PX;
+    const top = clamp(ay - size / 2, height - size);
+    if (ax + offset + size <= width) {
+      const beside = { left: ax + offset, top };
+      if (!covers(beside, size)) return beside;
+    }
+    if (ax - offset - size >= 0) {
+      const beside = { left: ax - offset - size, top };
+      if (!covers(beside, size)) return beside;
+    }
+    const edges = (low: number, high: number, cursorLow: boolean) => (cursorLow ? [low, high] : [high, low]);
+    const xs = [
+      edges(PIN_INSET.side, width - PIN_INSET.side - size, ax < width / 2),
+      edges(0, width - size, ax < width / 2),
+    ];
+    const ys = [
+      edges(PIN_INSET.top, height - PIN_INSET.bottom - size, ay < height / 2),
+      edges(0, height - size, ay < height / 2),
+    ];
+    const corners = [0, 1].flatMap((k) =>
+      [
+        [1, 1],
+        [1, 0],
+        [0, 1],
+      ].map(([i, j]) => ({ left: clamp(xs[k]![i]!, width - size), top: clamp(ys[k]![j]!, height - size) })),
+    );
+    return corners.find((p) => !covers(p, size)) ?? null;
+  };
+
+  for (const size of FLOAT_SIZES) {
+    const placed = placeAt(size);
+    if (placed) return { ...placed, size };
+  }
+
+  const size = Math.min(FLOAT_SIZES[FLOAT_SIZES.length - 1]!, width, height);
+  const left = clamp(ax < width / 2 ? width - size : 0, width - size);
+  const top = clamp(ay < height / 2 ? height - size : 0, height - size);
+  return { left, top, size };
 }
 
 /**
@@ -185,7 +205,7 @@ export function InspectPreview({
   const frame: Frame = useMemo(() => ({ voxelSize: [sz, sy, sx], origin: [oz, oy, ox] }), [sz, sy, sx, oz, oy, ox]);
 
   /** The last hover (kept while hidden, so the cube keeps its window), and whether it is live. */
-  const [last, setLast] = useState<{ hover: Hover; left: number; top: number } | null>(null);
+  const [last, setLast] = useState<{ hover: Hover; left: number; top: number; size: number } | null>(null);
   const [hovering, setHovering] = useState(false);
   const [region, setRegion] = useState<Region | null>(null);
   const [extent, setExtent] = useState<Extent | null>(null);
@@ -281,17 +301,22 @@ export function InspectPreview({
 
       // Beside the hover square (never over it), or pinned in a far corner of the widget.
       const root = latest.current.rootEl;
-      const r = root?.getBoundingClientRect();
+      // The float is positioned in the plot chrome, not the whole widget.
+      const host =
+        root?.querySelector<HTMLElement>(".landmarks__chrome") ??
+        root?.querySelector<HTMLElement>(".landmarks-shell__plot") ??
+        root;
+      const r = host?.getBoundingClientRect();
       const c = root?.querySelector("canvas.landmarks__webgl")?.getBoundingClientRect() ?? r;
       const ax = (c && r ? c.left - r.left : 0) + e.px;
       const ay = (c && r ? c.top - r.top : 0) + e.py;
-      const { left, top } = placeFloat(ax, ay, e.sizePx, {
+      const { left, top, size } = placeFloat(ax, ay, e.sizePx, {
         width: r?.width ?? Infinity,
         height: r?.height ?? Infinity,
       });
 
       updateRegion(e.x, e.y, e.sizeUm);
-      setLast({ hover: e, left, top });
+      setLast({ hover: e, left, top, size });
       setHovering(true);
     });
   }, [engine, updateRegion]);
@@ -404,7 +429,7 @@ export function InspectPreview({
       hidden={!visible}
       // No panel around it: the cube floats on its own, as a passing glance.
       className="landmarks__inspect-preview pointer-events-none absolute"
-      style={{ left: last.left, top: last.top, width: FLOAT_PX }}
+      style={{ left: last.left, top: last.top, width: last.size }}
     >
       <Suspense fallback={null}>
         <VolumeCube
@@ -427,7 +452,7 @@ export function InspectPreview({
           coloring={coloring}
           render={heldDisplay.current.render}
           dark={dark}
-          height={PREVIEW_PX}
+          height={last.size}
           zStackFraction={[0.25, 0.75]}
           tightenZToSignal={false}
           region={region ? { scale: PREVIEW_REGION_SCALE, budget: budgets.preview, cx: region.cx, cy: region.cy } : null}

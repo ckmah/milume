@@ -40,7 +40,9 @@ export function LandmarkShell({
   explore,
   info,
   inspect,
+  footer,
   plot,
+  plotEdge,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -53,7 +55,9 @@ export function LandmarkShell({
   explore: ReactNode;
   info: ReactNode;
   inspect: ReactNode;
+  footer: ReactNode;
   plot: ReactNode;
+  plotEdge: ReactNode;
 }) {
   const shellRef = useRef<HTMLDivElement>(null);
   const tapTimer = useRef(0);
@@ -144,9 +148,15 @@ export function LandmarkShell({
               {inspect}
             </TabsContent>
           </Tabs>
+          <div className="landmarks-shell__footer" data-testid="panel-footer">
+            {footer}
+          </div>
         </CollapsibleContent>
       </Collapsible>
-      <div className="landmarks-shell__plot">{plot}</div>
+      <div className="landmarks-shell__plot">
+        {plot}
+        {plotEdge}
+      </div>
     </div>
   );
 }

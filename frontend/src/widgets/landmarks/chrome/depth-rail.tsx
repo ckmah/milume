@@ -1,30 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
 
+import { decodeF32Base64 } from "../binary";
 import { formatLegendValue } from "../helpers";
 import type { LandmarksModel } from "../use-landmarks-model";
-import { applyBandSnapshot, type BandSnapshot } from "./depth-rail-snapshot";
-import { formatDepthRailDragReadout, formatRangeLine } from "./depth-rail-format";
 import { usePointZExtent } from "../use-point-z-extent";
-
-import { FLOAT_PANEL } from "./sections";
+import { formatRangeLine } from "./depth-rail-format";
 
 const MIN_BAND_UM = 5;
-/** Spec §(l): arrow 1 µm, Shift+arrow 5 µm, Page Up/Down 10 µm. */
-const KEY_STEP_UM = 1;
-const KEY_SHIFT_STEP_UM = 5;
-const KEY_PAGE_UM = 10;
+const HIST_BINS = 32;
 
-type DragKind = "lo" | "hi" | "focus";
-
-function clampBand(
-  lo: number,
-  hi: number,
-  extentLo: number,
-  extentHi: number,
-): [number, number] {
+function clampBand(lo: number, hi: number, extentLo: number, extentHi: number): [number, number] {
   let a = Math.max(extentLo, Math.min(lo, extentHi));
   let b = Math.max(extentLo, Math.min(hi, extentHi));
   if (b - a < MIN_BAND_UM) {
@@ -36,45 +24,118 @@ function clampBand(
   return [a, b];
 }
 
-function zToPct(z: number, lo: number, hi: number): number {
+function asNumbers(value: number | readonly number[]): number[] {
+  return typeof value === "number" ? [value] : [...value];
+}
+
+function nameSliderThumbs(host: HTMLElement, labels: string[], valueText: string[]) {
+  const thumbs = host.querySelectorAll<HTMLElement>('[data-slot="slider-thumb"]');
+  thumbs.forEach((thumb, index) => {
+    const label = labels[index];
+    const input = thumb.querySelector("input");
+    if (!label || !input) return;
+    thumb.setAttribute("role", "slider");
+    thumb.tabIndex = 0;
+    thumb.setAttribute("aria-label", label);
+    for (const name of ["aria-valuenow", "aria-valuemin", "aria-valuemax", "aria-orientation"] as const) {
+      const value = input.getAttribute(name);
+      if (value != null) thumb.setAttribute(name, value);
+    }
+    const text = valueText[index];
+    if (text) thumb.setAttribute("aria-valuetext", text);
+    input.setAttribute("aria-hidden", "true");
+    input.removeAttribute("aria-label");
+    if (thumb.dataset.rangeKeys === "1") return;
+    thumb.dataset.rangeKeys = "1";
+    thumb.addEventListener("focus", () => {
+      input.focus({ preventScroll: true });
+    });
+    thumb.addEventListener("keydown", (event) => {
+      if (event.target !== thumb || event.altKey || event.metaKey || event.ctrlKey) return;
+      input.focus({ preventScroll: true });
+      const forwarded = new KeyboardEvent("keydown", {
+        key: event.key,
+        code: event.code,
+        bubbles: true,
+        cancelable: true,
+        shiftKey: event.shiftKey,
+      });
+      input.dispatchEvent(forwarded);
+      if (forwarded.defaultPrevented) event.preventDefault();
+    });
+  });
+}
+
+function zHistogram(pointsB64: string, lo: number, hi: number): number[] {
+  const bins = Array.from({ length: HIST_BINS }, () => 0);
+  if (!pointsB64) return bins;
+  const raw = decodeF32Base64(pointsB64);
+  const n = Math.floor(raw.length / 4);
   const span = hi - lo || 1;
-  return ((z - lo) / span) * 100;
+  for (let i = 0; i < n; i++) {
+    const z = raw[i * 4 + 3];
+    if (!Number.isFinite(z)) continue;
+    const t = Math.max(0, Math.min(0.999, (z - lo) / span));
+    bins[Math.floor(t * HIST_BINS)]! += 1;
+  }
+  return bins;
 }
 
-function railTickValues(extLo: number, extHi: number): number[] {
-  const span = extHi - extLo;
-  if (!Number.isFinite(span) || span <= 0) return [Math.round(extLo)];
-  if (span < 2) return [Math.round(extLo), Math.round(extHi)];
-  let step = 1;
-  if (span > 80) step = 10;
-  else if (span > 40) step = 5;
-  else if (span > 12) step = 2;
-  const roundTick = (v: number) => Math.round(v / step) * step;
-  const ticks = [extLo, extLo + span / 3, extLo + (2 * span) / 3, extHi].map(roundTick);
-  return [...new Set(ticks.map((t) => Math.round(t * 1000) / 1000))].sort((a, b) => a - b);
+function HistogramStrip({
+  bins,
+  bandLo,
+  bandHi,
+  extLo,
+  extHi,
+}: {
+  bins: number[];
+  bandLo: number;
+  bandHi: number;
+  extLo: number;
+  extHi: number;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (w < 2 || h < 2) return;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const peak = Math.max(1, ...bins);
+    const span = extHi - extLo || 1;
+    const bandTop = h - ((bandHi - extLo) / span) * h;
+    const bandBot = h - ((bandLo - extLo) / span) * h;
+    ctx.fillStyle = "rgba(127,127,127,0.35)";
+    bins.forEach((count, i) => {
+      const y1 = h - ((i + 1) / bins.length) * h;
+      const y0 = h - (i / bins.length) * h;
+      const barW = (count / peak) * w;
+      ctx.fillRect(0, y1, barW, Math.max(1, y0 - y1));
+    });
+    ctx.fillStyle = "rgba(127,127,127,0.45)";
+    ctx.fillRect(0, bandTop, w, Math.max(1, bandBot - bandTop));
+  }, [bandHi, bandLo, bins, extHi, extLo]);
+  return (
+    <canvas
+      ref={canvasRef}
+      className="landmarks-depth-rail__hist h-full w-3"
+      aria-hidden
+      data-testid="depth-histogram"
+    />
+  );
 }
 
-function nudgeZ(
-  kind: DragKind,
-  z: number,
-  delta: number,
-  bandLo: number,
-  bandHi: number,
-  extLo: number,
-  extHi: number,
-) {
-  const next = z + delta;
-  if (kind === "lo") return Math.min(next, bandHi - MIN_BAND_UM);
-  if (kind === "hi") return Math.max(next, bandLo + MIN_BAND_UM);
-  return Math.max(extLo, Math.min(next, extHi));
-}
-
-/** Bottom-right depth band control when cells carry z (#122). */
 export function DepthRail({ lm }: { lm: LandmarksModel }) {
   const { hasZ, lo: extLo, hi: extHi } = usePointZExtent(lm.points_data);
-  const railRef = useRef<HTMLDivElement>(null);
-  const dragSnapshot = useRef<BandSnapshot | null>(null);
-  const dragActiveRef = useRef<DragKind | null>(null);
+  const rangeHost = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState(false);
 
   const bandLo = lm.z_band_lo_um;
   const bandHi = lm.z_band_hi_um;
@@ -87,17 +148,6 @@ export function DepthRail({ lm }: { lm: LandmarksModel }) {
     const [lo, hi] = clampBand(midUm - 5, midUm + 5, extLo, extHi);
     lm.setZBand({ lo, hi, focus: midUm });
   }, [hasZ, extLo, extHi, bandLo, bandHi, lm]);
-
-  const [drag, setDrag] = useState<DragKind | null>(null);
-
-  const readout = useMemo(() => {
-    if (!hasZ) return null;
-    const line = formatRangeLine(focus, bandLo, bandHi);
-    if (drag) {
-      return formatDepthRailDragReadout(focus, bandLo, bandHi);
-    }
-    return line;
-  }, [hasZ, focus, bandLo, bandHi, drag]);
 
   const pushBand = useCallback(
     (next: { lo?: number; hi?: number; focus?: number; moveBand?: boolean }) => {
@@ -117,253 +167,82 @@ export function DepthRail({ lm }: { lm: LandmarksModel }) {
     [bandHi, bandLo, extHi, extLo, focus, lm],
   );
 
-  const pickZ = useCallback(
-    (clientY: number) => {
-      const el = railRef.current;
-      if (!el) return focus;
-      const rect = el.getBoundingClientRect();
-      const t = 1 - (clientY - rect.top) / rect.height;
-      return extLo + t * (extHi - extLo);
-    },
-    [extHi, extLo, focus],
+  const bins = useMemo(
+    () => zHistogram(lm.points_data || "", extLo, extHi),
+    [lm.points_data, extLo, extHi],
   );
 
-  const beginDrag = useCallback(
-    (kind: DragKind) => {
-      dragSnapshot.current = { focus, lo: bandLo, hi: bandHi };
-      dragActiveRef.current = kind;
-      setDrag(kind);
-    },
-    [bandHi, bandLo, focus],
-  );
-
-  const cancelDrag = useCallback(() => {
-    dragActiveRef.current = null;
-    const snap = dragSnapshot.current;
-    dragSnapshot.current = null;
-    if (snap) applyBandSnapshot(snap, (next) => lm.setZBand(next));
-    setDrag(null);
-    (window as unknown as { __landmarksEngine?: { noteBackdropZBandEnd?: () => void } }).__landmarksEngine?.noteBackdropZBandEnd?.();
-  }, [lm]);
-
-  useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "Escape" || !dragActiveRef.current) return;
-      e.preventDefault();
-      cancelDrag();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [cancelDrag]);
-
-  useEffect(() => {
-    if (!drag) return;
-    const onMove = (e: PointerEvent) => {
-      const kind = dragActiveRef.current;
-      if (!kind) return;
-      const z = pickZ(e.clientY);
-      if (kind === "lo") {
-        const lo = Math.min(z, bandHi - MIN_BAND_UM);
-        pushBand({ lo, focus: (lo + bandHi) / 2 });
-      } else if (kind === "hi") {
-        const hi = Math.max(z, bandLo + MIN_BAND_UM);
-        pushBand({ focus: (bandLo + hi) / 2, hi });
-      }
-      else pushBand({ focus: z, moveBand: true });
-    };
-    const onUp = () => {
-      dragSnapshot.current = null;
-      dragActiveRef.current = null;
-      setDrag(null);
-      (window as unknown as { __landmarksEngine?: { noteBackdropZBandEnd?: () => void } }).__landmarksEngine?.noteBackdropZBandEnd?.();
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-  }, [drag, bandHi, bandLo, pickZ, pushBand]);
-
-  const onSliderKey =
-    (kind: DragKind) =>
-    (e: KeyboardEvent<HTMLButtonElement>) => {
-      e.stopPropagation();
-      let delta = 0;
-      if (e.key === "ArrowUp") delta = e.shiftKey ? KEY_SHIFT_STEP_UM : KEY_STEP_UM;
-      else if (e.key === "ArrowDown") delta = e.shiftKey ? -KEY_SHIFT_STEP_UM : -KEY_STEP_UM;
-      else if (e.key === "PageUp") delta = KEY_PAGE_UM;
-      else if (e.key === "PageDown") delta = -KEY_PAGE_UM;
-      else if (e.key === "Home") {
-        e.preventDefault();
-        if (kind === "lo") pushBand({ lo: extLo });
-        else if (kind === "hi") pushBand({ hi: extHi });
-        else pushBand({ focus: extLo, moveBand: true });
-        return;
-      } else if (e.key === "End") {
-        e.preventDefault();
-        if (kind === "lo") pushBand({ lo: Math.min(extHi - MIN_BAND_UM, bandHi - MIN_BAND_UM) });
-        else if (kind === "hi") pushBand({ hi: extHi });
-        else pushBand({ focus: extHi, moveBand: true });
-        return;
-      } else return;
-      e.preventDefault();
-      const current = kind === "lo" ? bandLo : kind === "hi" ? bandHi : focus;
-      const z = nudgeZ(kind, current, delta, bandLo, bandHi, extLo, extHi);
-      if (kind === "lo") pushBand({ lo: z });
-      else if (kind === "hi") pushBand({ hi: z });
-      else pushBand({ focus: z, moveBand: true });
-    };
-
-  const ticks = useMemo(() => railTickValues(extLo, extHi), [extLo, extHi]);
+  useLayoutEffect(() => {
+    const range = rangeHost.current;
+    if (range) {
+      nameSliderThumbs(
+        range,
+        ["Lower z bound", "Upper z bound"],
+        [`${formatLegendValue(bandLo)} µm`, `${formatLegendValue(bandHi)} µm`],
+      );
+    }
+  });
 
   if (!hasZ) return null;
 
-  const bandTop = zToPct(bandHi, extLo, extHi);
-  const bandBottom = zToPct(bandLo, extLo, extHi);
-  const bandMid = (bandLo + bandHi) / 2;
-  const bandMidPct = zToPct(bandMid, extLo, extHi);
-  const boundActive = "landmarks-depth-rail__readout-bound--active";
+  const readout = formatRangeLine(focus, bandLo, bandHi);
 
   return (
     <div
-      className={cn(FLOAT_PANEL, "landmarks-depth-rail pointer-events-auto")}
+      className="landmarks-depth-rail pointer-events-auto flex h-full min-h-40 flex-col gap-2"
       data-testid="depth-rail"
       role="group"
       aria-label="Focus depth"
     >
       <div
-        className={cn(
-          "landmarks-depth-rail__readout",
-          drag && "landmarks-depth-rail__readout--dragging",
-        )}
+        className={
+          dragging
+            ? "landmarks-depth-rail__readout landmarks-depth-rail__readout--dragging"
+            : "landmarks-depth-rail__readout"
+        }
       >
-        <div className="landmarks-depth-rail__readout-line">
-          <span className="landmarks-depth-rail__readout-muted">z </span>
-          <span
-            className={cn(
-              "landmarks-depth-rail__readout-main",
-              drag === "focus" && boundActive,
-            )}
-          >
-            {readout?.main}
-          </span>
+        <div className="landmarks-depth-rail__readout-main">{readout.main}</div>
+        <div className="landmarks-depth-rail__readout-sub landmarks-depth-rail__readout-muted">
+          {readout.subLo}–{readout.subHi} µm
         </div>
       </div>
-      <div className="landmarks-depth-rail__track-wrap">
-        <span
-          className={cn(
-            "landmarks-depth-rail__bound-tag landmarks-depth-rail__bound-tag--hi",
-            drag === "hi" && boundActive,
-          )}
-          style={{ bottom: `${bandTop}%` }}
-          aria-hidden
+      <div className="flex min-h-0 flex-1 items-stretch gap-1">
+        <HistogramStrip bins={bins} bandLo={bandLo} bandHi={bandHi} extLo={extLo} extHi={extHi} />
+        <div
+          ref={rangeHost}
+          className="flex h-full min-h-40"
+          onPointerDown={() => setDragging(true)}
+          onPointerUp={() => setDragging(false)}
+          onPointerCancel={() => setDragging(false)}
+          onKeyDownCapture={(e) => {
+            if (!e.shiftKey) return;
+            let delta = 0;
+            if (e.key === "ArrowUp") delta = 5;
+            else if (e.key === "ArrowDown") delta = -5;
+            else return;
+            e.preventDefault();
+            e.stopPropagation();
+            pushBand({ focus: focus + delta, moveBand: true });
+          }}
         >
-          {formatLegendValue(bandHi)}
-        </span>
-        <span
-          className={cn(
-            "landmarks-depth-rail__bound-tag landmarks-depth-rail__bound-tag--lo",
-            drag === "lo" && boundActive,
-          )}
-          style={{ bottom: `${bandBottom}%` }}
-          aria-hidden
-        >
-          {formatLegendValue(bandLo)}
-        </span>
-        <div ref={railRef} className="landmarks-depth-rail__track">
-          <div
-            className={cn(
-              "landmarks-depth-rail__band",
-              drag === "focus" && "landmarks-depth-rail__band--dragging",
-            )}
-            style={{
-              bottom: `${bandBottom}%`,
-              height: `${Math.max(0, bandTop - bandBottom)}%`,
+          <Slider
+            orientation="vertical"
+            aria-label="Depth band"
+            min={extLo}
+            max={extHi}
+            step={1}
+            value={[bandLo, bandHi]}
+            onValueChange={(next) => {
+              const nums = asNumbers(next);
+              let lo = nums[0] ?? bandLo;
+              let hi = nums[1] ?? bandHi;
+              [lo, hi] = clampBand(lo, hi, extLo, extHi);
+              pushBand({ lo, hi, focus: (lo + hi) / 2 });
             }}
-            role="slider"
-            aria-label="Focus z"
-            aria-valuemin={extLo}
-            aria-valuemax={extHi}
-            aria-valuenow={bandMid}
-            aria-valuetext={`${formatLegendValue(bandMid)} µm, ${formatLegendValue(bandLo)}–${formatLegendValue(bandHi)} µm`}
-            tabIndex={0}
-            onKeyDown={(e) =>
-              onSliderKey("focus")(e as unknown as React.KeyboardEvent<HTMLButtonElement>)
-            }
-            onPointerDown={(e) => {
-              if (e.button !== 0) return;
-              e.preventDefault();
-              e.currentTarget.setPointerCapture(e.pointerId);
-              beginDrag("focus");
-            }}
-          >
-            <Button
-              type="button"
-              variant="ghost"
-              className={cn(
-                "landmarks-depth-rail__thumb landmarks-depth-rail__thumb--hi",
-                drag === "hi" && "landmarks-depth-rail__thumb--dragging",
-              )}
-              role="slider"
-              aria-label="Upper z bound"
-              aria-valuemin={bandLo + MIN_BAND_UM}
-              aria-valuemax={extHi}
-              aria-valuenow={bandHi}
-              aria-valuetext={`${formatLegendValue(bandHi)} µm`}
-              tabIndex={0}
-              onKeyDown={onSliderKey("hi")}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                e.currentTarget.setPointerCapture(e.pointerId);
-                beginDrag("hi");
-              }}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              className={cn(
-                "landmarks-depth-rail__thumb landmarks-depth-rail__thumb--lo",
-                drag === "lo" && "landmarks-depth-rail__thumb--dragging",
-              )}
-              role="slider"
-              aria-label="Lower z bound"
-              aria-valuemin={extLo}
-              aria-valuemax={bandHi - MIN_BAND_UM}
-              aria-valuenow={bandLo}
-              aria-valuetext={`${formatLegendValue(bandLo)} µm`}
-              tabIndex={0}
-              onKeyDown={onSliderKey("lo")}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                e.currentTarget.setPointerCapture(e.pointerId);
-                beginDrag("lo");
-              }}
-            />
-            <span
-              className="landmarks-depth-rail__mid"
-              style={{ bottom: `${bandMidPct}%` }}
-              aria-hidden
-            />
-          </div>
-          <div className="landmarks-depth-rail__ruler" aria-hidden>
-            {ticks.map((z) => (
-              <span
-                key={z}
-                className="landmarks-depth-rail__ruler-tick"
-                style={{ bottom: `${zToPct(z, extLo, extHi)}%` }}
-              >
-                <span className="landmarks-depth-rail__ruler-tick-mark" />
-                <span className="landmarks-depth-rail__ruler-tick-label">
-                  {formatLegendValue(z)}
-                </span>
-              </span>
-            ))}
-          </div>
+          />
         </div>
       </div>
+      <Label className="sr-only">Focus depth</Label>
     </div>
   );
 }

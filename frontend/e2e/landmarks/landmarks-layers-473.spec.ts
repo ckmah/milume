@@ -131,8 +131,13 @@ test("cells visibility, micrometre diameter, image sliders, and scale bar", asyn
   await expect(page.locator(".landmarks-slider-caption").filter({ hasText: "Opacity" }).last()).toBeVisible();
 
   const scale = page.getByTestId("map-scale-bar");
-  const minimap = page.getByTestId("minimap-panel");
+  const plot = page.locator(".landmarks__plot");
+  const footer = page.getByTestId("panel-footer");
+  const minimap = footer.getByTestId("landmarks-minimap");
+  await expect(page.locator("[data-shell-panel]")).toHaveAttribute("data-collapsed", "false");
   await expect(scale).toBeVisible();
+  await expect(footer).toBeVisible();
+  await expect(minimap).toBeVisible();
   await expect(scale).toContainText(/\d+(?:\.\d+)? µm/);
   const rule = scale.locator(".landmarks-scale-bar__rule");
   const rulePaint = await rule.evaluate((el) => {
@@ -148,12 +153,34 @@ test("cells visibility, micrometre diameter, image sliders, and scale bar", asyn
   expect(rulePaint.left).toBe("0px");
   expect(rulePaint.right).toBe("0px");
   expect(rulePaint.fill).toBe("rgb(255, 255, 255)");
-  const [scaleBox, miniBox] = await Promise.all([scale.boundingBox(), minimap.boundingBox()]);
-  expect(scaleBox && miniBox).toBeTruthy();
-  const gap = miniBox!.x - (scaleBox!.x + scaleBox!.width);
-  expect(gap).toBeGreaterThan(0);
-  expect(gap).toBeLessThan(16);
-  expect(Math.abs(scaleBox!.y + scaleBox!.height - (miniBox!.y + miniBox!.height))).toBeLessThan(2);
+  const [scaleBox, miniBox, footerBox, plotBox] = await Promise.all([
+    scale.boundingBox(),
+    minimap.boundingBox(),
+    footer.boundingBox(),
+    plot.boundingBox(),
+  ]);
+  expect(scaleBox && miniBox && footerBox && plotBox).toBeTruthy();
+  const separated = (
+    a: { x: number; y: number; width: number; height: number },
+    b: { x: number; y: number; width: number; height: number },
+  ) =>
+    a.x + a.width <= b.x ||
+    b.x + b.width <= a.x ||
+    a.y + a.height <= b.y ||
+    b.y + b.height <= a.y;
+  expect(separated(scaleBox!, miniBox!)).toBe(true);
+  expect(separated(scaleBox!, footerBox!)).toBe(true);
+  expect(miniBox!.x).toBeGreaterThanOrEqual(footerBox!.x - 1);
+  expect(miniBox!.y).toBeGreaterThanOrEqual(footerBox!.y - 1);
+  expect(miniBox!.x + miniBox!.width).toBeLessThanOrEqual(footerBox!.x + footerBox!.width + 1);
+  expect(miniBox!.y + miniBox!.height).toBeLessThanOrEqual(footerBox!.y + footerBox!.height + 1);
+  expect(footerBox!.x + footerBox!.width).toBeLessThanOrEqual(plotBox!.x + 1);
+  const rightGap = plotBox!.x + plotBox!.width - (scaleBox!.x + scaleBox!.width);
+  const bottomGap = plotBox!.y + plotBox!.height - (scaleBox!.y + scaleBox!.height);
+  expect(rightGap).toBeGreaterThanOrEqual(0);
+  expect(rightGap).toBeLessThan(16);
+  expect(bottomGap).toBeGreaterThanOrEqual(0);
+  expect(bottomGap).toBeLessThan(16);
   await setModel(page, { _um_per_unit: 1_000_000 });
   await expect(scale).toContainText(/\d+(?:\.\d+)? mm/);
   await setModel(page, { _um_per_unit: 0 });

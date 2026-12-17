@@ -327,7 +327,7 @@ export function InspectMinimapPanel({
   );
 
   const body = (
-    <div ref={frameRef} className="w-full" style={{ width: `${WIDTH_REM}rem` }}>
+    <div ref={frameRef} className="w-full">
       <canvas
         ref={canvasRef}
         className="w-full cursor-grab active:cursor-grabbing landmarks__inspect-minimap-canvas"

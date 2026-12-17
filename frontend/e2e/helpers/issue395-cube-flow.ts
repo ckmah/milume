@@ -2,6 +2,8 @@ import { expect, type Page } from "@playwright/test";
 
 import {
   bootLandmarksVolumeHarness,
+  openInspectTab,
+  openLayersTab,
   stabilizeUi,
 } from "../helpers";
 import {
@@ -168,11 +170,10 @@ export async function prepareIssue395DapiOnlyObliqueDirectOrder(page: Page) {
 }
 
 export async function setCubeLabels(page: Page, on: boolean) {
-  const inspect = page.getByRole("tab", { name: "Inspect", exact: true });
-  if ((await inspect.getAttribute("aria-selected")) !== "true") await inspect.click();
-  const btn = page.getByRole("button", { name: "Labels" });
-  const pressed = (await btn.getAttribute("aria-pressed")) === "true";
-  if (pressed !== on) await btn.click();
+  await openInspectTab(page);
+  const btn = page.getByTestId("layer-toggle-labels");
+  const checked = (await btn.getAttribute("aria-checked")) === "true";
+  if (checked !== on) await btn.click();
   await page.waitForTimeout(on ? 400 : 600);
   if (on) {
     await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-labels", "on", { timeout: 60_000 });
@@ -184,17 +185,7 @@ export async function openLayersPanelWithCubeOpen(page: Page) {
     const root = document.querySelector(".milume-widget.landmarks");
     if (root instanceof HTMLElement) root.focus();
   });
-  const left = page.locator(".landmarks__chrome-dock--left");
-  if ((await left.getAttribute("data-collapsed")) === "true") {
-    await page.getByRole("button", { name: "Show left panel" }).click();
-  }
-  await page.getByRole("tab", { name: "Layers", exact: true }).click();
-  const layers = page.getByTestId("panel-section-layers");
-  if (await layers.getByRole("button", { name: "Expand Layers" }).count()) {
-    await layers.click({ force: true });
-  }
-  const row = page.getByTestId("layers-image-row");
-  if ((await row.getAttribute("aria-expanded")) !== "true") await row.click({ force: true });
+  await openLayersTab(page);
   await page.getByTestId("layer-channel-PanCK").waitFor({ state: "visible", timeout: 30_000 });
 }
 

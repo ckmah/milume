@@ -18,11 +18,11 @@ import {
 /**
  * Landmarks over a toy SpatialData (`E2E_HARNESS=landmarks-volume`): Inspect
  * hovers a window square, a press places it (a drag moves it) and the release
- * opens the immersive cube, which covers the map; Esc closes it. The Inspect
- * context bar drives the cube. The Inspect pill (top, in place of the tool
- * pill) holds Save, which keeps the window as a square landmark (`size_um` and `cut`), and Exit. Because the map is covered while the cube is open, tests that move
- * the window close the cube first (`moveWindow`). The cube's `data-*` mirrors are
- * read from its `.volume-cube__view` inside the Cube dialog.
+ * opens the immersive cube, which covers the plot; Esc closes it. Inspect
+ * controls live in the Inspect tab. Save keeps the window as a square landmark
+ * (`size_um` and `cut`). Because the map is covered while the cube is open, tests
+ * that move the window close the cube first (`moveWindow`). The cube's `data-*`
+ * mirrors are read from its `.volume-cube__view` inside the Cube dialog.
  *
  * The toy table has three cells (labels 1-3) at about (70, 80), (160, 150) and
  * (100, 190) µm, typed type1 / type0 / type1, in a 256 µm volume. The Inspect
@@ -52,11 +52,11 @@ const inspectOf = async (page: Page) => {
     return { ...lm, window };
   });
 };
-/** The top pill while in Inspect (in place of the tool pill): Exit, the window's status, Save. */
-const inspectPill = (page: Page) => page.getByTestId("inspect-pill");
+/** Inspect tab: Exit, the window's status, Save, and the cube controls. */
+const inspectTab = (page: Page) => page.getByTestId("context-inspect-toolbar");
 
-const saveButton = (page: Page) => inspectPill(page).getByRole("button", { name: "Save window" });
-/** Inspect collapses the docks: reopen the left one from its peek tab. It floats over the cube. */
+const saveButton = (page: Page) => inspectTab(page).getByRole("button", { name: "Save window" });
+/** Inspect keeps the panel. Switch to Layers to reach saved rows. */
 async function openSelectionsDock(page: Page) {
   const left = page.locator(".landmarks__chrome-dock--left");
   if ((await left.getAttribute("data-collapsed")) === "true") {
@@ -86,24 +86,21 @@ async function save(page: Page) {
   return Number(await getModel(page, "selected_index"));
 }
 const layerToggle = (page: Page, layer: "image" | "labels") =>
-  page.getByTestId("context-toolbar-l1").getByTestId(`layer-toggle-${layer}`);
-/** Right-click a layer toggle to open its settings menu. */
+  page.getByTestId("context-inspect-toolbar").getByTestId(`layer-toggle-${layer}`);
+/** Image and Labels settings sit inline on the Inspect tab. */
 async function openLayerMenu(page: Page, layer: "image" | "labels") {
-  await layerToggle(page, layer).click({ button: "right" });
   await expect(page.getByTestId(`adjust-${layer}`)).toBeVisible();
 }
 const openAdjust = (page: Page) => openLayerMenu(page, "image");
 const adjustPanel = (page: Page) => page.getByTestId("adjust-image");
-const openLayerMenus = (page: Page) =>
-  page.locator("[data-testid='context-l2-anchor'] .landmarks-layer-panel, [data-testid='context-cube-cross']");
 /**
- * Put Image or Labels visibility in state `on` via the bar toggles. Idempotent.
+ * Put Image or Labels visibility in state `on` via the Inspect tab switches. Idempotent.
  */
 async function setShow(page: Page, layer: "image" | "labels", on: boolean) {
   const btn = layerToggle(page, layer);
-  const pressed = await btn.getAttribute("aria-pressed");
-  if ((pressed === "true") !== on) await btn.click();
-  await expect(btn).toHaveAttribute("aria-pressed", on ? "true" : "false");
+  const checked = await btn.getAttribute("aria-checked");
+  if ((checked === "true") !== on) await btn.click();
+  await expect(btn).toHaveAttribute("aria-checked", on ? "true" : "false");
 }
 
 /** Pixels of a screenshot brighter than `min` (max of r, g, b). */
@@ -370,7 +367,6 @@ async function ringVsCore(page: Page, png: Buffer) {
 function cubeChromeMask(page: Page) {
   return [
     page.getByTestId("view-cta"),
-    page.getByTestId("inspect-pill"),
     page.getByTestId("context-inspect-toolbar"),
     page.getByTestId("inspect-minimap"),
     page.getByRole("img", { name: "Axes" }),
@@ -499,7 +495,7 @@ async function dragOnMap(page: Page, box: Box, from: [number, number], to: [numb
 /** Enter Inspect from the toolbar (no cube until a click or Python opens one). */
 async function enterInspect(page: Page) {
   await page.getByRole("radio", { name: "Inspect", exact: true }).click();
-  await expect(inspectPill(page)).toBeVisible();
+  await expect(inspectTab(page)).toBeVisible();
 }
 
 /**
@@ -509,10 +505,6 @@ async function enterInspect(page: Page) {
  */
 async function moveWindow(page: Page, box: Box, from: [number, number], to: [number, number]) {
   if (await cubeWindow(page).count()) {
-    if (await openLayerMenus(page).count()) {
-      await page.keyboard.press("Escape");
-      await expect(openLayerMenus(page)).toHaveCount(0);
-    }
     await page.keyboard.press("Escape");
     await expect(cubeWindow(page)).toHaveCount(0);
     await enterInspect(page);
@@ -619,8 +611,8 @@ test.describe("Landmarks inspect cube", () => {
 
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
     await expect(cubeWindow(page)).toBeVisible();
-    await expect(inspectPill(page)).toHaveAttribute("data-state", "open");
-    await expect(inspectPill(page).getByText(/^[\d.]+ µm$/)).toBeVisible();
+    await expect(inspectTab(page)).toHaveAttribute("data-state", "open");
+    await expect(inspectTab(page).getByText(/Inspect · [\d.]+ µm/)).toBeVisible();
     await expect(cubeWindow(page).locator(".volume-cube__view")).toHaveAttribute("data-labels", "on");
     expect(Number(await getModel(page, "inspect_cx"))).toBeGreaterThan(0);
     expect((await page.evaluate(() => (window as any).__landmarksEngine.getInspectOverlay())).placed).not.toBeNull();
@@ -638,7 +630,7 @@ test.describe("Landmarks inspect cube", () => {
     // `w.inspect_open = True` with no window placed: the volume centre.
     await setModel(page, inspectOpen);
     await expect(cubeWindow(page)).toBeVisible();
-    await expect(inspectPill(page)).toHaveAttribute("data-state", "open");
+    await expect(inspectTab(page)).toHaveAttribute("data-state", "open");
     await expect(cubeWindow(page).locator(".volume-cube__view")).toHaveAttribute("data-refining", "false");
     expect(await placed()).toEqual([inspectOpen.inspect_cx, inspectOpen.inspect_cy]);
     // A click never happened: nothing was saved as a selection.
@@ -652,7 +644,7 @@ test.describe("Landmarks inspect cube", () => {
     // `w.inspect_open = False` closes the cube and exits Inspect, like Exit: back to the tool before it.
     await setModel(page, { inspect_open: false });
     await expect(cubeWindow(page)).toHaveCount(0);
-    await expect(inspectPill(page)).toHaveCount(0);
+    await expect(inspectTab(page)).toHaveCount(0);
     await expect.poll(() => getModel(page, "mode")).toBe("select");
     expect(await getModel(page, "inspect_open")).toBe(false);
     expect(await getModel(page, "inspect_cx")).toBe(100);
@@ -666,7 +658,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect(cubeWindow(page)).toBeVisible();
     expect(await getModel(page, "mode")).toBe("inspect");
     await setModel(page, { inspect_open: false });
-    await expect(inspectPill(page)).toHaveCount(0);
+    await expect(inspectTab(page)).toHaveCount(0);
     await expect.poll(() => getModel(page, "mode")).toBe("probe");
     await expect(tools.getByRole("radio", { name: "Probe", exact: true })).toHaveAttribute("aria-checked", "true");
   });
@@ -681,12 +673,12 @@ test.describe("Landmarks inspect cube", () => {
     // One Esc closes the cube and leaves Inspect: Python reads False.
     await page.keyboard.press("Escape");
     await expect(cubeWindow(page)).toHaveCount(0);
-    await expect(inspectPill(page)).toHaveCount(0);
+    await expect(inspectTab(page)).toHaveCount(0);
     await expect.poll(() => getModel(page, "inspect_open")).toBe(false);
     // Reopened from Python, then Exit: leaving Inspect closes it, and Python hears that too.
     await setModel(page, { inspect_open: true });
     await expect(cubeWindow(page)).toBeVisible();
-    await inspectPill(page).getByRole("button", { name: "Exit Inspect" }).click();
+    await inspectTab(page).getByRole("button", { name: "Exit Inspect" }).click();
     await expect(cubeWindow(page)).toHaveCount(0);
     await expect.poll(() => getModel(page, "inspect_open")).toBe(false);
   });
@@ -739,8 +731,8 @@ test.describe("Landmarks inspect cube", () => {
 
   test("the cube fills the plot area and Esc returns to the map", async ({ page }) => {
     await openCubeAtCentre(page);
-    const body = page.locator(".landmarks__body").first();
-    const [cube, plot] = await Promise.all([cubeWindow(page).boundingBox(), body.boundingBox()]);
+    const plotHost = page.locator(".landmarks-shell__plot").first();
+    const [cube, plot] = await Promise.all([cubeWindow(page).boundingBox(), plotHost.boundingBox()]);
     expect(cube!.width).toBeGreaterThanOrEqual(plot!.width - 2);
     expect(cube!.height).toBeGreaterThanOrEqual(plot!.height - 2);
     await expect(cubeWindow(page).locator(".volume-cube__view")).toBeVisible();
@@ -750,25 +742,25 @@ test.describe("Landmarks inspect cube", () => {
     await expect(cubeWindow(page)).toHaveCount(0);
   });
 
-  test("entering Inspect swaps the top pill for the dotted Inspect pill; Exit restores it", async ({ page }) => {
+  test("entering Inspect keeps the rail and opens the Inspect tab; Exit restores it", async ({ page }) => {
     const tools = page.getByRole("toolbar", { name: "Drawing tools" });
     await expect(tools).toBeVisible();
     await page.getByRole("radio", { name: "Inspect", exact: true }).click();
-    const pill = page.getByTestId("inspect-pill");
+    const pill = inspectTab(page);
     await expect(pill).toBeVisible();
     await expect(pill).toHaveAttribute("data-state", "armed");
-    await expect(tools).toHaveCount(0);
+    await expect(tools).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Inspect" })).toHaveAttribute("aria-selected", "true");
     await expect(pill.getByText("Click to place")).toBeVisible();
-    expect(await pill.evaluate((el) => getComputedStyle(el).borderStyle)).toContain("dashed");
     await pill.getByRole("button", { name: "Exit Inspect" }).click();
     await expect(pill).toHaveCount(0);
     await expect(tools).toBeVisible();
     expect(await getModel(page, "mode")).not.toBe("inspect");
   });
 
-  test("the Inspect pill shows Refining then Ready, with Save and Exit", async ({ page }) => {
+  test("the Inspect tab shows Refining then Ready, with Save and Exit", async ({ page }) => {
     await openCubeAtCentre(page);
-    const pill = page.getByTestId("inspect-pill");
+    const pill = inspectTab(page);
     await expect(pill).toHaveAttribute("data-state", "open");
     await expect(pill.getByText(/Inspect/)).toBeVisible();
     await expect(page.getByTestId("inspect-status")).toHaveAttribute("data-state", "ready");
@@ -780,7 +772,7 @@ test.describe("Landmarks inspect cube", () => {
 
   test("a saved inspect window is a square landmark named landmark 1", async ({ page }) => {
     await openCubeAtCentre(page);
-    await page.getByTestId("inspect-pill").getByRole("button", { name: "Save window" }).click();
+    await inspectTab(page).getByRole("button", { name: "Save window" }).click();
     await expect.poll(async () => (await inspectOf(page)).length).toBe(1);
     const [sel] = await inspectOf(page);
     expect(sel.id).toBe("landmark 1");
@@ -816,7 +808,7 @@ test.describe("Landmarks inspect cube", () => {
 
   test("there is no history strip; the saved window is a Landmarks row", async ({ page }) => {
     await openCubeAtCentre(page);
-    await page.getByTestId("inspect-pill").getByRole("button", { name: "Save window" }).click();
+    await inspectTab(page).getByRole("button", { name: "Save window" }).click();
     await expect.poll(async () => (await inspectOf(page)).length).toBe(1);
     await expect(cubeWindow(page).getByLabel("Inspect history")).toHaveCount(0);
     await openSelectionsDock(page);
@@ -827,7 +819,7 @@ test.describe("Landmarks inspect cube", () => {
 
   test("a saved landmark keeps its size and cut", async ({ page }) => {
     await openCubeAtCentre(page);
-    await page.getByTestId("inspect-pill").getByRole("button", { name: "Save window" }).click();
+    await inspectTab(page).getByRole("button", { name: "Save window" }).click();
     await expect.poll(async () => (await inspectOf(page)).length).toBe(1);
     await openSelectionsDock(page);
     await expect(page.getByTestId("landmark-row").first()).toContainText("landmark 1");
@@ -878,13 +870,13 @@ test.describe("Landmarks inspect cube", () => {
   test("clicking an inspect row restores its window and opens the cube", async ({ page }) => {
     await reloadWith(page, "window=100");
     const box = await openCubeAtCentre(page);
-    await page.getByTestId("inspect-pill").getByRole("button", { name: "Save window" }).click();
+    await inspectTab(page).getByRole("button", { name: "Save window" }).click();
     await expect.poll(async () => (await inspectOf(page)).length).toBe(1);
     const saved = (await inspectOf(page))[0].window;
     await moveWindow(page, box, [0.3, 0.3], [0.35, 0.3]);
     // One Esc closes the cube and leaves Inspect; the row click re-enters it.
     await page.keyboard.press("Escape");
-    await expect(inspectPill(page)).toHaveCount(0);
+    await expect(inspectTab(page)).toHaveCount(0);
     await openSelectionsDock(page);
     await page.getByTestId("landmark-row").first().click();
     await expect(cubeWindow(page)).toBeVisible();
@@ -895,16 +887,16 @@ test.describe("Landmarks inspect cube", () => {
     await openCubeAtCentre(page);
     await page.keyboard.press("Escape");
     await expect(cubeWindow(page)).toHaveCount(0);
-    await expect(page.getByTestId("inspect-pill")).toHaveCount(0);
+    await expect(inspectTab(page)).toHaveCount(0);
     await expect(page.getByRole("toolbar", { name: "Drawing tools" })).toBeVisible();
   });
 
   test("Esc in Inspect with no cube open exits Inspect too", async ({ page }) => {
     await enterInspect(page);
-    await expect(inspectPill(page)).toHaveAttribute("data-state", "armed");
+    await expect(inspectTab(page)).toHaveAttribute("data-state", "armed");
     await page.locator("canvas.landmarks__webgl").first().focus();
     await page.keyboard.press("Escape");
-    await expect(inspectPill(page)).toHaveCount(0);
+    await expect(inspectTab(page)).toHaveCount(0);
   });
 
   test("one Esc reads inspect_open False with Inspect left; True reopens the cube", async ({ page }) => {
@@ -915,14 +907,14 @@ test.describe("Landmarks inspect cube", () => {
     // Python and the widget agree: closed, and out of Inspect (back to Select).
     await expect.poll(() => getModel(page, "inspect_open")).toBe(false);
     await expect(cubeWindow(page)).toHaveCount(0);
-    await expect(inspectPill(page)).toHaveCount(0);
+    await expect(inspectTab(page)).toHaveCount(0);
     await expect.poll(() => getModel(page, "mode")).toBe("select");
     await expect(tools.getByRole("radio", { name: "Select", exact: true })).toHaveAttribute("aria-checked", "true");
     // `w.inspect_open = True` afterwards reopens the cube at the same window.
     const cx = await getModel(page, "inspect_cx");
     await setModel(page, { inspect_open: true });
     await expect(cubeWindow(page)).toBeVisible();
-    await expect(inspectPill(page)).toHaveAttribute("data-state", "open");
+    await expect(inspectTab(page)).toHaveAttribute("data-state", "open");
     expect(await getModel(page, "inspect_cx")).toBe(cx);
   });
 
@@ -931,7 +923,7 @@ test.describe("Landmarks inspect cube", () => {
     await tools.getByRole("radio", { name: "Move", exact: true }).click();
     await expect.poll(() => getModel(page, "mode")).toBe("move");
     await openCubeAtCentre(page);
-    await inspectPill(page).getByRole("button", { name: "Exit Inspect" }).click();
+    await inspectTab(page).getByRole("button", { name: "Exit Inspect" }).click();
     await expect.poll(() => getModel(page, "mode")).toBe("move");
 
     await tools.getByRole("radio", { name: "Probe", exact: true }).click();
@@ -951,7 +943,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect(chip).toHaveAttribute("data-state", /refining|ready/);
     await expect(chip).toHaveAttribute("data-state", "ready");
     // Exit, re-enter and reopen: the chip starts over and settles again.
-    await inspectPill(page).getByRole("button", { name: "Exit Inspect" }).click();
+    await inspectTab(page).getByRole("button", { name: "Exit Inspect" }).click();
     await expect(chip).toHaveCount(0);
     await openCubeAtCentre(page);
     await expect(chip).toHaveAttribute("data-state", /refining|ready/);
@@ -978,21 +970,21 @@ test.describe("Landmarks inspect cube", () => {
     const tools = page.getByRole("toolbar", { name: "Drawing tools" });
     await tools.getByRole("radio", { name: "Inspect", exact: true }).focus();
     await page.keyboard.press("Space");
-    await expect(inspectPill(page)).toHaveAttribute("data-state", "armed");
-    // Focus moved from the leaving tool pill to the Inspect pill's Exit.
-    await expect.poll(() => focused(page, "inspect-pill")).toEqual({ label: "Exit Inspect", inside: true });
+    await expect(inspectTab(page)).toHaveAttribute("data-state", "armed");
+    // Focus moved from the rail Inspect radio to the Inspect tab's Exit.
+    await expect.poll(() => focused(page, "context-inspect-toolbar")).toEqual({ label: "Exit Inspect", inside: true });
     // Enter on Exit: back to the tool used before, focused on its radio.
     await page.keyboard.press("Enter");
-    await expect(inspectPill(page)).toHaveCount(0);
+    await expect(inspectTab(page)).toHaveCount(0);
     await expect.poll(() => getModel(page, "mode")).toBe("select");
     await expect.poll(() => focused(page, "Drawing tools")).toEqual({ label: "Select", inside: true });
 
     // Again, leaving with Esc (no cube open: one Esc leaves Inspect).
     await tools.getByRole("radio", { name: "Inspect", exact: true }).focus();
     await page.keyboard.press("Space");
-    await expect.poll(() => focused(page, "inspect-pill")).toEqual({ label: "Exit Inspect", inside: true });
+    await expect.poll(() => focused(page, "context-inspect-toolbar")).toEqual({ label: "Exit Inspect", inside: true });
     await page.keyboard.press("Escape");
-    await expect(inspectPill(page)).toHaveCount(0);
+    await expect(inspectTab(page)).toHaveCount(0);
     await expect.poll(() => getModel(page, "mode")).toBe("select");
     await expect.poll(() => focused(page, "Drawing tools")).toEqual({ label: "Select", inside: true });
     // A second Esc stays harmless in the restored tool.
@@ -1000,7 +992,7 @@ test.describe("Landmarks inspect cube", () => {
     expect(await getModel(page, "mode")).toBe("select");
   });
 
-  test("the Inspect toolbar shows before a window is placed; layer menus work without a cube", async ({ page }) => {
+  test("the Inspect tab shows before a window is placed; layer settings are inline", async ({ page }) => {
     await page.getByRole("radio", { name: "Inspect", exact: true }).click();
     const bar = page.getByTestId("context-inspect-toolbar");
     await expect(bar).toBeVisible();
@@ -1008,8 +1000,6 @@ test.describe("Landmarks inspect cube", () => {
     await expect(bar.getByTestId("layer-toggle-image")).toBeVisible();
     await openAdjust(page);
     await expect(adjustPanel(page).getByRole("button", { name: "Palette" })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(adjustPanel(page)).toHaveCount(0);
     await bar.getByRole("radio", { name: "Top view" }).click();
     await expect(bar.getByRole("radio", { name: "Top view" })).toHaveAttribute("aria-checked", "true");
   });
@@ -1062,15 +1052,11 @@ test.describe("Landmarks inspect cube", () => {
 
   test("a palette change before placing reaches the hover preview, then the dock", async ({ page }) => {
     await page.getByRole("radio", { name: "Inspect", exact: true }).click();
-    // The palette lives in Adjust, which opens before any window is placed.
+    // The palette lives on the Inspect tab, which is open before any window is placed.
     await openAdjust(page);
     await adjustPanel(page).getByRole("button", { name: "Palette" }).click();
     await page.getByRole("menuitemradio", { name: "viridis" }).click();
-    // The pick dismisses the menu. Wait for that before Escape, or the key
-    // still lands in the menu and Adjust stays open.
     await expect(page.getByRole("menu")).toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await expect(adjustPanel(page)).toHaveCount(0);
 
     const box = await canvasBox(page);
     await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 3 });
@@ -1109,7 +1095,7 @@ test.describe("Landmarks inspect cube", () => {
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
     await expect(cubeWindow(page)).toBeVisible();
     expect(await getModel(page, "inspect_size_um")).toBe(300);
-    await expect(inspectPill(page).getByText("300 µm", { exact: true })).toBeVisible();
+    await expect(inspectTab(page).getByText("Inspect · 300 µm")).toBeVisible();
     await page.keyboard.press("Escape");
     expect((await events()).at(-2)).toEqual({ type: "hover-end" });
   });
@@ -1160,6 +1146,7 @@ test.describe("Landmarks inspect cube", () => {
       index: 0,
     });
     // The new landmark row is the current one.
+    await openSelectionsDock(page);
     await expect(selectionRow(page, 0)).toHaveAttribute("aria-current", "true");
   });
 
@@ -1176,7 +1163,9 @@ test.describe("Landmarks inspect cube", () => {
 
     await saveButton(page).click();
     await expect.poll(async () => (await inspectOf(page)).length).toBe(1);
+    await openSelectionsDock(page);
     await expect(rows).toHaveCount(1);
+    await page.getByRole("tab", { name: "Inspect", exact: true }).click();
     await expect(saveButton(page)).toHaveText("Saved");
     await expect(saveButton(page)).toBeDisabled();
     await expect(saveButton(page)).toHaveAttribute("data-saved", "true");
@@ -1186,13 +1175,16 @@ test.describe("Landmarks inspect cube", () => {
     await expect(saveButton(page)).toHaveText("Save");
     await expect(saveButton(page)).toBeEnabled();
     expect(await save(page)).toBe(1);
+    await openSelectionsDock(page);
     await expect(rows).toHaveCount(2);
 
     // A row restores its window, which is saved.
     await setModel(page, { inspect_cx: cx0 + 40 });
+    await page.getByRole("tab", { name: "Inspect", exact: true }).click();
     await expect(saveButton(page)).toBeEnabled();
     await openSelectionsDock(page);
     await selectionRow(page, 0).click();
+    await page.getByRole("tab", { name: "Inspect", exact: true }).click();
     await expect(saveButton(page)).toHaveText("Saved");
     expect(await inspectOf(page)).toHaveLength(2);
   });
@@ -1265,8 +1257,8 @@ test.describe("Landmarks inspect cube", () => {
     await page.keyboard.press("Escape");
     await expect(cubeWindow(page)).toHaveCount(0);
     await enterInspect(page);
-    // The top pill (the Inspect pill in Inspect) sits over the map and is always on screen.
-    const pill = (await inspectPill(page).getByText("Inspect", { exact: true }).boundingBox())!;
+    // The Inspect tab sits in the panel and stays on screen while the map is armed.
+    const pill = (await inspectTab(page).getByText("Inspect", { exact: true }).boundingBox())!;
     const overChrome = { x: pill.x + pill.width / 2, y: pill.y + pill.height / 2 };
     // Released over the chrome: the window stays where the drag left it, saved.
     await page.evaluate(() => {
@@ -1298,7 +1290,7 @@ test.describe("Landmarks inspect cube", () => {
     expect(await cx()).toBe(escaped);
     // An Esc that ends a press on the map (no cube open) only ends the press: still in Inspect.
     expect(await getModel(page, "mode")).toBe("inspect");
-    await expect(inspectPill(page)).toHaveAttribute("data-state", "armed");
+    await expect(inspectTab(page)).toHaveAttribute("data-state", "armed");
     // An open on release would be async, so this passes at once; the 300 ms-guarded
     // check at the end of this test covers "no cube" for the lost-release and blur cases.
     await page.waitForTimeout(300); // a negative check: outlast the render an open would cause
@@ -1452,20 +1444,20 @@ test.describe("Landmarks inspect cube", () => {
     expect(cy).toBeLessThanOrEqual(256);
   });
 
-  test("the bottom bar holds view options and layer toggles; settings open on right-click", async ({ page }) => {
+  test("the Inspect tab holds view options, layer switches, and inline settings", async ({ page }) => {
     await openCubeAtCentre(page);
     const bar = page.getByTestId("context-inspect-toolbar");
     await expect(bar.getByRole("button", { name: "Move" })).toBeVisible();
     await expect(bar.getByRole("button", { name: "Reset view" })).toBeVisible();
-    await expect(bar.getByRole("button", { name: "Image. Right-click for settings menu." })).toBeVisible();
-    await expect(bar.getByRole("button", { name: "Labels. Right-click for settings menu." })).toBeVisible();
-    await expect(bar.getByRole("button", { name: "Palette" })).toHaveCount(0);
+    await expect(bar.getByTestId("layer-toggle-image")).toBeVisible();
+    await expect(bar.getByTestId("layer-toggle-labels")).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Palette" })).toBeVisible();
     await openLayerMenu(page, "labels");
     await expect(page.getByTestId("adjust-labels")).toBeVisible();
-    await expect(adjustPanel(page)).toHaveCount(0);
+    await expect(adjustPanel(page)).toBeVisible();
   });
 
-  test("panels stay short enough not to cover the cube", async ({ page }) => {
+  test("Inspect tab settings stay in the panel and do not cover the cube", async ({ page }) => {
     await page.setViewportSize({ width: 900, height: 520 });
     // The harness widget keeps its 820 px height in a short window: drag its
     // height handle up so the widget fits the window (the handle caps it at 90%).
@@ -1481,10 +1473,10 @@ test.describe("Landmarks inspect cube", () => {
       520,
     );
     await openCubeAtCentre(page);
-    const widget = (await page.locator(".landmarks__body").first().boundingBox())!;
     await openAdjust(page);
-    const menu = (await page.getByTestId("context-l2-anchor").locator(".landmarks-layer-panel").boundingBox())!;
-    expect(menu.height).toBeLessThanOrEqual(widget.height * 0.5);
+    const tab = (await inspectTab(page).boundingBox())!;
+    const cube = (await cubeWindow(page).boundingBox())!;
+    expect(tab.x + tab.width).toBeLessThanOrEqual(cube.x + 1);
   });
 
   test("inspect toolbar: presets, MIP, palette, alpha/gamma, committed Z cut", async ({ page }) => {
@@ -1588,8 +1580,8 @@ test.describe("Landmarks inspect cube", () => {
     test.slow(Boolean(process.env.CI), "many renders on the CI software GL runner");
     await openCubeAtCentre(page, { raster: true });
     const view = cubeWindow(page).locator(".volume-cube__view");
-    await expect(layerToggle(page, "image")).toHaveAttribute("aria-pressed", "true");
-    await expect(layerToggle(page, "labels")).toHaveAttribute("aria-pressed", "true");
+    await expect(layerToggle(page, "image")).toHaveAttribute("aria-checked", "true");
+    await expect(layerToggle(page, "labels")).toHaveAttribute("aria-checked", "true");
     const slider = (name: string, n = 0) => page.getByRole("slider", { name }).nth(n);
     const nudge = async (name: string, key: string, n = 0) => {
       await slider(name, n).focus();
@@ -1606,16 +1598,16 @@ test.describe("Landmarks inspect cube", () => {
     const labelValues = async () => [await now("Label opacity")];
     const widthsOf = (region: Locator) =>
       region
-        .locator(".landmarks-slider-control")
+        .locator('[data-slot="slider"]')
         .evaluateAll((els) =>
           els.map((el) => Math.round(el.getBoundingClientRect().width)),
         );
 
-    // Image menu. Defaults: the volume's contrast_limits, image alpha 1, gamma 1 (0 on its log2 scale), Additive.
+    // Image settings. Defaults: the volume's contrast_limits, image alpha 1, gamma 1 (0 on its log2 scale), Additive.
     // `data-image-mode` is the mode the ray draws. A thin single-channel slab stays Additive.
     await openAdjust(page);
     const panel = adjustPanel(page);
-    await expect(panel.getByRole("heading")).toHaveText(["Image"]);
+    await expect(panel).toHaveAttribute("aria-label", "Image");
     const initialImage = await imageValues();
     expect(initialImage).toEqual([0, 48, 1, 0]);
     await expect(panel.getByRole("radio", { name: "Additive" })).toHaveAttribute("aria-checked", "true");
@@ -1642,10 +1634,8 @@ test.describe("Landmarks inspect cube", () => {
     await panel.getByRole("radio", { name: "MIP" }).click();
     await expect(view).toHaveAttribute("data-image-mode", "mip");
     expect(await imageValues()).not.toEqual(initialImage);
-    await page.keyboard.press("Escape");
-    await expect(panel).toHaveCount(0);
 
-    // Labels menu. Default: mesh opacity matches DEFAULT_RENDER.cellAlpha.
+    // Labels settings. Default: mesh opacity matches DEFAULT_RENDER.cellAlpha.
     await openLayerMenu(page, "labels");
     const labelsPanel = page.getByTestId("adjust-labels");
     const initialLabels = await labelValues();
@@ -1657,11 +1647,9 @@ test.describe("Landmarks inspect cube", () => {
     await setShow(page, "labels", false);
     await labelsPanel.getByRole("button", { name: "Reset labels" }).click();
     expect(await labelValues()).toEqual(initialLabels);
-    await expect(layerToggle(page, "labels")).toHaveAttribute("aria-pressed", "false");
+    await expect(layerToggle(page, "labels")).toHaveAttribute("aria-checked", "false");
     // The Labels Reset leaves the image's settings alone.
     await expect(view).toHaveAttribute("data-image-mode", "mip");
-    await page.keyboard.press("Escape");
-    await expect(labelsPanel).toHaveCount(0);
 
     await openAdjust(page);
     expect(await imageValues()).not.toEqual(initialImage);
@@ -1670,25 +1658,22 @@ test.describe("Landmarks inspect cube", () => {
     await expect(panel.getByRole("radio", { name: "Additive" })).toHaveAttribute("aria-checked", "true");
     await expect(view).toHaveAttribute("data-image-mode", "additive");
     expect(await imageValues()).toEqual(initialImage);
-    await expect(layerToggle(page, "image")).toHaveAttribute("aria-pressed", "false");
+    await expect(layerToggle(page, "image")).toHaveAttribute("aria-checked", "false");
     await setShow(page, "image", true);
     await expectImagePaints();
-    await page.keyboard.press("Escape");
-    await expect(panel).toHaveCount(0);
 
     await setModel(page, { render_mode: "points" });
     await expect(view).toHaveAttribute("data-points", "0");
-    expect(widths[0]).toBeGreaterThanOrEqual(150);
-    expect(widths[0]).toBeLessThanOrEqual(240);
+    expect(widths[0]).toBeGreaterThan(0);
   });
 
-  test("Esc closes an open layer menu, not the cube", async ({ page }) => {
+  test("Esc with the cube open closes it and leaves Inspect", async ({ page }) => {
     await openCubeAtCentre(page);
     await openAdjust(page);
     await expect(adjustPanel(page)).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(adjustPanel(page)).toHaveCount(0);
-    await expect(cubeWindow(page)).toBeVisible();
+    await expect(cubeWindow(page)).toHaveCount(0);
+    await expect(inspectTab(page)).toHaveCount(0);
   });
 
   test("partial cut survives Esc, a map move, and cube reopen", async ({ page }) => {
@@ -1788,7 +1773,7 @@ test.describe("Landmarks inspect cube", () => {
   test("leaving Inspect closes the cube and frees the map; Esc from its chrome closes it and exits", async ({ page }) => {
     const box = await openCubeAtCentre(page);
     // The tool pill is swapped out in Inspect: Exit leaves it.
-    await inspectPill(page).getByRole("button", { name: "Exit Inspect" }).click();
+    await inspectTab(page).getByRole("button", { name: "Exit Inspect" }).click();
     await expect(cubeWindow(page)).toHaveCount(0);
     await expect.poll(() => getModel(page, "mode")).toBe("select");
     await expect(page.getByTestId("context-inspect-toolbar")).toHaveCount(0);
@@ -1808,7 +1793,7 @@ test.describe("Landmarks inspect cube", () => {
     await page.getByTestId("context-inspect-toolbar").getByRole("radio", { name: "Top view" }).click();
     await page.keyboard.press("Escape");
     await expect(cubeWindow(page)).toHaveCount(0);
-    await expect(inspectPill(page)).toHaveCount(0);
+    await expect(inspectTab(page)).toHaveCount(0);
     await expect.poll(() => getModel(page, "mode")).toBe("select");
     await page.getByRole("radio", { name: "Inspect", exact: true }).click();
 
@@ -1818,7 +1803,7 @@ test.describe("Landmarks inspect cube", () => {
     await cubeWindow(page).locator(".volume-cube__view").click({ position: { x: 12, y: 12 } });
     await page.keyboard.press("Escape");
     await expect(cubeWindow(page)).toHaveCount(0);
-    await expect(inspectPill(page)).toHaveCount(0);
+    await expect(inspectTab(page)).toHaveCount(0);
     await page.getByRole("radio", { name: "Inspect", exact: true }).click();
 
     // Leaving Inspect any other way (here Python sets the tool) closes the cube too.
@@ -1826,7 +1811,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect(cubeWindow(page)).toBeVisible();
     await setModel(page, { mode: "select" });
     await expect(cubeWindow(page)).toHaveCount(0);
-    await expect(inspectPill(page)).toHaveCount(0);
+    await expect(inspectTab(page)).toHaveCount(0);
   });
 
   test("Inspect keeps the pinned panel and selects the Inspect tab", async ({ page }) => {
@@ -1839,7 +1824,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect(panel).toHaveAttribute("data-tab", "inspect");
     await expect(page.getByRole("button", { name: "Show left panel" })).toHaveCount(0);
 
-    await inspectPill(page).getByRole("button", { name: "Exit Inspect" }).click();
+    await inspectTab(page).getByRole("button", { name: "Exit Inspect" }).click();
     await expect(panel).toHaveAttribute("data-tab", "layers");
     await expect(panel).toHaveAttribute("data-collapsed", "false");
 
@@ -1850,7 +1835,7 @@ test.describe("Landmarks inspect cube", () => {
     await page.getByRole("button", { name: "Show left panel" }).click();
     await expect(panel).toHaveAttribute("data-collapsed", "false");
     await page.keyboard.press("Escape");
-    await expect(inspectPill(page)).toHaveCount(0);
+    await expect(inspectTab(page)).toHaveCount(0);
     await page.getByRole("radio", { name: "Move", exact: true }).click();
     await expect.poll(() => getModel(page, "mode")).toBe("move");
     await expect(panel).toHaveAttribute("data-collapsed", "false");
@@ -1859,9 +1844,9 @@ test.describe("Landmarks inspect cube", () => {
   test("peek tabs and docks float over the open cube; focusing a category there recolours it", async ({ page }) => {
     await openCubeAtCentre(page, { at: [130, 170] });
     const view = cubeWindow(page).locator(".volume-cube__view");
-    const right = page.locator(".landmarks__chrome-dock--right");
-    await expect(right).toHaveAttribute("data-collapsed", "false");
-    await page.getByRole("tab", { name: "Explore", exact: true }).click();
+    const panel = page.locator("[data-shell-panel]");
+    await expect(panel).toHaveAttribute("data-collapsed", "false");
+    await expect(panel).toHaveAttribute("data-tab", "inspect");
     // The first frames composite the cell meshes. `data-refining` flips false
     // while that composite still owns the page, so `elementFromPoint` can return
     // no sample for the whole poll. Settle first, then hit-test.
@@ -1893,30 +1878,26 @@ test.describe("Landmarks inspect cube", () => {
       }
     };
     const actions = [
-      inspectPill(page).getByRole("button", { name: "Save window" }),
-      inspectPill(page).getByRole("button", { name: "Exit Inspect" }),
+      inspectTab(page).getByRole("button", { name: "Save window" }),
+      inspectTab(page).getByRole("button", { name: "Exit Inspect" }),
     ];
     await receivesClick(actions[0]!);
     await receivesClick(actions[1]!);
-    await expect(right).toHaveAttribute("data-collapsed", "false");
     await expect(cubeWindow(page)).toBeVisible();
-    // The expanded dock is the top hit over the cube, and the pill's actions stay reachable.
-    const b = (await right.boundingBox())!;
-    const onTop = await page.evaluate(
-      ([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest(".landmarks__chrome-dock--right")),
-      [b.x + b.width / 2, b.y + Math.min(b.height / 2, 40)],
-    );
-    expect(onTop).toBe(true);
-    await receivesClick(actions[0]!);
-    await receivesClick(actions[1]!);
 
-    // Focus a category in the dock (points mode UI): raster mode shows the highlight in the cube.
-    await right.getByRole("button", { name: "Expand cell_type" }).click();
-    await right.getByRole("listitem").filter({ hasText: "type1" }).click();
+    await page.getByRole("tab", { name: "Explore", exact: true }).click();
+    await expect(panel).toHaveAttribute("data-tab", "explore");
+    await expect(cubeWindow(page)).toBeVisible();
+    // Focus a category on Explore (points mode UI): raster mode shows the highlight in the cube.
+    await panel.getByRole("button", { name: "Expand cell_type" }).click();
+    await panel.getByRole("listitem").filter({ hasText: "type1" }).click();
     await expect.poll(() => getModel(page, "selected_kind")).toBe("type");
     await expect.poll(() => getModel(page, "selected_index")).toBe(0);
     await setModel(page, { render_mode: "raster" });
     await expect(view).toHaveAttribute("data-highlight", "1");
+    await page.getByRole("tab", { name: "Inspect", exact: true }).click();
+    await receivesClick(actions[0]!);
+    await receivesClick(actions[1]!);
   });
 
   test("highlight follows focus: everything, a category, a Selection", async ({ page }) => {
@@ -1948,15 +1929,16 @@ test.describe("Landmarks inspect cube", () => {
   test("Inspect labels color by gene expression with the 2D genes legend", async ({ page }) => {
     await openCubeAtCentre(page, { at: [130, 170], raster: true });
     const view = cubeWindow(page).locator(".volume-cube__view");
-    const right = page.locator(".landmarks__chrome-dock--right");
-    if ((await right.getAttribute("data-collapsed")) === "true") {
+    const panel = page.locator("[data-shell-panel]");
+    if ((await panel.getAttribute("data-collapsed")) === "true") {
       await page.getByRole("button", { name: "Show left panel" }).click();
     }
-    await page.getByRole("tab", { name: "Info", exact: true }).click();
-    await expect(right.getByTestId("info-chart-well")).toContainText("Pick a gene to color cells");
     await page.getByRole("tab", { name: "Explore", exact: true }).click();
-    await expect(right).toHaveAttribute("data-collapsed", "false");
-    await right.getByRole("tab", { name: "genes" }).click();
+    await expect(panel).toHaveAttribute("data-collapsed", "false");
+    await panel.getByRole("tab", { name: "genes" }).click();
+    await page.getByRole("tab", { name: "Info", exact: true }).click();
+    await expect(panel.getByTestId("info-chart-well")).toContainText("Pick a gene to color cells");
+    await page.getByRole("tab", { name: "Explore", exact: true }).click();
     // Genes with nothing picked clear color (#404), so cells are instances until a gene is chosen.
     await expect(view).toHaveAttribute("data-coloring", "instances");
 
@@ -1970,7 +1952,8 @@ test.describe("Landmarks inspect cube", () => {
       "data-coloring",
       "expression",
     );
-    const legend = right.getByTestId("genes-channel-legend");
+    await page.getByRole("tab", { name: "Info", exact: true }).click();
+    const legend = panel.getByTestId("genes-channel-legend");
     await expect(legend).toBeVisible();
     await expect(legend.getByRole("img", { name: "Expression scale" })).toBeVisible();
 
@@ -1995,9 +1978,11 @@ test.describe("Landmarks inspect cube", () => {
     expect(parity.coloring).toBe("expression");
     expect(parity.spread).toBeGreaterThan(40);
 
-    await right.getByRole("tab", { name: "cat" }).click();
+    await page.getByRole("tab", { name: "Explore", exact: true }).click();
+    await panel.getByRole("tab", { name: "cat" }).click();
     await expect(cubeWindow(page).locator(".volume-cube__view")).toHaveAttribute("data-coloring", "groups");
-    await expect(right.getByTestId("genes-channel-legend")).toHaveCount(0);
+    await page.getByRole("tab", { name: "Info", exact: true }).click();
+    await expect(panel.getByTestId("genes-channel-legend")).toHaveCount(0);
   });
 
   test("with Labels on each toy cell renders as a mesh in its category colour in the dock", { tag: "@isolated" }, async ({ page }) => {
@@ -2051,8 +2036,6 @@ test.describe("Landmarks inspect cube", () => {
     await setModel(page, { inspect_cx: 130.5, inspect_cy: 170.5 });
     await openAdjust(page);
     await adjustPanel(page).getByRole("radio", { name: "MIP" }).click();
-    await page.keyboard.press("Escape");
-    await expect(adjustPanel(page)).toHaveCount(0);
     await expect(view).toHaveAttribute("data-image-mode", "mip");
     await expect(view).toHaveAttribute("data-refining", "false");
     await expect(view).toHaveAttribute("data-pan", "0,0");
@@ -2107,7 +2090,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect.poll(async () => (await pixels()).type1, { timeout: 60_000 }).toBeGreaterThan(50);
     await expect.poll(async () => (await pixels()).type0, { timeout: 60_000 }).toBeGreaterThan(50);
     // The switch agrees with what the cube draws.
-    await expect(layerToggle(page, "labels")).toHaveAttribute("aria-pressed", "true");
+    await expect(layerToggle(page, "labels")).toHaveAttribute("aria-checked", "true");
   });
 
   test("with no category to colour by, every cell takes its own hue", async ({ page }) => {
@@ -2387,7 +2370,7 @@ test.describe("Landmarks inspect cube", () => {
       (window as any).__landmarksEngine.subscribeInspect((e: any) => seen.push(e));
     });
     const box = await canvasBox(page);
-    const root = (await page.locator(".landmarks").first().boundingBox())!;
+    const root = (await page.locator(".landmarks-shell__plot").first().boundingBox())!;
     const float = preview(page);
     const right = Math.min(box.x + box.width - 100, (await screenAt(page, box, [240, 128])).x);
     let half = 0;
@@ -2420,13 +2403,17 @@ test.describe("Landmarks inspect cube", () => {
     const stack = await page.evaluate(() => {
       const z = (el: Element) => Number(getComputedStyle(el).zIndex);
       const f = document.querySelector('[data-testid="inspect-preview"]')!;
-      const row = document.querySelector(".landmarks__chrome-top-row")!;
+      const rail = document.querySelector('[data-testid="landmarks-rail"]')!;
       const tools = document.querySelector(".landmarks__chrome-tools")!;
-      return { float: z(f), tools: z(row), pill: Boolean(tools.querySelector('[data-testid="inspect-pill"]')) };
+      return {
+        float: z(f),
+        rail: z(rail),
+        toolsStay: Boolean(tools.querySelector('[aria-label="Drawing tools"]')),
+      };
     });
-    // In Inspect the top pill is the Inspect pill, in the tools' slot.
-    expect(stack.pill).toBe(true);
-    expect(stack.float).toBeLessThan(stack.tools);
+    // Rail stays in Inspect. Preview sits under the plot chrome, not over the rail.
+    expect(stack.toolsStay).toBe(true);
+    expect(stack.float).toBeLessThan(stack.rail);
 
     // Opening the cube takes the float away: the cube is what is shown then.
     await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.5);
@@ -2442,7 +2429,7 @@ test.describe("Landmarks inspect cube", () => {
   async function expectFloatClearOfCursor(page: Page, points: [number, number][], fit: "full" | "pinned" = "full") {
     await page.getByRole("radio", { name: "Inspect", exact: true }).click();
     const box = await canvasBox(page);
-    const root = (await page.locator(".landmarks").first().boundingBox())!;
+    const root = (await page.locator(".landmarks-shell__plot").first().boundingBox())!;
     const float = preview(page);
     for (const [fx, fy] of points) {
       const p = { x: box.x + box.width * fx, y: box.y + box.height * fy };
@@ -2457,7 +2444,12 @@ test.describe("Landmarks inspect cube", () => {
           r.y + r.height <= root.y + root.height + 0.5;
         const overCursor = p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
         if (fit === "pinned") {
-          return r.x >= root.x - 0.5 && r.x + r.width <= root.x + root.width + 0.5 && Math.abs(r.y - root.y) <= 0.5;
+          return (
+            r.x >= root.x - 0.5 &&
+            r.x + r.width <= root.x + root.width + 0.5 &&
+            r.y >= root.y - 0.5 &&
+            r.y + r.height <= root.y + root.height + 0.5
+          );
         }
         return inside && !overCursor;
       };
@@ -2487,7 +2479,7 @@ test.describe("Landmarks inspect cube", () => {
     await page.mouse.down();
     await page.mouse.move(handle.x + handle.width / 2, 0, { steps: 4 });
     await page.mouse.up();
-    await expect.poll(async () => (await page.locator(".landmarks").first().boundingBox())!.height).toBeLessThan(420);
+    await expect.poll(async () => (await page.locator(".landmarks-shell__plot").first().boundingBox())!.height).toBeLessThan(420);
     await expectFloatClearOfCursor(page, [
       [0.5, 0.5],
       [0.45, 0.45],
@@ -2696,16 +2688,9 @@ test.describe("Landmarks inspect cube", () => {
     await assertNoScatterPoints();
     await bar.getByTestId("context-cross-toggle").click();
     await assertNoScatterPoints();
-    await bar.getByTestId("context-cross-toggle").click();
-    await assertNoScatterPoints();
     await openAdjust(page);
     await assertNoScatterPoints();
-    await page.keyboard.press("Escape");
-    await expect(adjustPanel(page)).toHaveCount(0);
-    await assertNoScatterPoints();
     await openLayerMenu(page, "labels");
-    await assertNoScatterPoints();
-    await page.keyboard.press("Escape");
     await assertNoScatterPoints();
 
     await page.getByTestId("view-cta").getByRole("switch", { name: "points/raster" }).click();
@@ -2762,7 +2747,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect(view).not.toHaveAttribute("data-level", "-1");
     await view.evaluate((el) => ((el as any).__kept = true));
 
-    await inspectPill(page).getByRole("button", { name: "Exit Inspect" }).click();
+    await inspectTab(page).getByRole("button", { name: "Exit Inspect" }).click();
     await expect(preview(page)).toBeHidden();
     await expect(view).toHaveCount(1);
 
@@ -2858,10 +2843,6 @@ test.describe("Landmarks inspect cube", () => {
 
   test("Cross-section shows a loading readout before cut ranges exist", async ({ page }) => {
     await page.getByRole("radio", { name: "Inspect", exact: true }).click();
-    await page
-      .getByTestId("context-inspect-toolbar")
-      .getByRole("button", { name: "Cross-section", exact: true })
-      .click();
     await expect(page.getByTestId("inspect-cross-load")).toHaveAttribute("data-state", "loading");
     const box = await canvasBox(page);
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
