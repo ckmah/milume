@@ -1,7 +1,32 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import { test } from "../fixtures";
 import { bootLandmarksHarness, setModel, stabilizeUi } from "../helpers";
+
+async function expectSliderTrackAndRange(row: Locator) {
+  const paint = await row.locator('[data-slot="slider-track"], [data-slot="slider-range"]').evaluateAll((els) =>
+    els.map((el) => {
+      const style = getComputedStyle(el);
+      const box = el.getBoundingClientRect();
+      return {
+        slot: el.getAttribute("data-slot"),
+        width: box.width,
+        height: box.height,
+        background: style.backgroundColor,
+      };
+    }),
+  );
+  const track = paint.find((part) => part.slot === "slider-track");
+  const range = paint.find((part) => part.slot === "slider-range");
+  expect(track).toBeTruthy();
+  expect(range).toBeTruthy();
+  expect(track!.width).toBeGreaterThan(0);
+  expect(track!.height).toBeGreaterThan(0);
+  expect(track!.background).not.toBe("rgba(0, 0, 0, 0)");
+  expect(range!.width).toBeGreaterThan(0);
+  expect(range!.height).toBeGreaterThan(0);
+  expect(range!.background).not.toBe("rgba(0, 0, 0, 0)");
+}
 
 async function openLayers(page: Page) {
   const header = page.getByTestId("panel-section-layers");
@@ -56,7 +81,14 @@ test("cells visibility, micrometre diameter, image sliders, and scale bar", asyn
   await expect(readout).toHaveText("8.0 µm");
   await expect(size.getByRole("slider")).toBeEnabled();
   expect(await readout.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(255, 255, 255)");
-  await expect(page.getByTestId("layer-cells-opacity")).toBeVisible();
+  const opacity = page.getByTestId("layer-cells-opacity");
+  await expect(opacity).toBeVisible();
+  await expectSliderTrackAndRange(size);
+  await expectSliderTrackAndRange(opacity);
+  await page.getByRole("button", { name: "Switch to light" }).click();
+  await expectSliderTrackAndRange(size);
+  await expectSliderTrackAndRange(opacity);
+  await page.getByRole("button", { name: "Switch to dark" }).click();
 
   const before = await page.evaluate(() => (window as any).__landmarksModel.get("point_size"));
   await toggle.click();
