@@ -30,7 +30,7 @@ function cssColorToHex(css: string): string {
 async function ensureLandmarksSectionOpen(page: Page) {
   const section = page.getByTestId("panel-section-landmarks");
   const open = await section.getByRole("button", { name: "Collapse Landmarks" }).count();
-  if (!open) await section.locator(".landmarks-panel-section-header__main").click();
+  if (!open) await section.getByRole("button", { name: "Expand Landmarks" }).click();
 }
 
 async function panelSwatchHex(page: Page, label: string) {
@@ -1106,23 +1106,22 @@ test.describe("LandmarksWidget", () => {
     const groupLabels = () =>
       page.getByTestId("pseudospace-group").getByTestId("pseudospace-index").allTextContents();
 
-    const dragHandleTo = async (id: string, target: ReturnType<Page["getByTestId"]>) => {
-      const handle = page.getByTestId(`pseudospace-handle-${id}`);
-      const from = await handle.boundingBox();
-      const to = await target.boundingBox();
-      expect(from && to).toBeTruthy();
-      await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height - 4, { steps: 12 });
-      await page.mouse.up();
+    const rowMenu = (id: string) =>
+      page
+        .locator(".landmarks-layer-row")
+        .filter({ has: page.getByText(id, { exact: true }) })
+        .getByRole("button", { name: "Layer actions" });
+    const addToGroup = async (id: string) => {
+      await rowMenu(id).click();
+      await page.getByRole("menuitem", { name: "Add to pseudospace" }).click();
     };
 
-    await dragHandleTo("harness-line", page.getByTestId("pseudospace-group"));
+    await addToGroup("harness-line");
     await expect.poll(async () => (await groupLabels()).length).toBe(1);
     await expect.poll(async () => (await state()).painted).toBe(0);
     await expect.poll(async () => (await readPseudospace()).values ?? null).toBeNull();
 
-    await dragHandleTo("harness-point", page.getByTestId("pseudospace-group"));
+    await addToGroup("harness-point");
     await expect.poll(async () => (await state()).painted).toBeGreaterThan(0);
     await expect.poll(async () => {
       const snap = await readPseudospace();
@@ -1203,8 +1202,8 @@ test.describe("LandmarksWidget", () => {
       );
     const before = await rowIds();
     expect(before).toEqual(["harness-line", "harness-point"]);
-    await page.getByTestId(`pseudospace-handle-${before[0]}`).focus();
-    await page.keyboard.press("ArrowDown");
+    await page.getByTestId(`pseudospace-row-${before[0]}`).getByRole("button", { name: "Layer actions" }).click();
+    await page.getByRole("menuitem", { name: "Move down" }).click();
     await expect.poll(rowIds).toEqual([before[1], before[0]]);
     await expect.poll(groupLabels).toEqual(["1", "2"]);
     await expect.poll(async () => (await state()).badges).toEqual(["1", "2"]);
@@ -1249,7 +1248,8 @@ test.describe("LandmarksWidget", () => {
     await expect(outside).toBeVisible();
     const outsideBox = await outside.boundingBox();
     expect(outsideBox && outsideBox.height).toBeGreaterThan(16);
-    await dragHandleTo("harness-point", outside);
+    await page.getByTestId("pseudospace-row-harness-point").getByRole("button", { name: "Layer actions" }).click();
+    await page.getByRole("menuitem", { name: "Remove from pseudospace" }).click();
     await expect.poll(async () => (await state()).painted).toBe(0);
     await expect.poll(async () => (await readPseudospace()).values ?? null).toBeNull();
     await sparkle.click();

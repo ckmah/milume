@@ -18,7 +18,7 @@ async function openLayersSection(page: import("@playwright/test").Page) {
   }
   const layers = page.getByTestId("panel-section-layers");
   if (await layers.getByRole("button", { name: "Expand Layers" }).count()) {
-    await layers.click();
+    await layers.getByRole("button", { name: "Expand Layers" }).click();
   }
 }
 
@@ -231,7 +231,7 @@ test.describe("image panel polish (#399) — issue122-2d", () => {
     await expect(page.getByTestId("layers-image-header")).toContainText("Image · DAPI + PanCK");
 
     await expect(
-      page.locator(".landmarks-slider-caption").filter({ hasText: "DAPI contrast" }),
+      page.getByText("DAPI contrast"),
     ).toBeVisible();
 
     const dapiRow = page.getByTestId("layer-channel-row-DAPI");
@@ -253,12 +253,12 @@ test.describe("image panel polish (#399) — issue122-2d", () => {
     expect(Math.abs(cellsLeft - imageLeft)).toBeLessThan(0.5);
 
     await expect(
-      page.locator(".landmarks-image-controls .landmarks-slider-row--contrast .landmarks-slider-control"),
+      page.locator(".landmarks-image-controls .landmarks-slider-row--contrast [data-slot='slider']"),
     ).toHaveCount(4);
     await expect(
-      page.locator(".landmarks-image-controls .landmarks-slider-row--alpha .landmarks-slider-control"),
+      page.locator(".landmarks-image-controls .landmarks-slider-row--alpha [data-slot='slider']"),
     ).toHaveCount(4);
-    const tracks = page.locator(".landmarks-image-controls .landmarks-slider-control");
+    const tracks = page.locator(".landmarks-image-controls [data-slot='slider']");
     await expect(tracks).toHaveCount(8);
     const boxes = await tracks.evaluateAll((els) =>
       els.map((el) => {
@@ -273,12 +273,10 @@ test.describe("image panel polish (#399) — issue122-2d", () => {
 
     await page.getByTestId("layer-channel-row-CD45").click();
     await expect(
-      page.locator(".landmarks-slider-caption").filter({ hasText: "CD45 contrast" }),
+      page.getByText("CD45 contrast"),
     ).toBeVisible();
 
-    const panckCaption = page
-      .locator(".landmarks-slider-caption")
-      .filter({ hasText: "PanCK contrast" });
+    const panckCaption = page.getByText("PanCK contrast");
     await page.getByTestId("layer-channel-row-PanCK").focus();
     await expect(panckCaption).toBeVisible();
     await expect(panckCaption).toHaveAttribute("title", "PanCK contrast");
@@ -345,7 +343,7 @@ test.describe("image panel polish (#399) — issue122-2d", () => {
     await openImagePanel(page);
     await page.getByTestId("layer-channel-row-CD45").focus();
     await expect(
-      page.locator(".landmarks-slider-caption").filter({ hasText: "DAPI contrast" }),
+      page.getByText("DAPI contrast"),
     ).toBeVisible();
   });
 
