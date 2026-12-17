@@ -1,5 +1,7 @@
+import { Combobox as ComboboxBase } from "@base-ui/react";
+import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 import { InfoIcon, XIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
 import { Button } from "@/components/ui/button";
@@ -22,7 +24,6 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-import { GENE_PICKER_MAX_VISIBLE } from "../gene-picker-list.js";
 import { GENE_AGGREGATES, type GeneAggregate } from "../gene-store.js";
 import { GENE_COLORS, MAX_ACTIVE_GENES, geneColor } from "../helpers";
 import type { LandmarksModel } from "../use-landmarks-model";
@@ -178,6 +179,80 @@ export function GenesScaleToggles({ lm }: { lm: LandmarksModel }) {
   );
 }
 
+const GENE_PICKER_ROW_PX = 28;
+
+type GeneVirtualizer = Virtualizer<HTMLDivElement, Element>;
+
+function GeneVirtualList({
+  selected,
+  query,
+  atMax,
+  virtualizerRef,
+}: {
+  selected: string[];
+  query: string;
+  atMax: boolean;
+  virtualizerRef: RefObject<GeneVirtualizer | null>;
+}) {
+  const filteredItems = ComboboxBase.useFilteredItems<string>();
+  const scrollElementRef = useRef<HTMLDivElement | null>(null);
+  const virtualizer = useVirtualizer({
+    count: filteredItems.length,
+    getScrollElement: () => scrollElementRef.current,
+    estimateSize: () => GENE_PICKER_ROW_PX,
+    overscan: 20,
+  });
+  virtualizerRef.current = virtualizer;
+
+  const handleScrollElementRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      scrollElementRef.current = element;
+      if (element) virtualizer.measure();
+    },
+    [virtualizer],
+  );
+
+  if (!filteredItems.length) return null;
+
+  const totalSize = virtualizer.getTotalSize();
+  return (
+    <div
+      role="presentation"
+      ref={handleScrollElementRef}
+      className="max-h-[min(18rem,var(--available-height))] overflow-y-auto"
+    >
+      <div role="presentation" className="relative w-full" style={{ height: totalSize }}>
+        {virtualizer.getVirtualItems().map((virtualItem) => {
+          const name = filteredItems[virtualItem.index];
+          if (!name) return null;
+          const selIdx = selected.indexOf(name);
+          const disabled = atMax && selIdx < 0;
+          return (
+            <ComboboxItem
+              key={virtualItem.key}
+              index={virtualItem.index}
+              value={name}
+              disabled={disabled}
+              className="absolute top-0 left-0 w-full py-1 text-xs"
+              aria-setsize={filteredItems.length}
+              aria-posinset={virtualItem.index + 1}
+              style={{
+                height: virtualItem.size,
+                transform: `translateY(${virtualItem.start}px)`,
+              }}
+            >
+              <ColorSwatch color={geneSwatch(selIdx, selected.length)} />
+              <span className="min-w-0 truncate">
+                <GeneQueryName name={name} query={query} />
+              </span>
+            </ComboboxItem>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function GenesCombobox({ lm }: { lm: LandmarksModel }) {
   const { gene_names, active_genes } = lm;
   const names = useMemo(() => gene_names.map((g) => g.name), [gene_names]);
@@ -185,6 +260,7 @@ export function GenesCombobox({ lm }: { lm: LandmarksModel }) {
   const atMax = selected.length >= MAX_ACTIVE_GENES;
   const [wrapRef] = useWidgetPortalContainer();
   const anchor = useComboboxAnchor();
+  const virtualizerRef = useRef<GeneVirtualizer | null>(null);
   const [inputValue, setInputValue] = useState("");
   const trimmedInput = inputValue.trim();
   const searchFirstFilterQuery =
@@ -212,12 +288,25 @@ export function GenesCombobox({ lm }: { lm: LandmarksModel }) {
         items={names}
         inputValue={inputValue}
         filter={geneMatchesPickerQuery}
-        limit={GENE_PICKER_MAX_VISIBLE}
+        virtualized
         {...(searchFirstFilterQuery !== undefined
           ? { filterQuery: searchFirstFilterQuery }
           : {})}
         onInputValueChange={(value) => {
           flushSync(() => setInputValue(String(value ?? "")));
+        }}
+        onItemHighlighted={(item, { reason, index }) => {
+          const virtualizer = virtualizerRef.current;
+          if (!item || !virtualizer) return;
+          const isStart = index === 0;
+          const isEnd = index === virtualizer.options.count - 1;
+          const shouldScroll =
+            reason === "none" || (reason === "keyboard" && (isStart || isEnd));
+          if (shouldScroll) {
+            queueMicrotask(() => {
+              virtualizer.scrollToIndex(index, { align: isEnd ? "start" : "end" });
+            });
+          }
         }}
         autoHighlight
         multiple
@@ -272,24 +361,12 @@ export function GenesCombobox({ lm }: { lm: LandmarksModel }) {
         <ComboboxContent anchor={anchor} className="text-xs">
           <ComboboxEmpty className="text-xs">No genes found.</ComboboxEmpty>
           <ComboboxList>
-            {(item) => {
-              const name = String(item);
-              const selIdx = selected.indexOf(name);
-              const disabled = atMax && selIdx < 0;
-              return (
-                <ComboboxItem
-                  key={name}
-                  value={name}
-                  disabled={disabled}
-                  className="py-1 text-xs"
-                >
-                  <ColorSwatch color={geneSwatch(selIdx, selected.length)} />
-                  <span className="min-w-0 truncate">
-                    <GeneQueryName name={name} query={trimmedInput} />
-                  </span>
-                </ComboboxItem>
-              );
-            }}
+            <GeneVirtualList
+              selected={selected}
+              query={trimmedInput}
+              atMax={atMax}
+              virtualizerRef={virtualizerRef}
+            />
           </ComboboxList>
         </ComboboxContent>
       </Combobox>

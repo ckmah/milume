@@ -87,6 +87,7 @@
     "@luma.gl/shadertools": "9.2.6",
     "@luma.gl/webgl": "9.2.6",
     "@math.gl/core": "^4.1.0",
+    "@tanstack/react-virtual": "^3.15.3",
     "@thi.ng/geom-accel": "^4.2.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

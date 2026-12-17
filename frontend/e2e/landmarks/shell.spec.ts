@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { test } from "../fixtures";
-import { bootLandmarksHarness } from "../helpers";
+import { bootLandmarksHarness, canvasBox, getModel, setModel } from "../helpers";
 
 async function railOpacity(page: Page) {
   return page.locator("[data-testid='landmarks-rail']").evaluate((el) => getComputedStyle(el).opacity);
@@ -111,6 +111,56 @@ test.describe("docked shell", () => {
       return Boolean(fs && visible.length > 0 && visible.every((menu) => fs.contains(menu)));
     });
     expect(inFullscreen).toBe(true);
+  });
+
+  test("open toolbar, canvas, and gene menus stay inside the widget root", async ({ page }) => {
+    const popupInsideWidget = (selector: string) =>
+      page.evaluate((sel) => {
+        const widget = document.querySelector(".milume-widget.landmarks");
+        const nodes = [...document.querySelectorAll(sel)].filter(
+          (node) => node.getClientRects().length > 0,
+        );
+        return Boolean(widget && nodes.length > 0 && nodes.every((node) => widget.contains(node)));
+      }, selector);
+
+    await page.getByRole("button", { name: /Lasso\. Right-click for shape menu/ }).click({ button: "right" });
+    await expect(page.getByRole("menu").last()).toBeVisible();
+    expect(await popupInsideWidget("[role='menu']")).toBe(true);
+    await page.keyboard.press("Escape");
+
+    const [xMin, xMax] = (await getModel(page, "x_bounds")) as [number, number];
+    const [yMin, yMax] = (await getModel(page, "y_bounds")) as [number, number];
+    await setModel(page, {
+      landmarks: [
+        {
+          id: "portal-lm",
+          type: "point",
+          vertices: [[(xMin + xMax) / 2, (yMin + yMax) / 2]],
+          line_style: "solid",
+          color: "#00e5ff",
+        },
+      ],
+      selected_kind: "landmark",
+      selected_index: 0,
+      mode: "select",
+    });
+    const box = await canvasBox(page);
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5, { button: "right" });
+    await expect(page.getByTestId("landmarks-canvas-menu")).toBeVisible();
+    expect(await popupInsideWidget("[data-testid='landmarks-canvas-menu']")).toBe(true);
+    await page.keyboard.press("Escape");
+
+    const right = page.locator(".landmarks__chrome-dock--right");
+    if ((await right.getAttribute("data-collapsed")) === "true") {
+      await page.getByRole("button", { name: "Show left panel" }).click();
+    }
+    await page.getByRole("tab", { name: "Explore", exact: true }).click();
+    await page.getByTestId("explore-color-by").getByRole("tab", { name: "genes" }).click();
+    const genePicker = page.getByTestId("explore-color-controls").getByPlaceholder("Select genes");
+    await genePicker.click();
+    await page.keyboard.type("a");
+    await expect(page.getByRole("listbox")).toBeVisible();
+    expect(await popupInsideWidget("[role='listbox']")).toBe(true);
   });
 
   test("a menu opened in a shadow root stays in that root", async ({ page }) => {

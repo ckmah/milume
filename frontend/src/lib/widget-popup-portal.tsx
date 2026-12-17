@@ -12,6 +12,7 @@ import { Popover as PopoverBase } from "@base-ui/react/popover";
 import { PreviewCard as PreviewCardBase } from "@base-ui/react/preview-card";
 import { Tooltip as TooltipBase } from "@base-ui/react/tooltip";
 
+import { widgetPortalHost } from "@/widgets/landmarks/chrome/use-widget-portal";
 import { WidgetPortalContext } from "@/widgets/landmarks/chrome/widget-portal-context";
 
 type PortalProps = {
@@ -21,11 +22,22 @@ type PortalProps = {
 
 type WithPortal = { Portal: ComponentType<PortalProps> };
 
+function popupContainer(widget: HTMLElement | null): HTMLElement | undefined {
+  if (!widget) return undefined;
+  return widgetPortalHost(widget) ?? widget;
+}
+
 function withWidgetPortal<T extends WithPortal>(ns: T): T {
   const Original = ns.Portal as ComponentType<PortalProps & { ref?: ForwardedRef<HTMLDivElement> }>;
   function WidgetPopupPortal(props: PortalProps, ref: ForwardedRef<HTMLDivElement>) {
     const widget = useContext(WidgetPortalContext);
-    return <Original {...props} ref={ref} container={props.container ?? widget ?? undefined} />;
+    return (
+      <Original
+        {...props}
+        ref={ref}
+        container={props.container ?? popupContainer(widget)}
+      />
+    );
   }
   const Portal = forwardRef(WidgetPopupPortal);
   return { ...ns, Portal: Portal as T["Portal"] };
