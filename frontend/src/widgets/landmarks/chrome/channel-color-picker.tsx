@@ -110,7 +110,7 @@ export function ChannelColorPicker({
       >
         <div className="flex items-center gap-2">
           <span
-            className="landmarks-channel-color-header-swatch shrink-0"
+            className="size-3.5 shrink-0 rounded-sm ring-1 ring-foreground/30"
             style={{ backgroundColor: color }}
             aria-hidden
           />

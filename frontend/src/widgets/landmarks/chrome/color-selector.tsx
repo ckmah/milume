@@ -56,7 +56,12 @@ export function ColorSelector({
 }
 
 export function ColorSelectorList({ className, ...props }: ComponentPropsWithRef<"div">) {
-  return <div {...props} className={cn("landmarks-channel-color-list", className)} />;
+  return (
+    <div
+      {...props}
+      className={cn("grid min-w-0 grid-cols-4 gap-1.5", className)}
+    />
+  );
 }
 
 export function ColorSelectorItem({
@@ -81,7 +86,8 @@ export function ColorSelectorItem({
       tabIndex={-1}
       data-checked={selected ? "true" : "false"}
       className={cn(
-        "landmarks-channel-color-option relative",
+        "relative inline-flex size-7 items-center justify-center rounded-md",
+        selected && "ring-2 ring-ring",
         unavailable ? "cursor-not-allowed opacity-40" : "cursor-pointer",
       )}
     >
@@ -101,10 +107,10 @@ export function ColorSelectorItem({
       />
       <span
         aria-hidden
-        className={cn("landmarks-channel-color-swatch", className)}
+        className={cn("size-5 rounded-sm ring-1 ring-foreground/30", className)}
         style={{ backgroundColor: color }}
       />
-      <span className="min-w-0 truncate">{label}</span>
+      <span className="sr-only">{label}</span>
     </label>
   );
 }
