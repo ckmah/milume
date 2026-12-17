@@ -1,52 +1,29 @@
-"use client";
-
-import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
-import { motion } from "motion/react";
-import { useState } from "react";
-
-import { useChromeMotion } from "@/components/ui/reduced-motion";
-import { cn } from "@/lib/utils";
+import { Switch as SwitchPrimitive } from "@base-ui/react/switch"
+import { cn } from "cn"
 
 function Switch({
   className,
   size = "default",
-  checked,
-  defaultChecked,
-  onCheckedChange,
   ...props
 }: SwitchPrimitive.Root.Props & {
-  size?: "sm" | "default";
+  size?: "sm" | "default"
 }) {
-  const [inner, setInner] = useState(Boolean(defaultChecked));
-  const on = checked ?? inner;
-  const chrome = useChromeMotion();
-  const glide = chrome.slideX(on ? "100%" : "0%");
-
   return (
     <SwitchPrimitive.Root
       data-slot="switch"
       data-size={size}
-      checked={checked}
-      defaultChecked={defaultChecked}
-      onCheckedChange={(next, event) => {
-        if (checked === undefined) setInner(next);
-        onCheckedChange?.(next, event);
-      }}
-      className={cn("tact-switch", size === "sm" && "tact-switch--sm", className)}
+      className={cn(
+        "peer group/switch relative inline-flex shrink-0 items-center rounded-full border border-transparent transition-all outline-none group-has-[:focus-visible]/field-label:border-transparent group-has-[:focus-visible]/field-label:ring-0 after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 data-[size=default]:h-[16.6px] data-[size=default]:w-[28px] data-[size=sm]:h-[14px] data-[size=sm]:w-[24px] dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:bg-primary data-unchecked:bg-input dark:data-unchecked:bg-input/80 data-disabled:cursor-not-allowed data-disabled:opacity-50",
+        className
+      )}
       {...props}
     >
-      <motion.span
-        aria-hidden
-        className="tact-switch-glide"
-        initial={false}
-        animate={glide.animate}
-        style={glide.style}
-        transition={chrome.reduce ? chrome.transition : { duration: 0.14, ease: "easeInOut" }}
+      <SwitchPrimitive.Thumb
+        data-slot="switch-thumb"
+        className="pointer-events-none block rounded-full bg-background ring-0 transition-transform group-data-[size=default]/switch:size-3.5 group-data-[size=sm]/switch:size-3 group-data-[size=default]/switch:data-checked:translate-x-[calc(100%-2px)] group-data-[size=sm]/switch:data-checked:translate-x-[calc(100%-2px)] dark:data-checked:bg-primary-foreground group-data-[size=default]/switch:data-unchecked:translate-x-0 group-data-[size=sm]/switch:data-unchecked:translate-x-0 dark:data-unchecked:bg-foreground"
       />
-      <span data-hot={!on}>Off</span>
-      <span data-hot={on}>On</span>
     </SwitchPrimitive.Root>
-  );
+  )
 }
 
-export { Switch };
+export { Switch }

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { FieldDescription } from "@/components/ui/field";
-import { GroupBody } from "@/components/ui/group-rise";
+import { GroupBody } from "./motion/group-rise";
 import { cn } from "@/lib/utils";
 
 import { landmarkColor } from "../helpers";
@@ -75,7 +75,7 @@ function capOpenBodies(root: HTMLElement, dock: HTMLElement) {
   }
 }
 
-/** Scroll lives on the wrapper. GroupBody keeps overflow hidden so the height motion can clip. */
+/** Scroll lives on the wrapper. */
 function SectionBody({
   open,
   className,

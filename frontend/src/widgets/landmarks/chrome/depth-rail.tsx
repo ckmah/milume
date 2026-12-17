@@ -188,6 +188,7 @@ export function DepthRail({ lm }: { lm: LandmarksModel }) {
   const onSliderKey =
     (kind: DragKind) =>
     (e: KeyboardEvent<HTMLButtonElement>) => {
+      e.stopPropagation();
       let delta = 0;
       if (e.key === "ArrowUp") delta = e.shiftKey ? KEY_SHIFT_STEP_UM : KEY_STEP_UM;
       else if (e.key === "ArrowDown") delta = e.shiftKey ? -KEY_SHIFT_STEP_UM : -KEY_STEP_UM;
@@ -281,7 +282,7 @@ export function DepthRail({ lm }: { lm: LandmarksModel }) {
               height: `${Math.max(0, bandTop - bandBottom)}%`,
             }}
             role="slider"
-            aria-label="Focus depth band"
+            aria-label="Focus z"
             aria-valuemin={extLo}
             aria-valuemax={extHi}
             aria-valuenow={bandMid}

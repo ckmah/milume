@@ -49,9 +49,15 @@ export function RangeControl({
         max={max}
         step={step}
         value={value}
-        minStepsBetweenThumbs={0}
-        onValueChange={(v) => onLive([v[0]!, v[1]!])}
-        onValueCommit={(v) => onCommit([v[0]!, v[1]!])}
+        minStepsBetweenValues={0}
+        onValueChange={(next) => {
+          const nums = typeof next === "number" ? [next, next] : next;
+          onLive([nums[0] ?? value[0], nums[1] ?? value[1]]);
+        }}
+        onValueCommitted={(next) => {
+          const nums = typeof next === "number" ? [next, next] : next;
+          onCommit([nums[0] ?? value[0], nums[1] ?? value[1]]);
+        }}
       />
       <span className="text-right text-xs tabular-nums text-muted-foreground">
         {shown[0]}–{shown[1]} {unit}
@@ -101,35 +107,39 @@ export function CubeControls({
           Reset
         </Button>
         <ToggleGroup
-          type="single"
           size="sm"
           variant="outline"
           aria-label="Camera"
-          value={preset ?? ""}
-          onValueChange={(v) => v && onPreset(v as ViewPreset)}
+          value={preset ? [preset] : []}
+          onValueChange={(next) => {
+            const picked = next[0];
+            if (picked) onPreset(picked as ViewPreset);
+          }}
         >
-          <ToggleGroupItem value="top" aria-label="Top view">
+          <ToggleGroupItem value="top" role="radio" aria-checked={preset === "top"} aria-label="Top view">
             Top
           </ToggleGroupItem>
-          <ToggleGroupItem value="iso" aria-label="Oblique view">
+          <ToggleGroupItem value="iso" role="radio" aria-checked={preset === "iso"} aria-label="Oblique view">
             Iso
           </ToggleGroupItem>
-          <ToggleGroupItem value="side" aria-label="Side view">
+          <ToggleGroupItem value="side" role="radio" aria-checked={preset === "side"} aria-label="Side view">
             Side
           </ToggleGroupItem>
         </ToggleGroup>
         <ToggleGroup
-          type="single"
           size="sm"
           variant="outline"
           aria-label="Projection"
-          value={mode}
-          onValueChange={(v) => v && onMode(v as RenderMode)}
+          value={[mode]}
+          onValueChange={(next) => {
+            const picked = next[0];
+            if (picked) onMode(picked as RenderMode);
+          }}
         >
-          <ToggleGroupItem value="additive" aria-label="Additive">
+          <ToggleGroupItem value="additive" role="radio" aria-checked={mode === "additive"} aria-label="Additive">
             Additive
           </ToggleGroupItem>
-          <ToggleGroupItem value="mip" aria-label="Maximum intensity">
+          <ToggleGroupItem value="mip" role="radio" aria-checked={mode === "mip"} aria-label="Maximum intensity">
             MIP
           </ToggleGroupItem>
         </ToggleGroup>

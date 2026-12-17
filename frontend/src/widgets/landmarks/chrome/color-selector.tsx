@@ -1,12 +1,7 @@
-// Adapted from beUI color-selector (https://beui.dev/components/motion/color-selector).
-// Swatch size fits the Layers channel popover. Springs come from motion-springs.
-
-import { LayoutGroup, motion } from "motion/react";
 import { type ComponentPropsWithRef, createContext, useContext, useId, useState } from "react";
 
-import { useChromeMotion } from "@/components/ui/reduced-motion";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { SPRING_PRESS } from "@/lib/motion-springs";
 
 type ColorSelectorContextValue = {
   value: string;
@@ -48,20 +43,20 @@ export function ColorSelector({
         disabled,
       }}
     >
-      <fieldset {...props} disabled={disabled} className={cn("min-w-0 border-0 p-0", className)}>
-        <LayoutGroup id={id}>{children}</LayoutGroup>
+      <fieldset
+        {...props}
+        disabled={disabled}
+        className={cn("min-w-0 border-0", className)}
+        style={{ padding: 0, margin: 0, ...props.style }}
+      >
+        {children}
       </fieldset>
     </ColorSelectorContext.Provider>
   );
 }
 
 export function ColorSelectorList({ className, ...props }: ComponentPropsWithRef<"div">) {
-  return (
-    <div
-      {...props}
-      className={cn("landmarks-channel-color-list", className)}
-    />
-  );
+  return <div {...props} className={cn("landmarks-channel-color-list", className)} />;
 }
 
 export function ColorSelectorItem({
@@ -78,22 +73,19 @@ export function ColorSelectorItem({
   label: string;
 }) {
   const context = useContext(ColorSelectorContext);
-  const { gesture } = useChromeMotion();
   if (!context) throw new Error("ColorSelectorItem must be used within ColorSelector");
   const selected = context.value === value;
   const unavailable = disabled || context.disabled;
   return (
-    <motion.label
+    <label
       tabIndex={-1}
       data-checked={selected ? "true" : "false"}
-      whileTap={unavailable ? undefined : gesture({ scale: 0.98 })}
-      transition={SPRING_PRESS}
       className={cn(
         "landmarks-channel-color-option relative",
         unavailable ? "cursor-not-allowed opacity-40" : "cursor-pointer",
       )}
     >
-      <input
+      <Input
         {...props}
         type="radio"
         name={context.name}
@@ -105,7 +97,7 @@ export function ColorSelectorItem({
           onChange?.(event);
           if (!event.defaultPrevented) context.select(value);
         }}
-        className="peer absolute inset-0 z-10 m-0 cursor-pointer opacity-0"
+        className="absolute inset-0 z-10 m-0 h-full w-full cursor-pointer border-0 opacity-0 shadow-none"
       />
       <span
         aria-hidden
@@ -113,6 +105,6 @@ export function ColorSelectorItem({
         style={{ backgroundColor: color }}
       />
       <span className="min-w-0 truncate">{label}</span>
-    </motion.label>
+    </label>
   );
 }

@@ -1,65 +1,50 @@
-import { PreviewCard } from "@base-ui/react/preview-card";
-import * as React from "react";
+"use client"
 
-import { SpringPanel } from "@/components/ui/spring-popover";
-import { cn } from "@/lib/utils";
+import { PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview-card"
+import { cn } from "cn"
 
-function HoverCard({
-  openDelay: _openDelay,
-  closeDelay: _closeDelay,
-  ...props
-}: PreviewCard.Root.Props & { openDelay?: number; closeDelay?: number }) {
-  return <PreviewCard.Root data-slot="hover-card" {...props} />;
+function HoverCard({ ...props }: PreviewCardPrimitive.Root.Props) {
+  return <PreviewCardPrimitive.Root data-slot="hover-card" {...props} />
 }
 
-function HoverCardTrigger({
-  asChild,
-  children,
-  ...props
-}: PreviewCard.Trigger.Props & { asChild?: boolean }) {
-  if (asChild && React.isValidElement(children)) {
-    return <PreviewCard.Trigger data-slot="hover-card-trigger" {...props} render={children} />;
-  }
+function HoverCardTrigger({ ...props }: PreviewCardPrimitive.Trigger.Props) {
   return (
-    <PreviewCard.Trigger data-slot="hover-card-trigger" {...props}>
-      {children}
-    </PreviewCard.Trigger>
-  );
+    <PreviewCardPrimitive.Trigger data-slot="hover-card-trigger" {...props} />
+  )
 }
 
 function HoverCardContent({
   className,
-  align = "center",
-  sideOffset = 8,
   side = "bottom",
-  container,
-  children,
-  collisionPadding: _collisionPadding,
+  sideOffset = 4,
+  align = "center",
+  alignOffset = 4,
   ...props
-}: PreviewCard.Popup.Props &
-  Pick<PreviewCard.Positioner.Props, "align" | "side" | "sideOffset"> & {
-    container?: HTMLElement | null;
-    collisionPadding?: number;
-  }) {
+}: PreviewCardPrimitive.Popup.Props &
+  Pick<
+    PreviewCardPrimitive.Positioner.Props,
+    "align" | "alignOffset" | "side" | "sideOffset"
+  >) {
   return (
-    <PreviewCard.Portal container={container ?? undefined}>
-      <PreviewCard.Positioner
-        className="isolate z-50"
+    <PreviewCardPrimitive.Portal data-slot="hover-card-portal">
+      <PreviewCardPrimitive.Positioner
         align={align}
+        alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
+        className="isolate z-50"
       >
-        <PreviewCard.Popup
+        <PreviewCardPrimitive.Popup
           data-slot="hover-card-content"
-          className={cn("tact-popup", className)}
-          render={<SpringPanel />}
+          className={cn(
+            "z-50 w-72 origin-(--transform-origin) rounded-lg bg-popover p-2.5 text-xs/relaxed text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+            className
+          )}
           {...props}
-        >
-          {children}
-        </PreviewCard.Popup>
-      </PreviewCard.Positioner>
-    </PreviewCard.Portal>
-  );
+        />
+      </PreviewCardPrimitive.Positioner>
+    </PreviewCardPrimitive.Portal>
+  )
 }
 
-export { HoverCard, HoverCardTrigger, HoverCardContent };
+export { HoverCard, HoverCardTrigger, HoverCardContent }

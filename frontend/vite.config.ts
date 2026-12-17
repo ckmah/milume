@@ -146,6 +146,24 @@ function previewFixtureBase(): Plugin {
   };
 }
 
+function widgetPopupPortal(): Plugin {
+  return {
+    name: "milume-widget-popup-portal",
+    enforce: "pre",
+    transform(code, id) {
+      const file = id.split("?")[0].replaceAll("\\", "/");
+      if (!file.includes("/src/components/ui/")) return null;
+      const next = code
+        .replace(
+          /from (["'])@base-ui\/react\/(menu|tooltip|popover|preview-card|context-menu)\1/g,
+          'from "@/lib/widget-popup-portal"',
+        )
+        .replace(/from (["'])@base-ui\/react\1/g, 'from "@/lib/widget-popup-portal"');
+      return next === code ? null : { code: next, map: null };
+    },
+  };
+}
+
 function minifyWidgetBundle(): Plugin {
   let target: ResolvedConfig["build"]["target"] = "esnext";
   return {
@@ -201,6 +219,7 @@ export default defineConfig(({ command }) => {
           ? path.resolve(devDir, "landmarks-volume/public")
           : undefined,
       plugins: [
+        widgetPopupPortal(),
         react(),
         tailwindcss(),
         serveLandmarksVolumeFixture(),
@@ -247,7 +266,7 @@ export default defineConfig(({ command }) => {
   }
 
   return {
-    plugins: [react(), tailwindcss(), minifyWidgetBundle()],
+    plugins: [widgetPopupPortal(), react(), tailwindcss(), minifyWidgetBundle()],
     resolve: sharedResolve,
     server: sharedServer,
     // Browser ESM has no Node `process`. polygon-clipping reads optional

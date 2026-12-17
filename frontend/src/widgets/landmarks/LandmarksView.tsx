@@ -1,7 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import { MotionConfig } from "@/components/ui/motion-config";
-import { Rise } from "@/components/ui/rise";
-import "@/components/ui/skip-motion";
+import { Rise } from "./chrome/motion/rise";
+import "./chrome/motion/skip-motion";
 
 import { useNotebookTheme } from "@/hooks/use-notebook-theme";
 import { cn } from "@/lib/utils";
@@ -233,28 +232,26 @@ export function LandmarksView({
     if (minimise) setRightCardExpanded(false);
   }, [minimise]);
 
-  // The top slot swaps the tool pill and the Inspect pill (`<Rise>` each).
   const toolPillRef = useRef<HTMLDivElement>(null);
   const inspectPillRef = useRef<HTMLDivElement>(null);
-  // The tool pill shows from the start: no entrance on the widget's first
-  // render (Rise starts it in its effect, before the first frame we finish it).
-  useEffect(() => {
-    for (const a of toolPillRef.current?.getAnimations() ?? []) a.finish();
-  }, []);
-  // When the swap takes the focused control away (the leaving pill goes
-  // inert), focus moves into the incoming pill: Exit Inspect on entry, the
-  // restored tool's radio on exit. Runs before the browser blurs the inert
-  // control, so a keyboard user keeps focus inside the widget.
   const wasInspectingRef = useRef(inspecting);
+  const pendingFocusMoveRef = useRef(false);
+  if (wasInspectingRef.current !== inspecting) {
+    const leaving = inspecting ? toolPillRef.current : inspectPillRef.current;
+    const root = rootRef.current;
+    const active = root
+      ? (root.getRootNode() as Document | ShadowRoot).activeElement
+      : null;
+    pendingFocusMoveRef.current = Boolean(leaving && active && leaving.contains(active));
+  }
   useLayoutEffect(() => {
     if (wasInspectingRef.current === inspecting) return;
     wasInspectingRef.current = inspecting;
-    const leaving = inspecting ? toolPillRef.current : inspectPillRef.current;
+    if (!pendingFocusMoveRef.current) return;
+    pendingFocusMoveRef.current = false;
     const incoming = inspecting ? inspectPillRef.current : toolPillRef.current;
     const root = rootRef.current;
-    if (!leaving || !root) return;
-    const active = (root.getRootNode() as Document | ShadowRoot).activeElement;
-    if (!active || !leaving.contains(active)) return;
+    if (!root) return;
     const target =
       incoming?.querySelector<HTMLElement>(
         inspecting ? '[aria-label="Exit Inspect"]' : '[role="radio"][aria-checked="true"]',
@@ -394,7 +391,6 @@ export function LandmarksView({
 
   return (
     <WidgetPortalContext.Provider value={rootEl}>
-    <MotionConfig reducedMotion="user">
     <div
       ref={rootRef}
       className={cn(
@@ -727,7 +723,6 @@ export function LandmarksView({
         <LandmarkCanvasMenu lm={lm} engine={engine} rootEl={rootEl} />
       </div>
     </div>
-    </MotionConfig>
     </WidgetPortalContext.Provider>
   );
 }

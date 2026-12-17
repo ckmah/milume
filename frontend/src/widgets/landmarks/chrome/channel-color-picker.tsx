@@ -1,17 +1,16 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+import { parseChannelHex } from "@/widgets/volume-cube/tint-palette";
+
 import {
   ColorSelector,
   ColorSelectorItem,
   ColorSelectorList,
-} from "@/components/ui/color-selector";
-import { Input } from "@/components/ui/input";
-import { SpringPopover, type PopoverBox } from "@/components/ui/spring-popover";
-import { cn } from "@/lib/utils";
-import { parseChannelHex } from "@/widgets/volume-cube/tint-palette";
-
-import { useWidgetPortalContainer } from "./use-widget-portal";
+} from "./color-selector";
 
 /** Fluorescence colours. Saturated and separable on a black image. */
 export const CHANNEL_COLOR_SWATCHES = [
@@ -24,34 +23,6 @@ export const CHANNEL_COLOR_SWATCHES = [
   { value: "#ff3b3b", label: "Red" },
   { value: "#ff3df0", label: "Magenta" },
 ] as const;
-
-const GAP = 8;
-const PAD = 8;
-
-function placeBesideAnchor(
-  anchor: DOMRect,
-  panel: DOMRect,
-  root: DOMRect,
-  dock: DOMRect | null,
-): PopoverBox {
-  let left = (dock?.right ?? anchor.right) + GAP;
-  let top = anchor.top;
-  let origin = "left top";
-  if (left + panel.width > root.right - PAD) {
-    left = Math.min(anchor.left, (dock?.left ?? anchor.left));
-    top = anchor.bottom + GAP;
-    origin = "left top";
-  }
-  if (top + panel.height > root.bottom - PAD) {
-    top = root.bottom - PAD - panel.height;
-  }
-  if (left + panel.width > root.right - PAD) {
-    left = root.right - PAD - panel.width;
-  }
-  left = Math.max(root.left + PAD, left);
-  top = Math.max(root.top + PAD, top);
-  return { left, top, origin };
-}
 
 export function ChannelColorPicker({
   name,
@@ -69,17 +40,12 @@ export function ChannelColorPicker({
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [wrapRef, portalEl] = useWidgetPortalContainer();
-  const anchorRef = useRef<HTMLButtonElement>(null);
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
   const open = openProp ?? uncontrolledOpen;
-  const setOpen = useCallback(
-    (next: boolean) => {
-      if (openProp === undefined) setUncontrolledOpen(next);
-      onOpenChange?.(next);
-    },
-    [onOpenChange, openProp],
-  );
+  const setOpen = (next: boolean) => {
+    if (openProp === undefined) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
   const [draft, setDraft] = useState(color);
   const fieldId = useId();
   const swatchValue = CHANNEL_COLOR_SWATCHES.some((swatch) => swatch.value === color) ? color : "";
@@ -89,15 +55,6 @@ export function ChannelColorPicker({
     setDraft(color);
   }, [color]);
 
-  const place = useCallback((anchor: DOMRect, panel: DOMRect) => {
-    const rootEl = anchorRef.current?.closest(".milume-widget");
-    const dock = anchorRef.current?.closest(".landmarks__chrome-dock--left");
-    const root =
-      rootEl?.getBoundingClientRect() ??
-      new DOMRect(0, 0, window.innerWidth, window.innerHeight);
-    return placeBesideAnchor(anchor, panel, root, dock?.getBoundingClientRect() ?? null);
-  }, []);
-
   const applyHex = (raw: string) => {
     setDraft(raw);
     const next = parseChannelHex(raw);
@@ -105,43 +62,38 @@ export function ChannelColorPicker({
   };
 
   return (
-    <div ref={wrapRef} className="contents">
-      <Button
-        ref={anchorRef}
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        className={cn(
-          "landmarks-channel-color-dot p-0",
-          "hover:bg-[var(--lm-hit-hover-bg)] data-[state=open]:bg-[var(--lm-hit-hover-bg)]",
-        )}
-        data-testid={`channel-color-${name}`}
-        data-state={open ? "open" : "closed"}
-        aria-label={`Color for ${name}: ${color}`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={(event) => {
-          event.stopPropagation();
-          setOpen(!open);
-        }}
-        onPointerDown={(event) => event.stopPropagation()}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") event.stopPropagation();
-        }}
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className={cn(
+              "landmarks-channel-color-dot p-0",
+              "hover:bg-[var(--lm-hit-hover-bg)] data-open:bg-[var(--lm-hit-hover-bg)]",
+            )}
+            data-testid={`channel-color-${name}`}
+            aria-label={`Color for ${name}: ${color}`}
+            onClick={(event) => event.stopPropagation()}
+            onPointerDown={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+            }}
+          />
+        }
       >
         <span
           className="landmarks-layer-swatch landmarks-channel-color-swatch pointer-events-none"
           style={{ backgroundColor: color }}
           aria-hidden
         />
-      </Button>
-      <SpringPopover
-        open={open}
-        onOpenChange={setOpen}
-        portal={portalEl}
-        anchorRef={anchorRef}
-        place={place}
-        testId={`channel-color-picker-${name}`}
+      </PopoverTrigger>
+      <PopoverContent
+        data-testid={`channel-color-picker-${name}`}
+        side="right"
+        align="start"
+        sideOffset={8}
         className="landmarks-float landmarks-float--panel tact-popup landmarks-channel-color-picker w-44 p-2.5"
       >
         <div className="flex items-center gap-2">
@@ -196,7 +148,7 @@ export function ChannelColorPicker({
         >
           Reset
         </Button>
-      </SpringPopover>
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 }

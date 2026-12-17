@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import "@/styles/tactical.css";
 
-import { BandPlate } from "@/components/ui/group-rise";
+import { BandPlate } from "./motion/group-rise";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -114,8 +114,6 @@ export function ToolbarDivider() {
   return <span className="landmarks-toolbar-divider inline-block w-2 shrink-0" aria-hidden />;
 }
 
-import { useWidgetPortal } from "./widget-portal-context";
-
 export function ChromeTooltip({
   label,
   shortcut,
@@ -126,13 +124,10 @@ export function ChromeTooltip({
   shortcut?: string;
   children: ReactElement;
 }) {
-  const container = useWidgetPortal();
-
   return (
     <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipTrigger render={children} />
       <TooltipContent
-        container={container}
         side="bottom"
         sideOffset={8}
         className={cn(chromeTooltipClass, shortcut && "flex items-center gap-3")}
@@ -218,15 +213,14 @@ export function ModeToggle({
   if (!modes.length) return null;
   return (
     <ToggleGroup
-      type="single"
       variant="default"
       size="sm"
       spacing={1}
-      value={value || undefined}
+      value={value ? [value] : []}
       className="landmarks-mode-toggle gap-1"
       onValueChange={(next) => {
-        const value = Array.isArray(next) ? next[0] : next;
-        if (value) onChange(value);
+        const picked = next[0];
+        if (picked) onChange(picked);
       }}
     >
       {modes.map((mode) => {
@@ -236,6 +230,8 @@ export function ModeToggle({
           <ToggleGroupItem
             key={mode}
             value={mode}
+            role="radio"
+            aria-checked={value === mode}
             aria-label={label}
             className={chromeHitClass}
           >
@@ -339,7 +335,6 @@ export function LayerRow({
   onRename,
   onDelete,
   onToggleHidden,
-  menuContainer,
   thumbnail,
   hoverContent,
   testId,
@@ -444,35 +439,35 @@ export function LayerRow({
         hasMenu ? (
           <div className="landmarks-trail">
             <DropdownMenu onOpenChange={setMenuOpen}>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  className="landmarks-trail-hit"
-                  aria-label="Layer actions"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <EllipsisVerticalIcon />
-                </Button>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="landmarks-trail-hit"
+                    aria-label="Layer actions"
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                }
+              >
+                <EllipsisVerticalIcon />
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 side="right"
                 align="start"
                 sideOffset={6}
-                container={menuContainer}
                 className={chromeMenuClass}
-                onCloseAutoFocus={(e) => e.preventDefault()}
                 onClick={(e) => e.stopPropagation()}
               >
                 {onToggleHidden ? (
-                  <DropdownMenuItem className="gap-2 text-xs" onSelect={() => onToggleHidden()}>
+                  <DropdownMenuItem className="gap-2 text-xs" onClick={() => onToggleHidden()}>
                     {hidden ? <EyeIcon className="size-3.5" /> : <EyeOffIcon className="size-3.5" />}
                     {hidden ? "Show" : "Hide"}
                   </DropdownMenuItem>
                 ) : null}
                 {onRename ? (
-                  <DropdownMenuItem className="gap-2 text-xs" onSelect={() => startRename()}>
+                  <DropdownMenuItem className="gap-2 text-xs" onClick={() => startRename()}>
                     <PencilIcon className="size-3.5" />
                     Rename
                   </DropdownMenuItem>
@@ -481,7 +476,7 @@ export function LayerRow({
                   <DropdownMenuItem
                     variant="destructive"
                     className="gap-2 text-xs"
-                    onSelect={() => onDelete()}
+                    onClick={() => onDelete()}
                   >
                     <Trash2Icon className="size-3.5" />
                     Delete
@@ -552,19 +547,15 @@ export function LayerRow({
   // The card steps aside while the row's menu is open or it is being renamed.
   return (
     <HoverCard
-      openDelay={350}
-      closeDelay={80}
       open={cardOpen && !menuOpen && !editing}
       onOpenChange={setCardOpen}
     >
-      <HoverCardTrigger asChild>{row}</HoverCardTrigger>
+      <HoverCardTrigger render={row} delay={350} closeDelay={80} />
       <HoverCardContent
         data-testid="selection-card"
         side="right"
         align="start"
         sideOffset={10}
-        collisionPadding={8}
-        container={menuContainer}
         className={cn(FLOAT_PANEL, "landmarks__selection-card")}
       >
         {hoverContent}

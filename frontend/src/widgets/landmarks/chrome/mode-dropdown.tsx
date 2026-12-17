@@ -17,8 +17,6 @@ import {
   chromeMenuClass,
   modeIcon,
 } from "./primitives";
-import { useWidgetPortal } from "./widget-portal-context";
-
 /** Last-used mode per group (keyed by `modes.join()`), remembered across renders. */
 const lastUsedByGroup = new Map<string, string>();
 
@@ -49,7 +47,6 @@ export function ModeDropdown({
   /** When set and in `modes`, used instead of `modes[0]` until the user picks a mode in this group. */
   defaultMode?: string;
 }) {
-  const menuContainer = useWidgetPortal();
   const [open, setOpen] = useState(false);
 
   if (!modes.length) return null;
@@ -76,39 +73,38 @@ export function ModeDropdown({
           label={`${label} · right-click for ${menuNoun}`}
           shortcut={MODE_SHORTCUTS[current]}
         >
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className={chromeHitWideClass}
-              aria-label={`${label}. Right-click for ${menuNoun} menu.`}
-              aria-pressed={active}
-              aria-haspopup="menu"
-              onPointerDown={(e) => {
-                // Left click: arm the last-used mode only (do not open menu).
-                if (e.button === 0) {
+          <DropdownMenuTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className={chromeHitWideClass}
+                aria-label={`${label}. Right-click for ${menuNoun} menu.`}
+                aria-pressed={active}
+                aria-haspopup="menu"
+                onPointerDown={(e) => {
+                  if (e.button === 0) {
+                    e.preventDefault();
+                    if (!active) armMode(defaultMode);
+                  }
+                }}
+                onContextMenu={(e) => {
                   e.preventDefault();
-                  if (!active) armMode(defaultMode);
-                }
-              }}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setOpen(true);
-              }}
-            >
-              <Icon className="size-4" />
-              <ChevronDownIcon className="size-2.5 shrink-0 opacity-70" />
-            </Button>
+                  e.stopPropagation();
+                  setOpen(true);
+                }}
+              />
+            }
+          >
+            <Icon className="size-4" />
+            <ChevronDownIcon className="size-2.5 shrink-0 opacity-70" />
           </DropdownMenuTrigger>
         </ChromeTooltip>
         <DropdownMenuContent
           align="start"
           sideOffset={8}
-          container={menuContainer}
           className={chromeMenuClass}
-          onCloseAutoFocus={(e) => e.preventDefault()}
         >
           {modes.map((id) => {
             const ItemIcon = modeIcon(id);
@@ -122,7 +118,7 @@ export function ModeDropdown({
                   isActive &&
                     "bg-accent text-accent-foreground focus:bg-accent focus:text-accent-foreground",
                 )}
-                onSelect={() => armMode(id)}
+                onClick={() => armMode(id)}
               >
                 <ItemIcon className="size-3.5" />
                 <span className="flex-1">{itemLabel}</span>

@@ -35,6 +35,10 @@ jobs:
         working-directory: frontend
 
       - if: needs.changes.outputs.ci_frontend == 'true'
+        run: npm run check:ui-registry
+        working-directory: frontend
+
+      - if: needs.changes.outputs.ci_frontend == 'true'
         run: npm run typecheck
         working-directory: frontend
 

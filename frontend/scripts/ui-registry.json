@@ -1,0 +1,32 @@
+{
+  "components": [
+    "accordion",
+    "badge",
+    "button",
+    "button-group",
+    "card",
+    "collapsible",
+    "combobox",
+    "context-menu",
+    "dropdown-menu",
+    "field",
+    "hover-card",
+    "input",
+    "input-group",
+    "item",
+    "label",
+    "popover",
+    "progress",
+    "radio-group",
+    "scroll-area",
+    "separator",
+    "slider",
+    "spinner",
+    "switch",
+    "tabs",
+    "textarea",
+    "toggle",
+    "toggle-group",
+    "tooltip"
+  ]
+}

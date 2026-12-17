@@ -8,8 +8,8 @@ import { createPortal } from "react-dom";
 import { SparklesIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { ChromeLayoutGroup, LayoutSlot } from "@/components/ui/layout-slot";
-import { useChromeMotion } from "@/components/ui/reduced-motion";
+import { ChromeLayoutGroup, LayoutSlot } from "./motion/layout-slot";
+import { usePrefersReducedMotion } from "./motion/reduced-motion";
 import { cn } from "@/lib/utils";
 
 import { decodeF32Base64 } from "../binary";
@@ -155,7 +155,7 @@ export function PseudospaceGroup({
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragSession, setDragSession] = useState<DragSession | null>(null);
   const [dragPoint, setDragPoint] = useState<{ x: number; y: number } | null>(null);
-  const { reduce } = useChromeMotion();
+  const reduce = usePrefersReducedMotion();
 
   useEffect(() => {
     const ids = new Set(lm.landmarks.map((item) => String(item.id)));

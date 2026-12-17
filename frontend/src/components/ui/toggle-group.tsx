@@ -1,93 +1,87 @@
-"use client";
+import * as React from "react"
+import { Toggle as TogglePrimitive } from "@base-ui/react/toggle"
+import { ToggleGroup as ToggleGroupPrimitive } from "@base-ui/react/toggle-group"
+import { type VariantProps } from "class-variance-authority"
+import { cn } from "cn"
 
-import { Toggle as TogglePrimitive } from "@base-ui/react/toggle";
-import { ToggleGroup as ToggleGroupPrimitive } from "@base-ui/react/toggle-group";
-import { type VariantProps } from "class-variance-authority";
-import * as React from "react";
-
-import { toggleVariants } from "@/components/ui/toggle";
-import { cn } from "@/lib/utils";
+import { toggleVariants } from "@/components/ui/toggle"
 
 const ToggleGroupContext = React.createContext<
-  VariantProps<typeof toggleVariants> & { multiple: boolean }
->({ size: "default", variant: "default", multiple: false });
-
-function toArray(value: unknown): string[] | undefined {
-  if (value == null) return undefined;
-  return Array.isArray(value) ? value.map(String) : [String(value)];
-}
+  VariantProps<typeof toggleVariants> & {
+    spacing?: number
+    orientation?: "horizontal" | "vertical"
+  }
+>({
+  size: "default",
+  variant: "default",
+  spacing: 2,
+  orientation: "horizontal",
+})
 
 function ToggleGroup({
   className,
   variant,
   size,
-  spacing: _spacing,
-  type,
-  multiple,
-  value,
-  defaultValue,
-  onValueChange,
+  spacing = 2,
+  orientation = "horizontal",
   children,
   ...props
-}: Omit<ToggleGroupPrimitive.Props<string>, "value" | "defaultValue" | "onValueChange" | "multiple"> &
+}: ToggleGroupPrimitive.Props &
   VariantProps<typeof toggleVariants> & {
-    type?: "single" | "multiple";
-    spacing?: number;
-    multiple?: boolean;
-    value?: string | readonly string[];
-    defaultValue?: string | readonly string[];
-    onValueChange?: (value: string | string[]) => void;
+    spacing?: number
+    orientation?: "horizontal" | "vertical"
   }) {
-  const isMulti = multiple ?? type === "multiple";
   return (
     <ToggleGroupPrimitive
       data-slot="toggle-group"
-      role={isMulti ? "group" : "radiogroup"}
-      multiple={isMulti}
-      value={toArray(value)}
-      defaultValue={toArray(defaultValue)}
-      onValueChange={(next) => {
-        onValueChange?.(isMulti ? next : (next[0] ?? ""));
-      }}
-      className={cn("tact-toggle-group flex items-center", className)}
+      data-variant={variant}
+      data-size={size}
+      data-spacing={spacing}
+      data-orientation={orientation}
+      style={{ "--gap": spacing } as React.CSSProperties}
+      className={cn(
+        "group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] rounded-md data-[size=sm]:rounded-[min(var(--radius-md),8px)] data-vertical:flex-col data-vertical:items-stretch",
+        className
+      )}
       {...props}
     >
-      <ToggleGroupContext.Provider value={{ variant, size, multiple: isMulti }}>
+      <ToggleGroupContext.Provider
+        value={{ variant, size, spacing, orientation }}
+      >
         {children}
       </ToggleGroupContext.Provider>
     </ToggleGroupPrimitive>
-  );
+  )
 }
 
 function ToggleGroupItem({
   className,
   children,
-  variant,
-  size,
+  variant = "default",
+  size = "default",
   ...props
 }: TogglePrimitive.Props & VariantProps<typeof toggleVariants>) {
-  const ctx = React.useContext(ToggleGroupContext);
+  const context = React.useContext(ToggleGroupContext)
+
   return (
     <TogglePrimitive
       data-slot="toggle-group-item"
+      data-variant={context.variant || variant}
+      data-size={context.size || size}
+      data-spacing={context.spacing}
       className={cn(
-        toggleVariants({ variant: variant ?? ctx.variant, size: size ?? ctx.size }),
-        "tact-toggle",
-        className,
+        "shrink-0 group-data-[spacing=0]/toggle-group:rounded-none group-data-[spacing=0]/toggle-group:px-2 focus:z-10 focus-visible:z-10 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-end]:pr-1.5 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-start]:pl-1.5 group-data-horizontal/toggle-group:data-[spacing=0]:first:rounded-l-md group-data-vertical/toggle-group:data-[spacing=0]:first:rounded-t-md group-data-horizontal/toggle-group:data-[spacing=0]:last:rounded-r-md group-data-vertical/toggle-group:data-[spacing=0]:last:rounded-b-md group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:border-l-0 group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:border-t-0 group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-l group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-t",
+        toggleVariants({
+          variant: context.variant || variant,
+          size: context.size || size,
+        }),
+        className
       )}
       {...props}
-      render={(renderProps, state) => (
-        <button
-          {...renderProps}
-          role={ctx.multiple ? renderProps.role : "radio"}
-          aria-checked={state.pressed}
-          data-state={state.pressed ? "on" : "off"}
-        >
-          {children}
-        </button>
-      )}
-    />
-  );
+    >
+      {children}
+    </TogglePrimitive>
+  )
 }
 
-export { ToggleGroup, ToggleGroupItem };
+export { ToggleGroup, ToggleGroupItem }

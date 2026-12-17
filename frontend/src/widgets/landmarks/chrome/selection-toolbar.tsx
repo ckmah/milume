@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Rise } from "@/components/ui/rise";
+import { Rise } from "./motion/rise";
 import {
   ArrowLeftRightIcon,
   ChevronDownIcon,
@@ -369,7 +369,7 @@ export function SelectionToolbar({
   };
 
   return (
-    <TooltipProvider delayDuration={80} skipDelayDuration={0}>
+    <TooltipProvider delay={80}>
       <div
         className="landmarks__chrome-context"
         data-testid="context-selection-toolbar"
@@ -602,21 +602,22 @@ export function SelectionToolbar({
           {showHoodBar ? (
             <>
               <ToggleGroup
-                type="single"
                 variant="default"
                 size="sm"
                 spacing={1}
-                value={hoodMode === "off" ? undefined : hoodMode}
+                value={hoodMode === "off" ? [] : [hoodMode]}
                 className="gap-1"
                 onValueChange={(next) => {
                   lm.patchNeighborhood({
-                    neighborhood: next || "off",
+                    neighborhood: next[0] || "off",
                   });
                 }}
               >
                 {landmarkSeeds ? null : (
                 <ToggleGroupItem
                   value="radius"
+                  role="radio"
+                  aria-checked={hoodMode === "radius"}
                   aria-label="Radius neighborhood"
                   data-testid="context-hood-radius-mode"
                   className={chromeHitWideClass}
@@ -631,6 +632,8 @@ export function SelectionToolbar({
                 )}
                 <ToggleGroupItem
                   value="knn"
+                  role="radio"
+                  aria-checked={hoodMode === "knn"}
                   aria-label="k-NN neighborhood"
                   data-testid="context-hood-knn-mode"
                   className={chromeHitWideClass}

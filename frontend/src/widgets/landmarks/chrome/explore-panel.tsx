@@ -10,7 +10,7 @@ import {
   ComboboxList,
 } from "@/components/ui/combobox";
 import { FieldDescription } from "@/components/ui/field";
-import { GroupBody, GroupChevron } from "@/components/ui/group-rise";
+import { GroupBody, GroupChevron } from "./motion/group-rise";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -86,7 +86,7 @@ export function SubcategoryAvatars({ col }: { col: CategoryColumn }) {
 export function EmbeddingCombobox({ lm }: { lm: LandmarksModel }) {
   const keys = lm.raster_embedding_keys || [];
   const value = lm.raster_embedding_key || keys[0] || "";
-  const [wrapRef, portalEl] = useWidgetPortalContainer();
+  const [wrapRef] = useWidgetPortalContainer();
 
   if (!keys.length) {
     return (
@@ -113,7 +113,7 @@ export function EmbeddingCombobox({ lm }: { lm: LandmarksModel }) {
           className={COMBO_INPUT}
           aria-label="Embedding key"
         />
-        <ComboboxContent container={portalEl} className="text-[11px]">
+        <ComboboxContent className="text-[11px]">
           <ComboboxEmpty className="text-[11px]">No embeddings</ComboboxEmpty>
           <ComboboxList>
             {(item) => {
@@ -140,7 +140,7 @@ export function NumericObsCombobox({ lm }: { lm: LandmarksModel }) {
       : [];
   const keys = listed.length ? listed : fallback;
   const value = lm.color || lm.legend_title || keys[0] || "";
-  const [wrapRef, portalEl] = useWidgetPortalContainer();
+  const [wrapRef] = useWidgetPortalContainer();
 
   if (!keys.length) {
     return (
@@ -171,7 +171,7 @@ export function NumericObsCombobox({ lm }: { lm: LandmarksModel }) {
           className={COMBO_INPUT}
           aria-label="Numeric obs column"
         />
-        <ComboboxContent container={portalEl} className="text-xs">
+        <ComboboxContent className="text-xs">
           <ComboboxEmpty className="text-xs">No columns</ComboboxEmpty>
           <ComboboxList>
             {(item) => {

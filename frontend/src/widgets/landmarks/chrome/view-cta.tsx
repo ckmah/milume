@@ -33,7 +33,7 @@ export function ViewCta({
   const minimiseLabel = minimise ? "Show panels" : "Minimize panels";
 
   return (
-    <TooltipProvider delayDuration={80}>
+    <TooltipProvider delay={80}>
       <div
         className={TOOLBAR_CLASS}
         data-testid="view-cta"
