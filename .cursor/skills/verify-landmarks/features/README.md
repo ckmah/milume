@@ -27,8 +27,8 @@ capability** to existing Playwright coverage — not a product roadmap.
 | [canvas-rulers](canvas-rulers.md) | `landmarks.spec.ts` — `"rulers: labels sit on the data and follow a pan; a grid line at every tick above the map"` | — |
 | [fullscreen-dock-chrome](fullscreen-dock-chrome.md) | deleted with U5 skin specs; docked minimap and depth rail live in the shell | — |
 | [genes-on-demand](genes-on-demand.md) | `landmarks-genes-lazy.spec.ts` — `"Landmarks lazy genes"` describe block | — |
-| [layers-controls](layers-controls.md) | `landmarks-layers-473.spec.ts` — `"cells visibility, micrometre diameter, image sliders, and scale bar"` | — |
-| [multi-open-dock](multi-open-dock.md) | deleted with U5; one panel with tabs | — |
+| [layers-controls](layers-controls.md) | `landmarks-layers-473.spec.ts` — `"layers panel shows cells switch, stock sliders, and image contrast"` | — |
+| [multi-open-dock](multi-open-dock.md) | deleted with U5; the Layers tab is one single-open accordion | — |
 
 `inspect-cube` and `inspect-history` run under a separate spec file and
 harness (`E2E_HARNESS=landmarks-volume`,

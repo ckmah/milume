@@ -10,6 +10,7 @@ import { ContextMenu as ContextMenuBase } from "@base-ui/react/context-menu";
 import { Menu as MenuBase } from "@base-ui/react/menu";
 import { Popover as PopoverBase } from "@base-ui/react/popover";
 import { PreviewCard as PreviewCardBase } from "@base-ui/react/preview-card";
+import { Select as SelectBase } from "@base-ui/react/select";
 import { Tooltip as TooltipBase } from "@base-ui/react/tooltip";
 
 import { widgetPortalHost } from "@/widgets/landmarks/chrome/use-widget-portal";
@@ -48,4 +49,5 @@ export const ContextMenu = withWidgetPortal(ContextMenuBase);
 export const Menu = withWidgetPortal(MenuBase);
 export const Popover = withWidgetPortal(PopoverBase);
 export const PreviewCard = withWidgetPortal(PreviewCardBase);
+export const Select = withWidgetPortal(SelectBase);
 export const Tooltip = withWidgetPortal(TooltipBase);

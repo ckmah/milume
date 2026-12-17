@@ -155,7 +155,7 @@ function widgetPopupPortal(): Plugin {
       if (!file.includes("/src/components/ui/")) return null;
       const next = code
         .replace(
-          /from (["'])@base-ui\/react\/(menu|tooltip|popover|preview-card|context-menu)\1/g,
+          /from (["'])@base-ui\/react\/(menu|tooltip|popover|preview-card|context-menu|select)\1/g,
           'from "@/lib/widget-popup-portal"',
         )
         .replace(/from (["'])@base-ui\/react\1/g, 'from "@/lib/widget-popup-portal"');

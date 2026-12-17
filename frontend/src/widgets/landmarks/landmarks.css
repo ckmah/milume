@@ -1761,31 +1761,6 @@ body.landmarks-pseudospace-dragging * {
   pointer-events: none;
 }
 
-/* Inspect tools sit in the dock tab. Canvas-centered placement hangs a wide
-   bar off the 17rem panel, so camera radios leave the viewport. */
-.landmarks-shell__page > .landmarks__chrome-context {
-  position: relative;
-  inset: auto;
-  left: auto;
-  bottom: auto;
-  transform: none;
-  width: 100%;
-  max-width: 100%;
-  margin-top: auto;
-  pointer-events: auto;
-}
-.landmarks-shell__page > .landmarks__chrome-context > .landmarks-toolbar {
-  flex-wrap: wrap;
-  width: 100%;
-  max-width: 100%;
-  height: auto;
-}
-.landmarks-shell__slot[data-tab="inspect"],
-.landmarks-shell__slot[data-tab="inspect"] .landmarks-shell__panel,
-.landmarks-shell__slot[data-tab="inspect"] .landmarks-shell__page {
-  overflow: visible;
-}
-
 /* Soft Float View CTA — top-right icon flip, clear of context toolbar. */
 .landmarks__chrome-view {
   grid-column: 3;
