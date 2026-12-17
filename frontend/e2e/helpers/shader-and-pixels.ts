@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { openInspectTab } from "../helpers";
 import { projectIssue395PanckRoIs } from "./issue395-panck-roi.ts";
 
 /** Sample the cube deck interior, excluding the outer wireframe margin (not the geometric center). */
@@ -551,6 +552,7 @@ export async function cubeGlChecksum(page: Page, rect: CanvasRect = CUBE_VOLUME_
 }
 
 export async function expectCubeFootprintChangesTopToIso(page: Page) {
+  await openInspectTab(page);
   const top = await cubeGlFootprintSample(page, "Top view");
   const iso = await cubeGlFootprintSample(page, "Oblique view");
   expect(top).toBeTruthy();
@@ -795,8 +797,8 @@ export async function expectCubeMainViewportChangesWhenPanckToggledViaLayers(pag
   await page.waitForTimeout(500);
   await rejectCubeViewportSolidFill(page, "PanCK toggle baseline");
   await rejectCubeViewportEmpty(page, "PanCK toggle baseline");
-  const labelsBtn = page.getByRole("button", { name: "Labels" });
-  if ((await labelsBtn.getAttribute("aria-pressed")) === "true") {
+  const labelsBtn = page.getByTestId("layer-toggle-labels");
+  if ((await labelsBtn.getAttribute("aria-checked")) === "true") {
     await labelsBtn.click();
     await page.waitForTimeout(600);
     await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-refining", "false", { timeout: 120_000 });

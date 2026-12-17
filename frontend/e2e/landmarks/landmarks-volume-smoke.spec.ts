@@ -14,7 +14,7 @@ import { cubeGlChecksum } from "../helpers/shader-and-pixels";
 const cubeWindow = (page: Page) => page.getByRole("dialog", { name: "Cube" });
 const cutOf = async (page: Page) => (await getModel(page, "volume_cut")) as number[];
 const layerToggle = (page: Page, layer: "image" | "labels") =>
-  page.getByTestId("context-toolbar-l1").getByTestId(`layer-toggle-${layer}`);
+  page.getByTestId("context-inspect-toolbar").getByTestId(`layer-toggle-${layer}`);
 
 async function openCubeAtCentre(page: Page) {
   await page.getByRole("radio", { name: "Inspect", exact: true }).click();
@@ -38,8 +38,8 @@ test.describe("Landmarks volume smoke", () => {
     const view = cubeWindow(page).locator(".volume-cube__view");
     await expect(view).toHaveAttribute("data-refining", "false");
     await expect(view).toHaveAttribute("data-labels", "on");
-    await expect(layerToggle(page, "image")).toHaveAttribute("aria-pressed", "true");
-    await expect(layerToggle(page, "labels")).toHaveAttribute("aria-pressed", "true");
+    await expect(layerToggle(page, "image")).toHaveAttribute("aria-checked", "true");
+    await expect(layerToggle(page, "labels")).toHaveAttribute("aria-checked", "true");
   });
 
   test("widget comm serves volume bytes", async ({ page }) => {
@@ -135,7 +135,7 @@ test.describe("Landmarks volume smoke", () => {
     await openCubeAtCentre(page);
     await page.keyboard.press("Escape");
     await expect(cubeWindow(page)).toHaveCount(0);
-    await expect(page.getByTestId("inspect-pill")).toHaveCount(0);
+    await expect(page.getByTestId("context-inspect-toolbar")).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => (window as any).__landmarksModel.get("inspect_open"))).toBe(false);
   });
 
@@ -143,7 +143,6 @@ test.describe("Landmarks volume smoke", () => {
     await openCubeAtCentre(page);
     const view = cubeWindow(page).locator(".volume-cube__view");
     await expect(view).toHaveAttribute("data-refining", "false", { timeout: 120_000 });
-    await layerToggle(page, "image").click({ button: "right" });
     const hi = page.getByRole("slider", { name: "Contrast, maximum" });
     await expect(hi).toBeVisible();
     const before = await cubeGlChecksum(page);

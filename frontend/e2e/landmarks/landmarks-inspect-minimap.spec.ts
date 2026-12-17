@@ -98,6 +98,7 @@ test.describe("Inspect minimap (#218)", () => {
     await waitForEngine(page);
     await openCubeFromPython(page);
     const view = cubeWindow(page).locator(".volume-cube__view");
+    await expect(view).not.toHaveAttribute("data-zoom", "");
     const zoomBefore = await view.getAttribute("data-zoom");
     const canvas = minimapCanvas(page);
     const box = await canvas.boundingBox();

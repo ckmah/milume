@@ -70,13 +70,12 @@ test.describe("depth backdrop (#122) — landmarks-volume harness", () => {
     expect(loAfter).toBeLessThan(hi - 5 + 1e-3);
   });
 
-  test("rail keyboard §(l): Shift+Arrow on focus moves band; aria-valuetext on thumbs", async ({
+  test("rail keyboard §(l): Shift+Arrow on the range moves band; aria-valuetext on thumbs", async ({
     page,
   }) => {
     const loThumb = page.getByRole("slider", { name: "Lower z bound" });
     await expect(loThumb).toHaveAttribute("aria-valuetext", /.µm$/);
-    const focus = page.getByRole("slider", { name: "Focus z" });
-    await focus.focus();
+    await loThumb.focus();
     const f0 = (await getModel(page, "z_focus_um")) as number;
     const w0 =
       ((await getModel(page, "z_band_hi_um")) as number) - ((await getModel(page, "z_band_lo_um")) as number);

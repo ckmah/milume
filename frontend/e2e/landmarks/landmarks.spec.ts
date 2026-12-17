@@ -383,21 +383,19 @@ test.describe("LandmarksWidget", () => {
     await expect(page.getByRole("dialog", { name: "Cube" })).toHaveCount(0);
     // Placement only: no inspect selection is committed.
     expect(await getModel(page, "landmarks")).toEqual(before);
-    // The Inspect pill (armed: no cube to open) stands in for the tool pill; Exit leaves Inspect.
-    const pill = page.getByTestId("inspect-pill");
-    await expect(pill).toHaveAttribute("data-state", "armed");
-    await pill.getByRole("button", { name: "Exit Inspect" }).click();
+    // Inspect tab holds Exit; the rail stays. Exit leaves Inspect.
+    await expect(page.getByRole("toolbar", { name: "Drawing tools" })).toBeVisible();
+    await page.getByRole("button", { name: "Exit Inspect" }).click();
     await expect(page.getByTestId("context-inspect-no-volume")).toHaveCount(0);
     await expect.poll(() => getModel(page, "mode")).toBe("select");
   });
 
   test("Inspect without a 3D image: Esc leaves it for the tool pill", async ({ page }) => {
     await page.getByRole("radio", { name: "Inspect", exact: true }).click();
-    const pill = page.getByTestId("inspect-pill");
-    await expect(pill).toHaveAttribute("data-state", "armed");
-    await expect(page.getByRole("toolbar", { name: "Drawing tools" })).toHaveCount(0);
+    await expect(page.getByTestId("context-inspect-no-volume")).toBeVisible();
+    await expect(page.getByRole("toolbar", { name: "Drawing tools" })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(pill).toHaveCount(0);
+    await expect(page.getByTestId("context-inspect-no-volume")).toHaveCount(0);
     await expect(page.getByRole("toolbar", { name: "Drawing tools" })).toBeVisible();
     await expect.poll(() => getModel(page, "mode")).toBe("select");
   });

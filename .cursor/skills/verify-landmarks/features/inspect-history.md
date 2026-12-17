@@ -3,7 +3,7 @@
 Hovering in Inspect shows a live coarse preview beside the window square,
 sliding with the cursor and recentring only when it nears the loaded region's
 edge. A click places the window and opens the immersive cube (on mouse
-release); **Save window** on the Inspect pill keeps it as an inspect selection.
+release); **Save window** on the Inspect tab keeps it as an inspect selection.
 Saved windows are ordinary rows in the left dock's **Selections** list (there
 is no history strip in the cube since 2026-10-03): each row shows a thumbnail
 of the cube, a hover card describes it, and clicking the row restores its
@@ -56,7 +56,7 @@ await expect(preview).toBeVisible();
 await expect(preview.locator(".volume-cube__view")).not.toHaveAttribute("data-level", "-1");
 
 await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5); // opens on release
-await page.getByTestId("inspect-pill").getByRole("button", { name: "Save window" }).click();
+await page.getByTestId("context-inspect-toolbar").getByRole("button", { name: "Save window" }).click();
 await expect.poll(async () => ((await getModel(page, "selections")) as any[]).length).toBe(1);
 
 await page.getByRole("button", { name: "Show left panel" }).click();

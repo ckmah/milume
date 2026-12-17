@@ -28,11 +28,8 @@ import { RasterSection } from "./raster-section";
 import { EMBEDDED_PANEL, PILL_TABS_TRIGGER, STACK_GAP_SM } from "./sections";
 import { TactSlidingTabsList } from "./sliding-tabs";
 
-/**
- * Soft Float right dock: pinned color pills + info plot; overlay-scroll
- * color controls underneath. One Tabs root keeps the switcher wired.
- */
-export function RightChromeStack({
+/** Explore tab: color-by controls. Info lives on its own shell tab. */
+export function ExploreTab({
   lm,
   engine = null,
   minimise = false,
@@ -79,7 +76,7 @@ export function RightChromeStack({
     <div
       className={cn(
         EMBEDDED_PANEL,
-        "landmarks__explore-panel landmarks-float-clip flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden pt-1.5",
+        "landmarks__explore-panel landmarks-float-clip flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden",
       )}
       data-testid="info-explore-stack"
     >

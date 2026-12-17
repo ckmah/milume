@@ -18,16 +18,15 @@ import {
   MinimapPanel,
   SelectionToolbar,
   Topbar,
-  InspectPill,
   toInspectLoad,
   LandmarkCanvasMenu,
   ViewCta,
-  RightChromeStack,
+  ExploreTab,
   CanvasRulers,
   CubeImmersive,
   InspectPreview,
-  InspectToolbar,
-  InspectNoVolumePill,
+  InspectTab,
+  InspectNoVolume,
   PlotLoadIndicator,
   DepthRail,
 } from "./chrome";
@@ -214,7 +213,7 @@ export function LandmarksView({
   }, [engine, hasVolume]);
 
   // Inspect is a panel tab. The panel stays pinned. Leaving restores the tab.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (inspecting) {
       setShellTab((current) => {
         if (current !== "inspect") tabBeforeInspect.current = current;
@@ -230,36 +229,33 @@ export function LandmarksView({
   }, [minimise]);
 
   const toolPillRef = useRef<HTMLDivElement>(null);
-  const inspectPillRef = useRef<HTMLDivElement>(null);
   const wasInspectingRef = useRef(inspecting);
   const pendingFocusMoveRef = useRef(false);
   if (wasInspectingRef.current !== inspecting) {
-    const leaving = inspecting ? toolPillRef.current : inspectPillRef.current;
     const root = rootRef.current;
     const active = root
       ? (root.getRootNode() as Document | ShadowRoot).activeElement
       : null;
-    pendingFocusMoveRef.current = Boolean(leaving && active && leaving.contains(active));
+    pendingFocusMoveRef.current = Boolean(root && active && root.contains(active));
   }
   useLayoutEffect(() => {
     if (wasInspectingRef.current === inspecting) return;
+    if (inspecting && shellTab !== "inspect") return;
     wasInspectingRef.current = inspecting;
     if (!pendingFocusMoveRef.current) return;
     pendingFocusMoveRef.current = false;
-    const incoming = inspecting ? inspectPillRef.current : toolPillRef.current;
     const root = rootRef.current;
     if (!root) return;
-    const target =
-      incoming?.querySelector<HTMLElement>(
-        inspecting ? '[aria-label="Exit Inspect"]' : '[role="radio"][aria-checked="true"]',
-      ) ?? incoming?.querySelector<HTMLElement>("button:not([disabled])");
+    const target = root.querySelector<HTMLElement>(
+      inspecting ? '[aria-label="Exit Inspect"]' : '[role="radio"][aria-checked="true"]',
+    );
     if (target) {
       target.focus({ preventScroll: true });
     } else {
       root.tabIndex = -1;
       root.focus({ preventScroll: true });
     }
-  }, [inspecting]);
+  }, [inspecting, shellTab]);
 
   const syncEngineLayout = useCallback(() => {
     engineRef.current?.resize();
@@ -415,7 +411,12 @@ export function LandmarksView({
           open={panelOpen}
           onOpenChange={setPanelOpen}
           tab={shellTab}
-          onTabChange={setShellTab}
+          onTabChange={(next) => {
+            if (next === "inspect") {
+              lm.setMode("inspect");
+            }
+            setShellTab(next);
+          }}
           minimiseChip={minimise && !rightCardExpanded}
           rail={
             <>
@@ -424,7 +425,7 @@ export function LandmarksView({
                 onMouseDown={(e) => e.stopPropagation()}
                 onWheel={(e) => e.stopPropagation()}
               >
-                <Rise ref={toolPillRef} show={!inspecting} inert={inspecting}>
+                <Rise ref={toolPillRef} show inert={false}>
                   <Topbar
                     modes={ALL_MODES}
                     mode={lm.mode}
@@ -438,26 +439,8 @@ export function LandmarksView({
                     onReset={() => engineRef.current?.resetZoom()}
                   />
                 </Rise>
-                <Rise ref={inspectPillRef} show={inspecting} inert={!inspecting}>
-                  <InspectPill
-                    open={cubeOpen}
-                    sizeUm={lm.inspect_size_um || INSPECT_WINDOW_UM}
-                    load={toInspectLoad(cube.load, cube.loadError)}
-                    saved={isWindowSaved(lm)}
-                    canSave={lm.inspect_cx != null && lm.inspect_cy != null}
-                    fullscreen={isFullscreen}
-                    onExit={inspectCube.exitInspect}
-                    onSave={inspectCube.save}
-                    onToggleFullscreen={() => {
-                      toggle();
-                    }}
-                    onZoomIn={() => engineRef.current?.zoomBy(1)}
-                    onZoomOut={() => engineRef.current?.zoomBy(-1)}
-                    onResetZoom={() => engineRef.current?.resetZoom()}
-                  />
-                </Rise>
               </div>
-              {inspecting ? null : <SelectionToolbar lm={lm} engine={engine} />}
+              <SelectionToolbar lm={lm} engine={engine} />
               <div
                 className="landmarks__chrome-view"
                 onMouseDown={(e) => e.stopPropagation()}
@@ -487,7 +470,7 @@ export function LandmarksView({
             />
           }
           explore={
-            <RightChromeStack
+            <ExploreTab
               lm={lm}
               engine={engine}
               minimise={minimise}
@@ -499,7 +482,7 @@ export function LandmarksView({
           info={<InfoPanel lm={lm} engine={engine} embedded bare />}
           inspect={
             inspecting && hasVolume ? (
-              <InspectToolbar
+              <InspectTab
                 settings={cube}
                 patch={patchCube}
                 labelsAvailable={Boolean(lm.volume?.cells)}
@@ -509,9 +492,66 @@ export function LandmarksView({
                 onCutCommit={inspectCube.onCutCommit}
                 onContrastCommit={inspectCube.onContrastCommit}
                 onReset={inspectCube.resetAdjust}
+                open={cubeOpen}
+                sizeUm={lm.inspect_size_um || INSPECT_WINDOW_UM}
+                load={toInspectLoad(cube.load, cube.loadError)}
+                saved={isWindowSaved(lm)}
+                canSave={lm.inspect_cx != null && lm.inspect_cy != null}
+                onExit={inspectCube.exitInspect}
+                onSave={inspectCube.save}
               />
             ) : inspecting ? (
-              <InspectNoVolumePill />
+              <InspectNoVolume onExit={inspectCube.exitInspect} />
+            ) : (
+              <p className="text-muted-foreground text-sm">Press I or pick Inspect on the rail.</p>
+            )
+          }
+          footer={
+            <>
+              {!inspecting ? (
+                <div
+                  className="landmarks__chrome-minimap"
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onWheel={(e) => e.stopPropagation()}
+                >
+                  <MinimapPanel lm={lm} engine={engine} dark={dark} embedded />
+                </div>
+              ) : null}
+              {cubeOpen ? (
+                <div
+                  className="landmarks__chrome-minimap landmarks__chrome-minimap--inspect"
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onWheel={(e) => e.stopPropagation()}
+                >
+                  <Suspense fallback={null}>
+                    <InspectMinimapPanel
+                      lm={lm}
+                      engine={engine}
+                      dark={dark}
+                      volumeComm={volumeComm}
+                      chunkCache={chunkCache}
+                      volumeXY={
+                        cube.bounds
+                          ? { x: cube.bounds.volumeX, y: cube.bounds.volumeY }
+                          : null
+                      }
+                      onPan={inspectCube.panWindow}
+                      onPanEnd={inspectCube.panEnd}
+                    />
+                  </Suspense>
+                </div>
+              ) : null}
+            </>
+          }
+          plotEdge={
+            !inspecting && pointsHaveZ ? (
+              <div
+                className="landmarks__chrome-depth-rail"
+                onMouseDown={(e) => e.stopPropagation()}
+                onWheel={(e) => e.stopPropagation()}
+              >
+                <DepthRail lm={lm} />
+              </div>
             ) : null
           }
           plot={
@@ -567,48 +607,6 @@ export function LandmarksView({
           />
         ) : null}
 
-        {!inspecting ? (
-          <div
-            className="landmarks__chrome-minimap"
-            onMouseDown={(e) => e.stopPropagation()}
-            onWheel={(e) => e.stopPropagation()}
-          >
-            <MinimapPanel lm={lm} engine={engine} dark={dark} />
-          </div>
-        ) : null}
-        {!inspecting && pointsHaveZ ? (
-          <div
-            className="landmarks__chrome-depth-rail"
-            onMouseDown={(e) => e.stopPropagation()}
-            onWheel={(e) => e.stopPropagation()}
-          >
-            <DepthRail lm={lm} />
-          </div>
-        ) : null}
-        {cubeOpen ? (
-          <div
-            className="landmarks__chrome-minimap landmarks__chrome-minimap--inspect"
-            onMouseDown={(e) => e.stopPropagation()}
-            onWheel={(e) => e.stopPropagation()}
-          >
-            <Suspense fallback={null}>
-              <InspectMinimapPanel
-                lm={lm}
-                engine={engine}
-                dark={dark}
-                volumeComm={volumeComm}
-                chunkCache={chunkCache}
-                volumeXY={
-                  cube.bounds
-                    ? { x: cube.bounds.volumeX, y: cube.bounds.volumeY }
-                    : null
-                }
-                onPan={inspectCube.panWindow}
-                onPanEnd={inspectCube.panEnd}
-              />
-            </Suspense>
-          </div>
-        ) : null}
         <LandmarkCanvasMenu lm={lm} engine={engine} />
               </div>
             </>

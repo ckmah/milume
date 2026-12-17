@@ -85,4 +85,4 @@ Model keys: `mode` (string: `"select"`, `"node"`, `"move"`, `"probe"`, `"lasso"`
 - **Node** mode is required for vertex hit-testing; **Select** mode does not edit vertices (see `landmark-edit-node`).
 - Lasso uses `getByRole("button", { name: /Lasso/i })` — geometry is not a top-level ModeToggle radio.
 - Probe and Move are distinct modes; do not assume they share behavior with Select.
-- In Inspect the tool radios are gone (the Inspect pill replaces the tool pill); leave Inspect (Exit Inspect, Esc with no cube open, or `setModel`) before clicking them. The Inspect bar's **Move** is a toggle button that pans the cube's window, not this `move` mode.
+- In Inspect the rail keeps the tool radios. Leave Inspect (Exit Inspect, Esc, or `setModel`) before clicking another tool if the test needs that mode. The Inspect tab's **Move** is a toggle button that pans the cube's window, not this `move` mode.

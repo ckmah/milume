@@ -27,15 +27,6 @@
     animation-duration: var(--duration-micro, 80ms) !important;
   }
 
-  /*
-   * The refining shimmer is background-clip text with color: transparent.
-   * Stopping the sweep leaves the status unreadable unless the fill is restored.
-   */
-  .milume-widget .landmarks__inspect-status[data-state="refining"] .landmarks__shimmer {
-    color: var(--lm-text-muted);
-    background: none;
-  }
-
   /* The indeterminate bar is a moving sliver. Reduced motion shows a static bar. */
   .milume-widget .landmarks__progress-bar {
     width: 100%;

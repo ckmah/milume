@@ -24,8 +24,8 @@ async function openSettledInspectCube(page: Page) {
   await setModel(page, { inspect_cx: target[0], inspect_cy: target[1], inspect_open: true });
   await expect(cubeWindow(page)).toBeVisible();
   for (const layer of ["labels", "image"] as const) {
-    const toggle = page.getByTestId("context-toolbar-l1").getByTestId(`layer-toggle-${layer}`);
-    if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
+    const toggle = page.getByTestId("context-inspect-toolbar").getByTestId(`layer-toggle-${layer}`);
+    if ((await toggle.getAttribute("aria-checked")) !== "true") await toggle.click();
   }
   await waitForCubeSettled(page);
 }
@@ -38,13 +38,10 @@ test.describe("Landmarks cube idle renders (#383)", () => {
     expect(await readCubeRenderCount(page)).toBe(0);
   });
 
-  test("Image layer menu opens within 1000ms with at most one deck render", async ({ page }) => {
+  test("Image settings stay visible with at most one deck render", async ({ page }) => {
     await openSettledInspectCube(page);
     await resetCubeRenderCount(page);
-    const t0 = Date.now();
-    await page.getByTestId("context-toolbar-l1").getByTestId("layer-toggle-image").click({ button: "right" });
-    await expect(page.getByTestId("adjust-image")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("adjust-image")).toBeVisible();
     expect(await readCubeRenderCount(page)).toBeLessThanOrEqual(1);
-    expect(Date.now() - t0).toBeLessThan(1000);
   });
 });

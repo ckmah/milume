@@ -394,6 +394,33 @@ export function cubeViewInDialog(page: Page) {
   return page.getByRole("dialog", { name: "Cube" }).locator(".volume-cube__view");
 }
 
+async function showPanel(page: Page) {
+  const panel = page.locator(".landmarks__chrome-dock--left");
+  if ((await panel.getAttribute("data-collapsed")) === "true") {
+    await page.getByRole("button", { name: "Show left panel" }).click();
+  }
+}
+
+/** Cube view, labels, and Save live on the Inspect tab. */
+export async function openInspectTab(page: Page) {
+  await showPanel(page);
+  const tab = page.getByRole("tab", { name: "Inspect", exact: true });
+  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+  await expect(page.getByTestId("context-inspect-toolbar")).toBeVisible();
+}
+
+/** Channel switches live on the Layers tab. */
+export async function openLayersTab(page: Page) {
+  await showPanel(page);
+  await page.getByRole("tab", { name: "Layers", exact: true }).click();
+  const layers = page.getByTestId("panel-section-layers");
+  if (await layers.getByRole("button", { name: "Expand Layers" }).count()) {
+    await layers.click({ force: true });
+  }
+  const row = page.getByTestId("layers-image-row");
+  if ((await row.getAttribute("aria-expanded")) !== "true") await row.click({ force: true });
+}
+
 export async function resetCubeRenderCount(page: Page) {
   await page.evaluate(() => {
     (window as { __volumeCubeRenderCount?: number }).__volumeCubeRenderCount = 0;
