@@ -1355,19 +1355,6 @@ body.landmarks-pseudospace-dragging * {
   height: 100% !important;
 }
 
-/* Stock h-1 and h-full match [data-horizontal]. Base UI sets data-orientation, so the track height collapses. */
-.milume-widget [data-slot="slider-track"][data-orientation="horizontal"],
-[data-milume-portal] [data-slot="slider-track"][data-orientation="horizontal"] {
-  width: 100%;
-  height: var(--spacing);
-  background-color: var(--muted);
-}
-
-.milume-widget [data-slot="slider-range"][data-orientation="horizontal"],
-[data-milume-portal] [data-slot="slider-range"][data-orientation="horizontal"] {
-  background-color: var(--primary);
-}
-
 
 /* Radix thumbs: compose onto centering — never replace -50% or tracking breaks. */
 .landmarks-slider-control [data-slot="slider"] > [data-slot="slider-thumb"] {

@@ -13,6 +13,17 @@
 @custom-variant hover (&:hover, &[data-ds-force="hover"]);
 @custom-variant focus-visible (&:focus-visible, &[data-ds-force="focus-visible"]);
 @custom-variant active (&:active, &[data-ds-force="active"]);
+/* packages/shadcn/src/tailwind.css. Base UI sets data-orientation. */
+@custom-variant data-horizontal {
+  &:where([data-orientation="horizontal"]) {
+    @slot;
+  }
+}
+@custom-variant data-vertical {
+  &:where([data-orientation="vertical"]) {
+    @slot;
+  }
+}
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
