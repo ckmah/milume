@@ -1349,10 +1349,13 @@ body.landmarks-pseudospace-dragging * {
   background: transparent;
 }
 
-/* Capsule value slider — inner track fills the control; range flush to track. */
+/* The control box is taller than the stock track. Center the track in it so
+   the track shares a midline with the caption and the readout. */
 .landmarks-slider-control [data-slot="slider"] {
+  display: flex;
+  align-items: center;
   width: 100%;
-  height: 100% !important;
+  height: 100%;
 }
 
 

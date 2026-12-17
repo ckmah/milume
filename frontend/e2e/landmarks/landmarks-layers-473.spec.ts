@@ -28,6 +28,27 @@ async function expectSliderTrackAndRange(row: Locator) {
   expect(range!.background).not.toBe("rgba(0, 0, 0, 0)");
 }
 
+async function expectSliderRowMidline(row: Locator) {
+  const centers = await row.evaluate((el) => {
+    const mid = (node: Element | null) => {
+      if (!node) return null;
+      const box = node.getBoundingClientRect();
+      if (box.height <= 0) return null;
+      return box.y + box.height / 2;
+    };
+    return {
+      label: mid(el.querySelector(".landmarks-slider-caption")),
+      track: mid(el.querySelector('[data-slot="slider-track"]')),
+      value: mid(el.querySelector(".tact-readout")),
+    };
+  });
+  expect(centers.label).not.toBeNull();
+  expect(centers.track).not.toBeNull();
+  expect(centers.value).not.toBeNull();
+  expect(Math.abs(centers.label! - centers.track!)).toBeLessThanOrEqual(3);
+  expect(Math.abs(centers.value! - centers.track!)).toBeLessThanOrEqual(3);
+}
+
 async function openLayers(page: Page) {
   const header = page.getByTestId("panel-section-layers");
   const expanded = await header.getByRole("button", { name: "Collapse Layers" }).count();
@@ -72,12 +93,14 @@ test("cells visibility, micrometre diameter, image sliders, and scale bar", asyn
   await expect(toggle).toHaveAttribute("aria-checked", "true");
 
   const size = page.getByTestId("layer-cells-point-size");
+  await expectSliderRowMidline(size);
   const readout = size.locator(".tact-readout");
   await expect(readout).toHaveText("8.0 µm");
   await expect(size.getByRole("slider")).toBeEnabled();
   expect(await readout.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(255, 255, 255)");
   const opacity = page.getByTestId("layer-cells-opacity");
   await expect(opacity).toBeVisible();
+  await expectSliderRowMidline(opacity);
   await expectSliderTrackAndRange(size);
   await expectSliderTrackAndRange(opacity);
   await page.getByRole("button", { name: "Switch to light" }).click();
@@ -137,6 +160,8 @@ test("cells visibility, micrometre diameter, image sliders, and scale bar", asyn
   await expect(scale).toContainText(/\d+(?:\.\d+)? px/);
 
   const contrastRow = page.getByTestId("layer-image-contrast");
+  await expectSliderRowMidline(contrastRow);
+  await expectSliderRowMidline(page.getByTestId("layer-image-opacity"));
   const [captionBox, trackBox, readoutBox] = await Promise.all([
     contrastRow.locator(".landmarks-slider-caption").boundingBox(),
     contrastRow.locator(".landmarks-slider-control").boundingBox(),
