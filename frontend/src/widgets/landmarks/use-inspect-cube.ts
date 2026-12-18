@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 
 import { DEFAULT_RENDER } from "@/widgets/volume-cube/palettes";
 import type { CubeCut } from "@/widgets/volume-cube/VolumeCube";
+import { EMPTY_SLICE, type InspectTilt, type SliceState } from "@/widgets/volume-cube/slice-state";
+import { motionSkipped } from "@/widgets/volume-cube/tilt-align";
 
 import {
   type CutWindow,
@@ -101,6 +103,11 @@ export type InspectCube = {
   /** The pan's release: save the final window. */
   panEnd: () => void;
   onContrastCommit: (limits: [number, number]) => void;
+  slice: SliceState;
+  setSlice: (next: SliceState) => void;
+  tilt: InspectTilt;
+  closing: boolean;
+  onTiltClosed: () => void;
 };
 
 /**
@@ -174,10 +181,27 @@ export function useInspectCube(facade: AnyModel, lm: LandmarksModel, engine: Eng
     if (lm.mode !== "inspect") prevModeRef.current = lm.mode;
   }, [lm.mode]);
   const setMode = lm.setMode;
-  const exitInspect = useCallback(() => {
+  const [slice, setSlice] = useState<SliceState>(EMPTY_SLICE);
+  const [tilt, setTilt] = useState<InspectTilt>("closed");
+  const [closing, setClosing] = useState(false);
+  const finishExit = useCallback(() => {
+    setClosing(false);
+    setTilt("closed");
+    setSlice(EMPTY_SLICE);
     patchCube({ open: false });
     setMode(prevModeRef.current === "inspect" ? "select" : prevModeRef.current);
   }, [setMode, patchCube]);
+  const exitInspect = useCallback(() => {
+    if (cube.open && !motionSkipped()) {
+      setClosing(true);
+      setTilt("exiting");
+      return;
+    }
+    finishExit();
+  }, [cube.open, finishExit]);
+  const onTiltClosed = useCallback(() => {
+    finishExit();
+  }, [finishExit]);
 
   // The last user placement (engine events), consumed by the settle commit.
   const placedRef = useRef<{ x: number; y: number } | null>(null);
@@ -592,6 +616,7 @@ export function useInspectCube(facade: AnyModel, lm: LandmarksModel, engine: Eng
       }
       if (section === "cuts") {
         patchCube({ cut: OPEN_CUT });
+        setSlice(EMPTY_SLICE);
         const { win: w, volume: v } = latest.current;
         if (w && v) write(committedCut(OPEN_CUT, w, v));
       }
@@ -670,6 +695,11 @@ export function useInspectCube(facade: AnyModel, lm: LandmarksModel, engine: Eng
     panWindow,
     panEnd,
     onContrastCommit,
+    slice,
+    setSlice,
+    tilt,
+    closing,
+    onTiltClosed,
   };
 }
 

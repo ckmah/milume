@@ -1,4 +1,4 @@
-import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef } from "react";
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { CellColoring } from "@/widgets/volume-cube/cell-lut-extension";
 import type { MeshLook } from "@/widgets/volume-cube/cell-mesh";
@@ -6,6 +6,8 @@ import type { ChunkCache } from "@/widgets/volume-cube/chunk-cache";
 import type { VolumeCommClient } from "@/widgets/volume-cube/volume-comm";
 import type { CubeOverlay } from "@/widgets/volume-cube/overlay-layers";
 import type { CubeCut, CubeLoadState } from "@/widgets/volume-cube/VolumeCube";
+import type { InspectTilt, SliceState } from "@/widgets/volume-cube/slice-state";
+import type { MapAlign } from "@/widgets/volume-cube/use-inspect-tilt";
 import { PREVIEW_REGION_SCALE } from "@/widgets/volume-cube/window-source";
 
 import { decodeI32Base64 } from "../binary";
@@ -67,6 +69,11 @@ export const CubeImmersive = memo(function CubeImmersive({
   onInspectCamera,
   labelAlpha,
   meshLook,
+  slice,
+  onSlice,
+  mapAlign,
+  closing,
+  onTiltClosed,
 }: {
   lm: LandmarksModel;
   settings: CubeSettings;
@@ -104,7 +111,13 @@ export const CubeImmersive = memo(function CubeImmersive({
   labelAlpha?: number;
   /** Harness: the rest of the meshes' look. */
   meshLook?: Partial<MeshLook>;
+  slice: SliceState;
+  onSlice: (next: SliceState) => void;
+  mapAlign: MapAlign | null;
+  closing: boolean;
+  onTiltClosed: () => void;
 }) {
+  const [tiltPhase, setTiltPhase] = useState<InspectTilt>("entering");
   const loadRef = useRef<CubeLoadState | null>(null);
   const onLoadState = useCallback(
     (s: CubeLoadState) => {
@@ -232,9 +245,22 @@ export const CubeImmersive = memo(function CubeImmersive({
           contrast={settings.contrast}
           imageChannelRows={lm._image_channels}
           imageMode={settings.imageMode}
-          preset={settings.preset}
+          preset={tiltPhase === "open" ? settings.preset : null}
           home="top"
           reframeOnPreset
+          tiltInPlace
+          showFrame={false}
+          vignette
+          background={false}
+          slice={slice}
+          onSlice={onSlice}
+          mapAlign={mapAlign}
+          closing={closing}
+          onTiltClosed={onTiltClosed}
+          onTiltPhase={(phase) => {
+            setTiltPhase(phase);
+            if (phase === "open" && settings.preset === "top") patch({ preset: null });
+          }}
           resetTick={settings.resetTick}
           showImage={settings.showImage}
           showLabels={settings.showLabels}
@@ -242,7 +268,6 @@ export const CubeImmersive = memo(function CubeImmersive({
           render={renderSettings}
           meshLook={meshLook}
           dark={dark}
-          background
           height="100%"
           showLegend={false}
           overlays={overlays}

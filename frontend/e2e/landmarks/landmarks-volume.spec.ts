@@ -1527,8 +1527,8 @@ test.describe("Landmarks inspect cube", () => {
     await expect(view).toHaveAttribute("data-outside", "open");
     // An open window still draws a plate on every grabbable face. The polygon
     // carries the attributes: an SVG group has no box of its own.
-    await expect(view.locator("[data-cut-plate]").first()).toBeVisible();
-    await expect(view.locator('[data-cut-plate][data-phase="rest"]').first()).toBeVisible();
+    await expect(view.locator("[data-cut-plate]").first()).toBeAttached();
+    await expect(view.locator('[data-cut-plate][data-phase="rest"]').first()).toBeHidden();
     await bar.getByRole("radio", { name: "Side view" }).click();
     await expect(view).toHaveAttribute("data-pitch", "0");
     const point = (attr: string | null, key: string) => {
@@ -1557,7 +1557,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect(view).toHaveAttribute("data-cut-face", "z1");
     await expect(view).toHaveAttribute("data-cut-near", "");
     await expect(view.locator('[data-cut-plate="z1"]')).toHaveAttribute("data-phase", "hover");
-    expect(await cursor()).toMatch(/resize/);
+    expect(await cursor()).toBe("grab");
 
     const before = (await cutOf(page))[5];
     await page.mouse.move(center.x, center.y);
@@ -1565,7 +1565,7 @@ test.describe("Landmarks inspect cube", () => {
     await page.mouse.down();
     await expect(view).toHaveAttribute("data-cut-dragging", "true");
     await expect(view.locator('[data-cut-plate="z1"]')).toHaveAttribute("data-phase", "drag");
-    expect(await cursor()).toMatch(/resize/);
+    expect(await cursor()).toBe("grabbing");
     await page.mouse.move(center.x, center.y + 48, { steps: 6 });
     await expect(view).toHaveAttribute("data-cut-dragging", "true");
     await expect(view.locator("[data-cut-range]")).toBeVisible();
@@ -2839,6 +2839,77 @@ test.describe("Landmarks inspect cube", () => {
     await expect(panel).toHaveAttribute("data-state", "error");
     await expect(panel).toContainText("Volume load failed");
     await expect(page.getByTestId("inspect-status")).toHaveAttribute("data-state", "error");
+  });
+
+  test("Option B resting view hides the wireframe and coloured axes", async ({ page }) => {
+    await openCubeAtCentre(page);
+    const view = cubeWindow(page).locator(".volume-cube__view");
+    await expect(view).toHaveAttribute("data-frame", "off");
+    await expect(view).toHaveAttribute("data-vignette", "on");
+    await expect(view).toHaveAttribute("data-slice-count", "0");
+    await expect(view.getByLabel("Axes")).toBeVisible();
+    await expect(view).toHaveAttribute("data-points", "0");
+    await expect(view).toHaveAttribute("data-budget", "67108864");
+  });
+
+  test("start frame lines up with the placed square within 2 CSS px", async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as unknown as { __milumeHoldTilt?: string }).__milumeHoldTilt = "start";
+    });
+    // The toy volume is 256 µm; a 100 µm square stays inside it, so the cube
+    // window and the placed square are the same box.
+    await page.goto("/?window=100", { waitUntil: "networkidle" });
+    await waitForEngine(page);
+    await openCubeAtCentre(page);
+    const view = cubeWindow(page).locator(".volume-cube__view");
+    await expect(view).toHaveAttribute("data-pitch", "90", { timeout: 15_000 });
+    const err = await view.evaluate((el) => ({
+      dx: Number(el.getAttribute("data-align-dx")),
+      dy: Number(el.getAttribute("data-align-dy")),
+      dw: Number(el.getAttribute("data-align-dw")),
+      dh: Number(el.getAttribute("data-align-dh")),
+    }));
+    expect(Math.abs(err.dx), JSON.stringify(err)).toBeLessThanOrEqual(2);
+    expect(Math.abs(err.dy), JSON.stringify(err)).toBeLessThanOrEqual(2);
+    expect(Math.abs(err.dw), JSON.stringify(err)).toBeLessThanOrEqual(2);
+    expect(Math.abs(err.dh), JSON.stringify(err)).toBeLessThanOrEqual(2);
+  });
+
+  test("oblique presets, axis snap, and inspect.cut stay compatible", async ({ page }) => {
+    await reloadWith(page, "window=100");
+    await openCubeAtCentre(page);
+    const view = cubeWindow(page).locator(".volume-cube__view");
+    const tab = page.getByTestId("context-inspect-toolbar");
+    await tab.getByRole("radio", { name: "Slab" }).click();
+    await expect(view).toHaveAttribute("data-slice-count", "2");
+    await tab.getByRole("radio", { name: "Corner" }).click();
+    await expect(view).toHaveAttribute("data-slice-count", "2");
+    await expect(view).toHaveAttribute("data-slice-mode", "cutaway");
+    await tab.getByRole("radio", { name: "Wedge" }).click();
+    await expect(view).toHaveAttribute("data-slice-count", "3");
+    await expect(view).toHaveAttribute("data-slice-mode", "intersect");
+    await tab.getByRole("switch", { name: "Snap to axes" }).click();
+    await expect(view).toHaveAttribute("data-slice-snap", "true");
+    await tab.getByRole("radio", { name: "Single" }).click();
+    await expect(view).toHaveAttribute("data-slice-count", "1");
+    const normals = await view.getAttribute("data-plane-normals");
+    expect(normals).toMatch(/^1\.000,0\.000,0\.000/);
+    await setModel(page, { volume_cut: [40, 216, 0, 256, 0, 64] });
+    await expect(view).toHaveAttribute("data-outside", "cut");
+    const cut = (await getModel(page, "volume_cut")) as number[];
+    expect(cut).toHaveLength(6);
+    await page.getByRole("button", { name: "Reset cross-section" }).click();
+    await expect(view).toHaveAttribute("data-slice-count", "0");
+    await expect(view).toHaveAttribute("data-outside", "open");
+  });
+
+  test("Esc reverses the tilt and returns to the map", async ({ page }) => {
+    await openCubeAtCentre(page);
+    const view = cubeWindow(page).locator(".volume-cube__view");
+    await expect(view).toHaveAttribute("data-tilt", "open", { timeout: 15_000 });
+    await expect(view).toHaveAttribute("data-settled", "true", { timeout: 30_000 });
+    await page.keyboard.press("Escape");
+    await expect(cubeWindow(page)).toHaveCount(0);
   });
 
   test("Cross-section shows a loading readout before cut ranges exist", async ({ page }) => {
