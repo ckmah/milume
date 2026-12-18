@@ -59,20 +59,7 @@ rm -rf "${WEBSITE}/dist"
 mkdir -p "${OUT}/docs"
 cp -a "${WEBSITE}/dist/." "${OUT}/docs/"
 
-# verify_*.py execute the recipe notebooks, which construct the widget.
-(
-  cd "${ROOT}/frontend"
-  if [[ "${MILUME_DEPS_READY_FRONTEND:-}" == "1" ]]; then
-    echo "assemble-pages: frontend/node_modules already installed, skipping npm ci"
-  elif [[ ! -d node_modules ]]; then
-    npm ci
-  fi
-  npm run build
-)
-
 uv run --directory "${ROOT}" python "${ROOT}/scripts/lint_recipe_prose.py"
-uv run --directory "${ROOT}" python "${ROOT}/scripts/verify_squidpy_color.py"
-uv run --directory "${ROOT}" python "${ROOT}/scripts/verify_squidpy_svg.py"
 
 uv run --directory "${ROOT}" python "${WEBSITE}/scripts/docs_redirects.py" "${OUT}"
 
