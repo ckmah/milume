@@ -164,6 +164,17 @@ export type LandmarksState = {
   _image_channels: ImageChannelRow[];
   _image_visible: boolean;
   _image_alpha: number;
+  _map_camera: { target: [number, number]; zoom: number } | null;
+  _shell_tab: string;
+  _inspect_preset: string | null;
+  _inspect_camera: {
+    rotation_x: number;
+    rotation_orbit: number;
+    zoom: number;
+    target: number[];
+  } | null;
+  _inspect_mode: "additive" | "mip";
+  _inspect_gamma: number;
 };
 
 const MODEL_KEYS: (keyof LandmarksState)[] = [
@@ -221,6 +232,12 @@ const MODEL_KEYS: (keyof LandmarksState)[] = [
   "_image_channels",
   "_image_visible",
   "_image_alpha",
+  "_map_camera",
+  "_shell_tab",
+  "_inspect_preset",
+  "_inspect_camera",
+  "_inspect_mode",
+  "_inspect_gamma",
 ];
 
 function colorText(value: unknown): string {

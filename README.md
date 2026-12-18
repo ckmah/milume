@@ -119,6 +119,16 @@ w = milume.peek(adata, color="cell_type")   # AnnData with obsm["spatial"]
 w = milume.peek(sdata, color="cell_type")   # SpatialData on disk: adds the 3D cube
 ```
 
+Read or set the view from Python, then write a PNG without a notebook frontend:
+
+```python
+w.state = {"camera": {"target": [1200.0, 800.0], "zoom": 1.2}, "cells": {"point_size": 3.0}}
+w.save_state("view.json")
+w.snapshot("view.png", width=1200, height=800)
+```
+
+`w.color` still chooses what is coloured. `w.state` holds camera, cells, image, z, tab, and inspect.
+
 | Argument | Meaning |
 | --- | --- |
 | `data` | `AnnData` with `obsm["spatial"]`, or a `SpatialData` |

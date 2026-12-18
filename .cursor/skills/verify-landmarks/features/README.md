@@ -28,6 +28,7 @@ capability** to existing Playwright coverage — not a product roadmap.
 | [fullscreen-dock-chrome](fullscreen-dock-chrome.md) | deleted with U5 skin specs; docked minimap and depth rail live in the shell | — |
 | [genes-on-demand](genes-on-demand.md) | `landmarks-genes-lazy.spec.ts` — `"Landmarks lazy genes"` describe block | — |
 | [layers-controls](layers-controls.md) | `landmarks-layers-473.spec.ts` — `"layers panel shows cells switch, stock sliders, and image contrast"` | — |
+| [headless-state-sync](headless-state-sync.md) | `landmarks-state-sync.spec.ts` — `"headless state sync"` | — |
 | [multi-open-dock](multi-open-dock.md) | deleted with U5; the Layers tab is one single-open accordion | — |
 
 `inspect-cube` and `inspect-history` run under a separate spec file and

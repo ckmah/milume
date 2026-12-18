@@ -34,6 +34,7 @@ function sameCubeModel(a: LandmarksModel, b: LandmarksModel): boolean {
     a.inspect_cx === b.inspect_cx &&
     a.inspect_cy === b.inspect_cy &&
     a.inspect_size_um === b.inspect_size_um &&
+    a._inspect_camera === b._inspect_camera &&
     a.selected_kind === b.selected_kind &&
     a.selected_index === b.selected_index &&
     a.selections === b.selections
@@ -63,6 +64,7 @@ export const CubeImmersive = memo(function CubeImmersive({
   onPanEnd,
   onCutLive,
   onCutCommit,
+  onInspectCamera,
   labelAlpha,
   meshLook,
 }: {
@@ -91,6 +93,13 @@ export const CubeImmersive = memo(function CubeImmersive({
   /** A drag on a volume face, live, then committed on release. */
   onCutLive: (cut: CubeCut) => void;
   onCutCommit: (cut: CubeCut) => void;
+  /** Live Inspect 3D camera, written back to the notebook trait. */
+  onInspectCamera?: (camera: {
+    rotation_x: number;
+    rotation_orbit: number;
+    zoom: number;
+    target: number[];
+  }) => void;
   /** Harness mesh opacity. Omitted: the Labels opacity slider in cube settings. */
   labelAlpha?: number;
   /** Harness: the rest of the meshes' look. */
@@ -248,6 +257,8 @@ export const CubeImmersive = memo(function CubeImmersive({
           renderCountOverlay={renderCountOverlay}
           onBounds={(bounds) => patch({ bounds })}
           onPreset={(preset) => patch({ preset })}
+          camera={lm._inspect_camera ?? null}
+          onCamera={onInspectCamera}
           panMode={settings.move}
           onPan={onPan}
           onPanEnd={onPanEnd}

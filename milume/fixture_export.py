@@ -72,6 +72,13 @@ FIXTURE_SYNC_KEYS: tuple[str, ...] = (
     "_cells_visible",
     "_cells_opacity",
     "_um_per_unit",
+    "_map_camera",
+    "_shell_tab",
+    "_inspect_preset",
+    "_inspect_camera",
+    "_inspect_mode",
+    "_inspect_gamma",
+    "state",
 )
 
 

@@ -125,6 +125,17 @@ export function useInspectCube(facade: AnyModel, lm: LandmarksModel, engine: Eng
   const [cube, patchCubeInner] = useCubeSettings(
     defaultContrast,
     volumeCut ? { ...OPEN_CUT, z: [volumeCut[4], volumeCut[5]] } : OPEN_CUT,
+    {
+      preset:
+        lm._inspect_preset === "top" ||
+        lm._inspect_preset === "iso" ||
+        lm._inspect_preset === "side" ||
+        lm._inspect_preset === null
+          ? lm._inspect_preset
+          : "top",
+      imageMode: lm._inspect_mode === "mip" ? "mip" : "additive",
+      imageGamma: lm._inspect_gamma,
+    },
   );
   const cubeOpenRef = useRef(cube.open);
   cubeOpenRef.current = cube.open;
@@ -587,6 +598,60 @@ export function useInspectCube(facade: AnyModel, lm: LandmarksModel, engine: Eng
     },
     [patchCube, write, contrastLo, contrastHi, onContrastCommit],
   );
+
+  const applyingInspect = useRef(false);
+  const inspectAdopted = useRef(false);
+  const cubeRef = useRef(cube);
+  cubeRef.current = cube;
+
+  // Python / notebook inspect 3D fields. Chrome writes them back on change.
+  useEffect(() => {
+    const preset = lm._inspect_preset;
+    const mode = lm._inspect_mode;
+    const gamma = lm._inspect_gamma;
+    const current = cubeRef.current;
+    const next: CubeSettingsPatch = {};
+    if (preset === "top" || preset === "iso" || preset === "side" || preset === null) {
+      if (current.preset !== preset) next.preset = preset;
+    }
+    if (mode === "additive" || mode === "mip") {
+      if (current.imageMode !== mode) next.imageMode = mode;
+    }
+    if (typeof gamma === "number" && Number.isFinite(gamma) && current.render.imageGamma !== gamma) {
+      next.render = { imageGamma: gamma };
+    }
+    if (!Object.keys(next).length) {
+      inspectAdopted.current = true;
+      return;
+    }
+    applyingInspect.current = true;
+    patchCubeInner(next);
+  }, [lm._inspect_preset, lm._inspect_mode, lm._inspect_gamma, patchCubeInner]);
+
+  useEffect(() => {
+    if (applyingInspect.current) {
+      applyingInspect.current = false;
+      return;
+    }
+    if (!inspectAdopted.current) return;
+    const preset = cube.preset;
+    const mode = cube.imageMode;
+    const gamma = cube.render.imageGamma;
+    let dirty = false;
+    if (facade.get("_inspect_preset") !== preset) {
+      facade.set("_inspect_preset", preset);
+      dirty = true;
+    }
+    if (facade.get("_inspect_mode") !== mode) {
+      facade.set("_inspect_mode", mode);
+      dirty = true;
+    }
+    if (facade.get("_inspect_gamma") !== gamma) {
+      facade.set("_inspect_gamma", gamma);
+      dirty = true;
+    }
+    if (dirty) facade.save_changes();
+  }, [facade, cube.preset, cube.imageMode, cube.render.imageGamma]);
 
   return {
     hasVolume,
