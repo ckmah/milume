@@ -46,6 +46,6 @@ node scripts/capture-recipe-gallery.mjs
 3. CI runs each `demos/recipes/*.py` notebook headlessly on recipe pull requests and nightly (`scripts/run_recipe_notebooks.py`, from `.github/workflows/recipe-compute.yml`). A cell error fails the job. CI does not drive molab. A light check GETs each molab URL and expects 200.
 4. Clarence runs the notebook on molab with **Run all** before it is treated as checked on the live site.
 
-`scripts/lint_recipe_prose.py` still fails on digits in static `mo.md` prose. `scripts/verify_*.py` still re-run the science checks. Those stay in `website/scripts/assemble-pages.sh` and in `.github/workflows/science-verify.yml`.
+`scripts/lint_recipe_prose.py` still fails on digits in static `mo.md` prose. `scripts/verify_*.py` still re-run the science checks in `.github/workflows/science-verify.yml`.
 
 Cards on the published gallery use `blob/main`, including while the recipe is still on a branch. `website/scripts/check_molab_links.py` rejects a pinned SHA.

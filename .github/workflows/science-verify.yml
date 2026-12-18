@@ -1,6 +1,6 @@
 name: Science verify
 
-# Re-run scripts/verify_*.py when a recipe or a verify script changes, and nightly.
+# Re-run scripts/verify_*.py when a recipe, a verify script, or milume changes, and nightly.
 # A mismatch or a non-zero script fails the job.
 
 on:
@@ -9,6 +9,7 @@ on:
     paths:
       - "demos/recipes/**"
       - "scripts/verify_*.py"
+      - "milume/**"
       - ".github/workflows/science-verify.yml"
   schedule:
     - cron: "30 8 * * *"
