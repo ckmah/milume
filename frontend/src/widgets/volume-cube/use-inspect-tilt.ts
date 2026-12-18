@@ -57,7 +57,22 @@ export function useInspectTilt({
   const [align, setAlign] = useState<AlignError>(NO_ERROR);
   const ends = useRef<{ start: CameraPose; end: CameraPose } | null>(null);
   const started = useRef(false);
+  const rafRef = useRef(0);
+  const timerRef = useRef(0);
   const [layoutTick, setLayoutTick] = useState(0);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(rafRef.current);
+      window.clearTimeout(timerRef.current);
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!enabled) {
+      cancelAnimationFrame(rafRef.current);
+      window.clearTimeout(timerRef.current);
+    }
+  }, [enabled]);
   const onPhaseRef = useRef(onPhase);
   const onClosedRef = useRef(onClosed);
   onPhaseRef.current = onPhase;
@@ -72,6 +87,7 @@ export function useInspectTilt({
       const raf = requestAnimationFrame(() => setLayoutTick((n) => n + 1));
       return () => cancelAnimationFrame(raf);
     }
+    if (started.current) return;
     const square = mapSquareInView(cube, canvas, map);
     const aligned = alignTopCamera(size, square, view);
     const end: CameraPose = {
@@ -100,18 +116,25 @@ export function useInspectTilt({
     setPhase("entering");
     onPhaseRef.current?.("entering");
     const t0 = performance.now();
-    let raf = 0;
+    const finish = () => {
+      cancelAnimationFrame(rafRef.current);
+      window.clearTimeout(timerRef.current);
+      setPose(end);
+      setPhase("open");
+      onPhaseRef.current?.("open");
+    };
     const step = (now: number) => {
       const t = Math.min(1, (now - t0) / TILT_MS);
-      setPose(lerpPose(aligned.pose, end, t));
-      if (t < 1) raf = requestAnimationFrame(step);
-      else {
-        setPhase("open");
-        onPhaseRef.current?.("open");
+      if (t >= 1) {
+        finish();
+        return;
       }
+      setPose(lerpPose(aligned.pose, end, t));
+      rafRef.current = requestAnimationFrame(step);
     };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    rafRef.current = requestAnimationFrame(step);
+    // A slow raymarch can starve animation frames. The tilt still ends on time.
+    timerRef.current = window.setTimeout(finish, TILT_MS);
   }, [enabled, size, map, view.width, view.height, layoutTick]);
 
   useEffect(() => {
@@ -128,18 +151,30 @@ export function useInspectTilt({
     const from = pose ?? pair.end;
     const t0 = performance.now();
     let raf = 0;
+    let timer = 0;
+    const finish = () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+      setPose(pair.start);
+      setPhase("closed");
+      onPhaseRef.current?.("closed");
+      onClosedRef.current?.();
+    };
     const step = (now: number) => {
       const t = Math.min(1, (now - t0) / TILT_MS);
-      setPose(lerpPose(from, pair.start, t));
-      if (t < 1) raf = requestAnimationFrame(step);
-      else {
-        setPhase("closed");
-        onPhaseRef.current?.("closed");
-        onClosedRef.current?.();
+      if (t >= 1) {
+        finish();
+        return;
       }
+      setPose(lerpPose(from, pair.start, t));
+      raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    timer = window.setTimeout(finish, TILT_MS);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
     // `pose` is the camera at the moment close begins.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [closing, enabled]);

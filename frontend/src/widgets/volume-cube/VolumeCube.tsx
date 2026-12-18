@@ -67,6 +67,7 @@ import {
   type SliceState,
 } from "./slice-state";
 import { PlaneGizmo, hitPlane, projectPlanes, type ProjectedPlane } from "./plane-gizmo";
+import { tiltHold } from "./tilt-align";
 import { useInspectTilt, type MapAlign } from "./use-inspect-tilt";
 import type { CubeClipUniforms } from "./cell-lut-extension";
 import { type CellPolygons, cellMeshBuilder } from "./cell-mesh-source";
@@ -897,19 +898,32 @@ export function VolumeCube({
     };
   }, [level, window_size_um, sxUm, syUm, ry, contentDepthVox, rz]);
   const framing = useLatest({ fits, box });
+  const tiltOpened = useRef(false);
+  const tiltCancel = useRef(false);
+  const presetSeen = useRef<ViewPreset | null | undefined>(undefined);
+  if (tiltInPlace) {
+    if (presetSeen.current === undefined) presetSeen.current = preset;
+    else {
+      if (preset != null && preset !== presetSeen.current) tiltCancel.current = true;
+      presetSeen.current = preset;
+    }
+  }
+  // Top, Iso, and Side are explicit cameras. Default open (preset null) tilts.
+  const tiltActive =
+    tiltInPlace && preset !== "top" && preset !== "iso" && preset !== "side" && !tiltCancel.current;
 
   // The first view is the preset asked for by then, else the home view: a
   // preset chosen while the window loads (no camera yet) is kept, not replaced.
   const presetRef = useLatest(preset);
   useEffect(() => {
-    if (tiltInPlace) return;
+    if (tiltActive) return;
     if (!fits || viewState) return;
     const want = presetRef.current ?? home;
     const view = viewPixelSize.width > 1 ? viewPixelSize : box;
     const first = homeView(home, fits, view);
     if (want === home) setViewState(first);
     else setViewState(reframeOnPreset ? homeView(want, fits, view) : { ...first, ...PRESETS[want] });
-  }, [fits, viewState, box, viewPixelSize, home, reframeOnPreset, presetRef, tiltInPlace]);
+  }, [fits, viewState, box, viewPixelSize, home, reframeOnPreset, presetRef, tiltActive]);
   // A fixed camera (no controller) always frames the window: it follows the
   // window's size and the view's (a preview mounted hidden is measured later).
   useEffect(() => {
@@ -1021,11 +1035,16 @@ export function VolumeCube({
   const tiltPhaseRef = useRef<InspectTilt>(tiltInPlace ? "entering" : "open");
   useEffect(() => {
     if (!preset) return;
-    if (tiltInPlace && tiltPhaseRef.current !== "open") return;
+    if (tiltInPlace && tiltPhaseRef.current !== "open" && !tiltCancel.current) return;
     setLookTarget(null);
     const { fits: f, box: b } = framing.current;
     setViewState((prev) => {
-      if (!prev || presetOf(prev) === preset) return prev;
+      if (!prev) {
+        if (!f) return prev;
+        const view = b.width > 1 ? b : viewPixelSize;
+        return reframeOnPreset ? homeView(preset, f, view) : { ...homeView(home, f, view), ...PRESETS[preset] };
+      }
+      if (presetOf(prev) === preset) return prev;
       return reframeOnPreset && f ? homeView(preset, f, b) : { ...prev, ...PRESETS[preset] };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1045,10 +1064,15 @@ export function VolumeCube({
 
   const applyingCamera = useRef(false);
   const appliedCameraKey = useRef<string | null>(null);
+  const reportedCameraKey = useRef<string | null>(null);
   useEffect(() => {
     if (!camera || !viewState) return;
+    // The tilt owns the camera until it opens. Echoing the saved camera back
+    // would snap each animation frame to the previous pose.
+    if (tiltInPlace && tiltPhaseRef.current !== "open") return;
     const key = `${camera.rotation_x},${camera.rotation_orbit},${camera.zoom},${camera.target.join(",")}`;
-    if (appliedCameraKey.current === key) return;
+    // Our own report comes back through the model. Applying it would fight the tilt.
+    if (reportedCameraKey.current === key || appliedCameraKey.current === key) return;
     appliedCameraKey.current = key;
     const same =
       Math.abs(viewState.rotationX - camera.rotation_x) < 1e-4 &&
@@ -1068,11 +1092,12 @@ export function VolumeCube({
         : prev,
     );
     applyingCamera.current = false;
-  }, [camera, viewState]);
+  }, [camera, viewState, tiltInPlace]);
 
   const onCameraRef = useLatest(onCamera);
   useEffect(() => {
     if (!viewState || applyingCamera.current) return;
+    reportedCameraKey.current = `${viewState.rotationX},${viewState.rotationOrbit},${viewState.zoom},${viewState.target.join(",")}`;
     onCameraRef.current?.({
       rotation_x: viewState.rotationX,
       rotation_orbit: viewState.rotationOrbit,
@@ -1150,17 +1175,18 @@ export function VolumeCube({
     [winW, winH, ry, rz, contentDepthVox, levelVoxel?.[2], frameZOriginUm, dark],
   );
 
+  const alignSize = useMemo((): [number, number, number] | null => {
+    if (!cubeFrame || !levelVoxel) return null;
+    return [
+      (winX[1] - winX[0]) / (levelVoxel[2] || 1),
+      ((winY[1] - winY[0]) / (levelVoxel[1] || 1)) * ry,
+      cubeFrame.size[2],
+    ];
+  }, [cubeFrame, levelVoxel, winX[0], winX[1], winY[0], winY[1], ry]);
   const tilt = useInspectTilt({
-    enabled: tiltInPlace,
+    enabled: tiltActive,
     closing,
-    size:
-      cubeFrame && levelVoxel
-        ? [
-            (winX[1] - winX[0]) / (levelVoxel[2] || 1),
-            ((winY[1] - winY[0]) / (levelVoxel[1] || 1)) * ry,
-            cubeFrame.size[2],
-          ]
-        : null,
+    size: alignSize,
     view: viewPixelSize,
     map: mapAlign,
     onPhase: (phase) => {
@@ -1170,9 +1196,8 @@ export function VolumeCube({
     onClosed: onTiltClosed,
   });
   tiltPhaseRef.current = tilt.phase;
-  const tiltOpened = useRef(false);
   useEffect(() => {
-    if (!tiltInPlace || !tilt.pose || !fits) return;
+    if (!tiltActive || !tilt.pose || !fits) return;
     if (tilt.phase === "open" && tiltOpened.current) return;
     if (tilt.phase === "open") tiltOpened.current = true;
     const view = viewPixelSize.width > 1 ? viewPixelSize : box;
@@ -1187,7 +1212,7 @@ export function VolumeCube({
       zoom: pose.zoom,
       target: pose.target,
     }));
-  }, [tiltInPlace, tilt.pose, tilt.phase, fits, viewPixelSize, box, home]);
+  }, [tiltActive, tilt.pose, tilt.phase, fits, viewPixelSize, box, home]);
 
   const hardShader = hardBoundaryFlags(shownCut, winX, winY, stackZ);
   const hardData = hardBoundaryData(shownCut, winX, winY, stackZ);
@@ -1546,6 +1571,7 @@ export function VolumeCube({
     return () => window.clearTimeout(t);
   }, [meshesOn, labelCellCount]);
   const cubeSettled =
+    Boolean(viewState) &&
     !refining &&
     !panning &&
     (!meshesOn || (labelsState === "on" && labelCellsStable)) &&
@@ -1913,14 +1939,26 @@ export function VolumeCube({
       data-issue395-panck-rois={issue395PanckProjectedRoIs || undefined}
     >
       {layerProps && displayViewStates ? (
-        <VolumeCubeDeck
-          deckKey={`channels:${activeImageChannels.map((c) => c.name).join("+")}:cube-render-v5${cubeDebugAccCh1 ? ":acc-ch1-debug" : ""}${multichannelCube ? `:${cubeMultichannelShaderKey}${cubeDebugDualBisect ? `:bisect-${cubeDebugDualBisect}` : ""}` : ""}`}
-          layerProps={layerProps}
-          views={views}
-          viewStates={displayViewStates}
-          onViewStateChange={onViewStateChange}
-          deckProps={deckProps}
-        />
+        // Software GL stalls the main thread for seconds on a full-size raymarch.
+        // The opening tilt draws at half resolution and scales up; the held start
+        // frame and the settled view stay full size so the square still lines up.
+        <div
+          className="absolute inset-0"
+          style={
+            tiltInPlace && tiltHold() !== "start" && (tilt.phase === "entering" || tilt.phase === "exiting")
+              ? { width: "50%", height: "50%", transform: "scale(2)", transformOrigin: "0 0" }
+              : undefined
+          }
+        >
+          <VolumeCubeDeck
+            deckKey={`channels:${activeImageChannels.map((c) => c.name).join("+")}:cube-render-v5${cubeDebugAccCh1 ? ":acc-ch1-debug" : ""}${multichannelCube ? `:${cubeMultichannelShaderKey}${cubeDebugDualBisect ? `:bisect-${cubeDebugDualBisect}` : ""}` : ""}`}
+            layerProps={layerProps}
+            views={views}
+            viewStates={displayViewStates}
+            onViewStateChange={onViewStateChange}
+            deckProps={deckProps}
+          />
+        </div>
       ) : null}
       {status ? (
         <ChromeLoadIndicator

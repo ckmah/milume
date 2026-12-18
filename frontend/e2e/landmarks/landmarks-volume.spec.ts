@@ -2003,6 +2003,7 @@ test.describe("Landmarks inspect cube", () => {
     await loadFresh(page, "window=100");
     await openCubeAtCentre(page, { at: [130, 170], raster: true });
     const view = cubeWindow(page).locator(".volume-cube__view");
+    await page.getByRole("radio", { name: "Top view" }).click();
     // Half-µm centre: the level-0 box is X 80-181, Y 120-221, an odd 101 voxels
     // wide (R8 image rows of 101 bytes, not 4-byte aligned, like A2's 667).
     await setModel(page, { inspect_cx: 130.5, inspect_cy: 170.5 });
@@ -2033,6 +2034,7 @@ test.describe("Landmarks inspect cube", () => {
     await reloadWith(page, "window=100");
     await openCubeAtCentre(page, { at: [130, 170], raster: true });
     const view = cubeWindow(page).locator(".volume-cube__view");
+    await page.getByRole("radio", { name: "Top view" }).click();
     await setModel(page, { inspect_cx: 130.5, inspect_cy: 170.5 });
     await openAdjust(page);
     await adjustPanel(page).getByRole("radio", { name: "MIP" }).click();
@@ -2149,6 +2151,7 @@ test.describe("Landmarks inspect cube", () => {
   test("labels draw with contrasting outlines and a faint interior fill", async ({ page }) => {
     await openCubeAtCentre(page, { raster: true });
     const view = cubeWindow(page).locator(".volume-cube__view");
+    await page.getByRole("radio", { name: "Top view" }).click();
     await expect(view).toHaveAttribute("data-refining", "false");
     await setShow(page, "image", false);
     await expect(view).toHaveAttribute("data-labels", "on");
@@ -2852,6 +2855,65 @@ test.describe("Landmarks inspect cube", () => {
     await expect(view).toHaveAttribute("data-budget", "67108864");
   });
 
+  test("resting view fades outside the core and an oblique slice cuts hard", async ({ page }) => {
+    await reloadWith(page, "window=100");
+    await openCubeAtCentre(page);
+    const view = cubeWindow(page).locator(".volume-cube__view");
+    await page.getByRole("radio", { name: "Top view" }).click();
+    await expect(view).toHaveAttribute("data-settled", "true", { timeout: 30_000 });
+    const profile = async () => {
+      const png = await view.screenshot();
+      return page.evaluate(async (b64) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const ctx = canvas.getContext("2d")!;
+        ctx.drawImage(bitmap, 0, 0);
+        const { data, width, height } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+        const lum = (x: number, y: number) => {
+          const i = (y * width + x) * 4;
+          return (data[i]! + data[i + 1]! + data[i + 2]!) / 3;
+        };
+        const y = Math.round(height * 0.5);
+        const row: number[] = [];
+        for (let x = 0; x < width; x++) row.push(lum(x, y));
+        let maxJump = 0;
+        for (let x = 1; x < width; x++) maxJump = Math.max(maxJump, Math.abs(row[x]! - row[x - 1]!));
+        return {
+          centre: row[Math.round(width * 0.5)]!,
+          edge: row[Math.round(width * 0.22)]!,
+          fade: row[Math.round(width * 0.32)]!,
+          maxJump,
+        };
+      }, png.toString("base64"));
+    };
+    const rest = await profile();
+    // Core stays bright; the outer band is darker; a sample in the band sits between them.
+    expect(rest.centre).toBeGreaterThan(rest.edge + 20);
+    expect(rest.fade).toBeGreaterThan(rest.edge + 8);
+    expect(rest.fade).toBeLessThan(rest.centre);
+
+    await page.getByRole("radio", { name: "Single" }).click();
+    await expect(view).toHaveAttribute("data-slice-count", "1");
+    const ring = await page.evaluate(() => {
+      const path = document.querySelector(".volume-cube__gizmo path[stroke]") as SVGPathElement | null;
+      if (!path?.ownerSVGElement) return null;
+      const point = path.getPointAtLength(path.getTotalLength() * 0.15);
+      const svg = path.ownerSVGElement.getBoundingClientRect();
+      return { x: svg.x + point.x, y: svg.y + point.y };
+    });
+    expect(ring).not.toBeNull();
+    await page.mouse.move(ring!.x, ring!.y);
+    await page.mouse.down();
+    await page.mouse.move(ring!.x + 80, ring!.y + 10, { steps: 8 });
+    await page.mouse.up();
+    const normals = (await view.getAttribute("data-plane-normals")) ?? "";
+    expect(normals).not.toMatch(/^1\.000,0\.000,0\.000/);
+    expect(normals).not.toMatch(/^0\.000,1\.000,0\.000/);
+    expect(normals).not.toMatch(/^0\.000,0\.000,1\.000/);
+    const cut = await profile();
+    expect(cut.maxJump).toBeGreaterThan(rest.maxJump);
+  });
+
   test("start frame lines up with the placed square within 2 CSS px", async ({ page }) => {
     await page.addInitScript(() => {
       (window as unknown as { __milumeHoldTilt?: string }).__milumeHoldTilt = "start";
@@ -2894,7 +2956,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect(view).toHaveAttribute("data-slice-count", "1");
     const normals = await view.getAttribute("data-plane-normals");
     expect(normals).toMatch(/^1\.000,0\.000,0\.000/);
-    await setModel(page, { volume_cut: [40, 216, 0, 256, 0, 64] });
+    await setModel(page, { volume_cut: [80, 150, 85, 185, 8, 56] });
     await expect(view).toHaveAttribute("data-outside", "cut");
     const cut = (await getModel(page, "volume_cut")) as number[];
     expect(cut).toHaveLength(6);
@@ -2904,11 +2966,19 @@ test.describe("Landmarks inspect cube", () => {
   });
 
   test("Esc reverses the tilt and returns to the map", async ({ page }) => {
+    // Boot skips motion. This check needs the reverse tilt itself.
+    await page.evaluate(() => {
+      const w = window as unknown as { __milumeSkipMotion?: boolean; __milumeHoldTilt?: string };
+      w.__milumeSkipMotion = false;
+      delete w.__milumeHoldTilt;
+    });
     await openCubeAtCentre(page);
     const view = cubeWindow(page).locator(".volume-cube__view");
-    await expect(view).toHaveAttribute("data-tilt", "open", { timeout: 15_000 });
+    // Settled already waits for the tilt to finish and the fine level to land.
     await expect(view).toHaveAttribute("data-settled", "true", { timeout: 30_000 });
+    await expect(view).toHaveAttribute("data-tilt", "open");
     await page.keyboard.press("Escape");
+    await expect(view).toHaveAttribute("data-tilt", "exiting");
     await expect(cubeWindow(page)).toHaveCount(0);
   });
 

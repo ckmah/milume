@@ -1871,7 +1871,7 @@ body.landmarks-pseudospace-dragging * {
 .volume-cube__view[data-cut-cursor]:not([data-cut-cursor=""]) canvas {
   cursor: grab !important;
 }
-.volume-cube__view[data-cut-dragging="true"] canvas {
+.volume-cube__view[data-cut-dragging="true"][data-cut-cursor] canvas {
   cursor: grabbing !important;
 }
 /* The Move tool: a drag pans the window (deck sets its own cursor on the canvas). */
