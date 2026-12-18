@@ -214,8 +214,10 @@ export class FramedVolumeView extends VolumeView {
     const scatterLayers = scatter?.length ? scatterPointLayers(scatter, volumeMatrix, id) : [];
     if (!frame) return [...layers, ...scatterLayers, ...extra];
     // Scatter points sit inside the volume; overlays go over the frame's lines.
-    const [lines, labels] = frameLayers(frame, frameMatrix, id);
     const cutLines = cutFrameLayers(props.cubeCutBox as PreBox | null, frameMatrix, id);
+    // Inspect at rest hides the wireframe, the coloured axes, and the tick labels.
+    if (props.cubeShowFrame === false) return [...layers, ...scatterLayers, ...cutLines, ...extra];
+    const [lines, labels] = frameLayers(frame, frameMatrix, id);
     return [...layers, ...scatterLayers, lines, ...cutLines, ...extra, labels];
   }
 }

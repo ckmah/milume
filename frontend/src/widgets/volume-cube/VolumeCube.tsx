@@ -51,7 +51,24 @@ import {
   cellMeshLut,
   cellMeshMatrix,
 } from "./cell-mesh";
-import { cellMeshClipBox } from "./cell-mesh-clip";
+import { cellMeshClipBox, type ClipShade } from "./cell-mesh-clip";
+import {
+  EMPTY_SLICE,
+  VIGNETTE_BAND,
+  hardBoundaryData,
+  hardBoundaryFlags,
+  mapPlane,
+  planesToMesh,
+  planesToShader,
+  pushPlane,
+  tiltPlane,
+  vignetteFactor,
+  type InspectTilt,
+  type SliceState,
+} from "./slice-state";
+import { PlaneGizmo, hitPlane, projectPlanes, type ProjectedPlane } from "./plane-gizmo";
+import { useInspectTilt, type MapAlign } from "./use-inspect-tilt";
+import type { CubeClipUniforms } from "./cell-lut-extension";
 import { type CellPolygons, cellMeshBuilder } from "./cell-mesh-source";
 import { type CubeOverlay, placeOverlays } from "./overlay-layers";
 import { CUBE_LABEL_CELLS_SETTLE_MS } from "./cube-settled";
@@ -224,6 +241,19 @@ export type VolumeCubeProps = {
   tightenZToSignal?: boolean;
   /** `data-testid` on the load / error overlay (immersive vs preview differ). */
   loadStatusTestId?: string;
+  /** Inspect: tilt from the placed square. Preview leaves this off. */
+  tiltInPlace?: boolean;
+  /** Default true. False hides the wireframe, coloured axes, and tick labels. */
+  showFrame?: boolean;
+  /** Wide fade outside the core. Default false (preview). */
+  vignette?: boolean;
+  slice?: SliceState;
+  onSlice?: (next: SliceState) => void;
+  mapAlign?: MapAlign | null;
+  /** Esc / Exit: reverse the tilt, then call `onTiltClosed`. */
+  closing?: boolean;
+  onTiltClosed?: () => void;
+  onTiltPhase?: (phase: InspectTilt) => void;
 };
 
 type ViewState = {
@@ -421,6 +451,15 @@ export function VolumeCube({
   zStackFraction,
   tightenZToSignal = true,
   loadStatusTestId = "cube-load-panel",
+  tiltInPlace = false,
+  showFrame = true,
+  vignette = false,
+  slice = EMPTY_SLICE,
+  onSlice,
+  mapAlign = null,
+  closing = false,
+  onTiltClosed,
+  onTiltPhase,
 }: VolumeCubeProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const fixedHeight = typeof height === "number";
@@ -818,7 +857,7 @@ export function VolumeCube({
     [multichannelCube, cubeDebugAccCh1, cubeDebugDualBisect],
   );
   /** Bust Deck.gl program cache when multichannel raycast GLSL changes (HMR does not re-link). */
-  const cubeMultichannelShaderKey = "dual-raycast-v12";
+  const cubeMultichannelShaderKey = "dual-raycast-v13";
   const cubeRaycastLayerId = multichannelCube ? "volume-raycast-multi" : "volume-raycast-single";
 
   // Centre of the whole window box in world units (physical scale, then Z_UP).
@@ -827,7 +866,9 @@ export function VolumeCube({
     () => Array.from(Z_UP.transformPoint([winW / 2, (winH / 2) * ry, (contentDepthVox / 2) * rz])),
     [winW, winH, ry, rz, contentDepthVox],
   );
-  fixedTargetRef.current = aimTarget;
+  const [lookTarget, setLookTarget] = useState<number[] | null>(null);
+  const viewTarget = lookTarget ?? aimTarget;
+  fixedTargetRef.current = viewTarget;
 
   // Fit the nominal window (not the clamped box, so the zoom holds at edges) and
   // the full stack height, as each preset sees the box.
@@ -861,13 +902,14 @@ export function VolumeCube({
   // preset chosen while the window loads (no camera yet) is kept, not replaced.
   const presetRef = useLatest(preset);
   useEffect(() => {
+    if (tiltInPlace) return;
     if (!fits || viewState) return;
     const want = presetRef.current ?? home;
     const view = viewPixelSize.width > 1 ? viewPixelSize : box;
     const first = homeView(home, fits, view);
     if (want === home) setViewState(first);
     else setViewState(reframeOnPreset ? homeView(want, fits, view) : { ...first, ...PRESETS[want] });
-  }, [fits, viewState, box, viewPixelSize, home, reframeOnPreset, presetRef]);
+  }, [fits, viewState, box, viewPixelSize, home, reframeOnPreset, presetRef, tiltInPlace]);
   // A fixed camera (no controller) always frames the window: it follows the
   // window's size and the view's (a preview mounted hidden is measured later).
   useEffect(() => {
@@ -893,7 +935,25 @@ export function VolumeCube({
     };
     const base = homeView(home, fits, viewPixelSize);
     setViewState((prevState) => {
-      if (!prevState) return base;
+      if (!prevState) return tiltInPlace ? prevState : base;
+      if (tiltInPlace) {
+        if (prevSize.width > 0 && prevSize.height > 0) {
+          const ratio = Math.min(
+            viewPixelSize.width / prevSize.width,
+            viewPixelSize.height / prevSize.height,
+          );
+          if (Math.abs(ratio - 1) > 0.002) {
+            const dz = Math.log2(ratio);
+            return {
+              ...prevState,
+              zoom: prevState.zoom + dz,
+              minZoom: prevState.minZoom + dz,
+              maxZoom: prevState.maxZoom + dz,
+            };
+          }
+        }
+        return prevState;
+      }
       if (!userCameraAdjustedRef.current) {
         return {
           ...prevState,
@@ -919,7 +979,7 @@ export function VolumeCube({
       }
       return prevState;
     });
-  }, [fits, viewPixelSize.width, viewPixelSize.height, home]);
+  }, [fits, viewPixelSize.width, viewPixelSize.height, home, tiltInPlace]);
 
   // World units are the shown level's X voxels, so a finer level is a bigger
   // world: a level swap (coarse to fine) zooms out by the factor ratio to keep
@@ -939,8 +999,8 @@ export function VolumeCube({
 
   const displayViewStates = useMemo(() => {
     if (!viewState) return undefined;
-    return [{ ...viewState, id: "3d", target: aimTarget }];
-  }, [viewState, aimTarget]);
+    return [{ ...viewState, id: "3d", target: viewTarget }];
+  }, [viewState, viewTarget]);
 
   // Reset reframes the window from the home view; the first tick is the mount.
   const resetTickRef = useRef(resetTick);
@@ -948,6 +1008,7 @@ export function VolumeCube({
     if (resetTickRef.current === resetTick) return;
     resetTickRef.current = resetTick;
     userCameraAdjustedRef.current = false;
+    setLookTarget(null);
     const { fits: f, box: b } = framing.current;
     if (f) setViewState(homeView(home, f, b));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -957,8 +1018,11 @@ export function VolumeCube({
   // that preset's home view. A camera already at the preset is left alone, so
   // echoing onPreset back (or orbiting to within a preset's tolerance) never
   // snaps the camera. With no camera yet, the first view takes the preset.
+  const tiltPhaseRef = useRef<InspectTilt>(tiltInPlace ? "entering" : "open");
   useEffect(() => {
     if (!preset) return;
+    if (tiltInPlace && tiltPhaseRef.current !== "open") return;
+    setLookTarget(null);
     const { fits: f, box: b } = framing.current;
     setViewState((prev) => {
       if (!prev || presetOf(prev) === preset) return prev;
@@ -975,8 +1039,9 @@ export function VolumeCube({
   const hasCamera = Boolean(viewState);
   const onPresetRef = useLatest(onPreset);
   useLayoutEffect(() => {
+    if (tiltInPlace && tiltPhaseRef.current !== "open") return;
     if (hasCamera) onPresetRef.current?.(cameraPreset);
-  }, [cameraPreset, hasCamera, onPresetRef]);
+  }, [cameraPreset, hasCamera, onPresetRef, tiltInPlace]);
 
   const applyingCamera = useRef(false);
   const appliedCameraKey = useRef<string | null>(null);
@@ -1085,6 +1150,56 @@ export function VolumeCube({
     [winW, winH, ry, rz, contentDepthVox, levelVoxel?.[2], frameZOriginUm, dark],
   );
 
+  const tilt = useInspectTilt({
+    enabled: tiltInPlace,
+    closing,
+    size:
+      cubeFrame && levelVoxel
+        ? [
+            (winX[1] - winX[0]) / (levelVoxel[2] || 1),
+            ((winY[1] - winY[0]) / (levelVoxel[1] || 1)) * ry,
+            cubeFrame.size[2],
+          ]
+        : null,
+    view: viewPixelSize,
+    map: mapAlign,
+    onPhase: (phase) => {
+      tiltPhaseRef.current = phase;
+      onTiltPhase?.(phase);
+    },
+    onClosed: onTiltClosed,
+  });
+  tiltPhaseRef.current = tilt.phase;
+  const tiltOpened = useRef(false);
+  useEffect(() => {
+    if (!tiltInPlace || !tilt.pose || !fits) return;
+    if (tilt.phase === "open" && tiltOpened.current) return;
+    if (tilt.phase === "open") tiltOpened.current = true;
+    const view = viewPixelSize.width > 1 ? viewPixelSize : box;
+    const base = homeView(home, fits, view);
+    const pose = tilt.pose;
+    setLookTarget(pose.target);
+    userCameraAdjustedRef.current = true;
+    setViewState((prev) => ({
+      ...(prev ?? base),
+      rotationX: pose.rotationX,
+      rotationOrbit: pose.rotationOrbit,
+      zoom: pose.zoom,
+      target: pose.target,
+    }));
+  }, [tiltInPlace, tilt.pose, tilt.phase, fits, viewPixelSize, box, home]);
+
+  const hardShader = hardBoundaryFlags(shownCut, winX, winY, stackZ);
+  const hardData = hardBoundaryData(shownCut, winX, winY, stackZ);
+  const shaderPlanes = planesToShader(slice.planes, winX, winY, stackZ);
+  const cubeClip: CubeClipUniforms = {
+    vigBand: vignette ? VIGNETTE_BAND : 0,
+    hard: hardShader,
+    planeCount: shaderPlanes.count,
+    clipMode: slice.mode === "cutaway" ? 1 : 0,
+    planes: shaderPlanes.packed,
+  };
+
   // Map geometry on the stack's top face, placed in the requested window like
   // the frame (so it slides with the window, as the volume does) and clipped to it.
   const lvx = levelVoxel?.[2] ?? 1;
@@ -1113,8 +1228,31 @@ export function VolumeCube({
   );
   const placedOverlays = useMemo(() => {
     if (!overlays?.length || !liveBox || !cubeFrame) return null;
-    return placeOverlays(overlays, toWorldXY, windowRect, cubeFrame.size[2]);
-  }, [overlays, liveBox, cubeFrame, toWorldXY, windowRect]);
+    const placed = placeOverlays(overlays, toWorldXY, windowRect, cubeFrame.size[2]);
+    if (!vignette) return placed;
+    const fade = (x: number, y: number) => {
+      const tx = x / (winW || 1);
+      const tyData = 1 - y / ((winH * ry) || 1);
+      return vignetteFactor(tx, hardData[0], hardData[1]) * vignetteFactor(tyData, hardData[2], hardData[3]);
+    };
+    const tint = (color: [number, number, number, number], a: number): [number, number, number, number] => [
+      color[0],
+      color[1],
+      color[2],
+      Math.round(color[3] * a),
+    ];
+    return {
+      ...placed,
+      paths: placed.paths.map((path) => {
+        const mid = path.path[Math.floor(path.path.length / 2)] ?? path.path[0];
+        return { ...path, color: tint(path.color, mid ? fade(mid[0], mid[1]) : 1) };
+      }),
+      points: placed.points.map((point) => ({
+        ...point,
+        color: tint(point.color, fade(point.position[0], point.position[1])),
+      })),
+    };
+  }, [overlays, liveBox, cubeFrame, toWorldXY, windowRect, vignette, winW, winH, ry, hardData]);
   const scatterInCut = useMemo(() => {
     if (!scatterPoints?.length) return scatterPoints ?? [];
     if (!outsideCut) return scatterPoints;
@@ -1160,6 +1298,21 @@ export function VolumeCube({
       mesh: meshGeometry,
       lut: meshLut,
       clip: cellMeshClipBox([cx0, cx1, cy0, cy1, cz0, cz1], stackZ, mesh.originUm),
+      shade: ((): ClipShade => {
+        const meshPlanes = planesToMesh(slice.planes, mesh.originUm);
+        const sx = winX[1] - winX[0];
+        const sy = winY[1] - winY[0];
+        const sz = stackZ[1] - stackZ[0];
+        return {
+          vigBand: vignette ? VIGNETTE_BAND : 0,
+          hard: hardData,
+          planeCount: meshPlanes.count,
+          clipMode: slice.mode === "cutaway" ? 1 : 0,
+          planes: meshPlanes.packed,
+          vigLo: [winX[0] - mesh.originUm[0], winY[0] - mesh.originUm[1], stackZ[0] - mesh.originUm[2]],
+          vigHi: [winX[0] - mesh.originUm[0] + sx, winY[0] - mesh.originUm[1] + sy, stackZ[0] - mesh.originUm[2] + sz],
+        };
+      })(),
       opacity: render.cellAlpha,
       look,
       modelMatrix: cellMeshMatrix({
@@ -1196,7 +1349,7 @@ export function VolumeCube({
   // useFixedAxis orbits `view.target` and discards viewState.target. The cut
   // plates project aimTarget on their own, so the view has to carry the same
   // point or the volume stays on the origin while the plates sit on the box.
-  if (orbitViewRef.current) orbitViewRef.current.target = aimTarget;
+  if (orbitViewRef.current) orbitViewRef.current.target = viewTarget;
   const onRenderedRef = useLatest(onRendered);
   const renderOverlayRef = useRef<HTMLDivElement>(null);
   const deckProps = useMemo(
@@ -1256,6 +1409,8 @@ export function VolumeCube({
               frameMatrix: Z_UP,
               clippingPlanes: [],
               cubeFrame,
+              cubeShowFrame: showFrame,
+              cubeClip,
               cubeOverlays: placedOverlays,
               cubeScatterPoints: placedScatterPoints,
               cubeCellMesh: placedCellMesh,
@@ -1297,6 +1452,12 @@ export function VolumeCube({
       shownRenderForDeck,
       showCubeImage,
       cubeFrame,
+      showFrame,
+      cubeClip.vigBand,
+      cubeClip.planeCount,
+      cubeClip.clipMode,
+      cubeClip.hard.join(","),
+      cubeClip.planes.map((p) => p.join(",")).join(";"),
       placedOverlays,
       placedScatterPoints,
       placedCellMesh,
@@ -1385,7 +1546,10 @@ export function VolumeCube({
     return () => window.clearTimeout(t);
   }, [meshesOn, labelCellCount]);
   const cubeSettled =
-    !refining && !panning && (!meshesOn || (labelsState === "on" && labelCellsStable));
+    !refining &&
+    !panning &&
+    (!meshesOn || (labelsState === "on" && labelCellsStable)) &&
+    (!tiltInPlace || tilt.phase === "open");
 
   const issue395PanckProjectedRoIs = useMemo(() => {
     if (!cubeSettled || activeImageChannels.length !== 2 || !panBox || !levelVoxel || !cubeFrame || !viewState) {
@@ -1406,7 +1570,7 @@ export function VolumeCube({
       const px = (xUm - oxUm) / stepX - panX0;
       const py = (panY1 - (yUm - oyUm) / stepY) * ry;
       const pz = umZToWorldHeight(zUm, ozUm, stepZ, windowZSlice, depth);
-      const { x, y } = projectPreModelToViewPixel([px, py, pz], camera, aimTarget, viewPixelSize);
+      const { x, y } = projectPreModelToViewPixel([px, py, pz], camera, viewTarget, viewPixelSize);
       const cx = x / viewPixelSize.width;
       const cy = y / viewPixelSize.height;
       const radiusPx = 28;
@@ -1426,7 +1590,7 @@ export function VolumeCube({
   }, [
     cubeSettled,
     activeImageChannels.length,
-    aimTarget,
+    viewTarget,
     cubeFrame,
     levelVoxel,
     oxUm,
@@ -1456,11 +1620,28 @@ export function VolumeCube({
     Boolean(onPan) && e.button === 0 && (panMode || e.shiftKey);
 
   const handleBox = cubeFrame ? cutBoxPre(shownCut, winX, winY, stackZ, cubeFrame.size, cutZMap, cutZFrac) : null;
+  const projectedPlanes: ProjectedPlane[] =
+    cubeFrame && viewState
+      ? projectPlanes(
+          slice,
+          { x: winX, y: winY, z: stackZ },
+          cubeFrame.size,
+          viewState,
+          viewTarget as [number, number, number],
+          viewPixelSize,
+        )
+      : [];
+  const gizmoAt = (clientX: number, clientY: number) => {
+    const node = hostRef.current;
+    if (!node || !projectedPlanes.length) return null;
+    const rect = node.getBoundingClientRect();
+    return hitPlane(projectedPlanes, clientX - rect.left, clientY - rect.top);
+  };
   const handlesRef = useLatest({
     onCutLive,
     onCutCommit,
     viewState,
-    aimTarget,
+    aimTarget: viewTarget,
     handleBox,
     shownCut,
     winX,
@@ -1520,6 +1701,56 @@ export function VolumeCube({
       window.addEventListener("pointerup", release, opts);
       window.addEventListener("pointercancel", release, opts);
       window.addEventListener("blur", end, opts);
+      return;
+    }
+    const gizmoHit = e.button === 0 ? gizmoAt(e.clientX, e.clientY) : null;
+    if (gizmoHit && onSlice) {
+      e.stopPropagation();
+      e.preventDefault();
+      const startSlice = slice;
+      const plane = startSlice.planes.find((item) => item.id === gizmoHit.id);
+      if (!plane) return;
+      if (gizmoHit.part === "ring" && plane.id !== startSlice.selectedId) {
+        onSlice({ ...startSlice, selectedId: plane.id });
+        return;
+      }
+      const abort = new AbortController();
+      const pointer = e.pointerId;
+      const node = hostRef.current;
+      const rect = node?.getBoundingClientRect();
+      let live = startSlice;
+      const opts = { signal: abort.signal };
+      window.addEventListener(
+        "pointermove",
+        (m: PointerEvent) => {
+          if (m.pointerId !== pointer || !rect) return;
+          const current = live.planes.find((item) => item.id === plane.id);
+          if (!current) return;
+          if (gizmoHit.part === "arrow") {
+            const projected = projectedPlanes.find((item) => item.id === plane.id);
+            if (!projected) return;
+            const nx = projected.tip.x - projected.center.x;
+            const ny = projected.tip.y - projected.center.y;
+            const len = Math.hypot(nx, ny) || 1;
+            const along = ((m.clientX - e.clientX) * nx + (m.clientY - e.clientY) * ny) / len;
+            const umPerPx = (winX[1] - winX[0]) / Math.max(rect.width, 1);
+            live = mapPlane(live, plane.id, (item) => pushPlane({ ...item, d: plane.d }, along * umPerPx));
+          } else if (gizmoHit.part === "ring" || gizmoHit.part === "disc") {
+            const dx = m.clientX - e.clientX;
+            const dy = m.clientY - e.clientY;
+            const axis: [number, number, number] = Math.abs(dx) > Math.abs(dy) ? [0, 1, 0] : [1, 0, 0];
+            const angle = ((Math.abs(dx) > Math.abs(dy) ? dx : dy) / Math.max(rect.width, 1)) * Math.PI;
+            live = mapPlane(live, plane.id, () => tiltPlane(plane, axis, angle, live.snapAxes));
+          }
+          onSlice(live);
+        },
+        opts,
+      );
+      const release = (u: PointerEvent) => {
+        if (u.pointerId === pointer) abort.abort();
+      };
+      window.addEventListener("pointerup", release, opts);
+      window.addEventListener("pointercancel", release, opts);
       return;
     }
     const hit = e.button === 0 ? pointerAt(e.clientX, e.clientY) : null;
@@ -1645,6 +1876,18 @@ export function VolumeCube({
       data-level={shown?.level.index ?? -1}
       data-refining={String(refining)}
       data-settled={String(cubeSettled)}
+      data-budget={String(budget)}
+      data-frame={showFrame ? "on" : "off"}
+      data-vignette={vignette ? "on" : "off"}
+      data-tilt={tiltInPlace ? tilt.phase : "open"}
+      data-slice-count={String(slice.planes.filter((plane) => plane.visible).length)}
+      data-slice-mode={slice.mode}
+      data-slice-snap={String(slice.snapAxes)}
+      data-plane-normals={slice.planes.map((plane) => plane.n.map((v) => v.toFixed(3)).join(",")).join(";")}
+      data-align-dx={tilt.align.dx.toFixed(2)}
+      data-align-dy={tilt.align.dy.toFixed(2)}
+      data-align-dw={tilt.align.dw.toFixed(2)}
+      data-align-dh={tilt.align.dh.toFixed(2)}
       data-overlays={placedOverlays?.count ?? 0}
       data-points={showPoints ? (placedScatterPoints?.length ?? 0) : 0}
       data-zoom={viewState ? viewState.zoom.toFixed(2) : ""}
@@ -1671,7 +1914,7 @@ export function VolumeCube({
     >
       {layerProps && displayViewStates ? (
         <VolumeCubeDeck
-          deckKey={`channels:${activeImageChannels.map((c) => c.name).join("+")}:cube-render-v4${cubeDebugAccCh1 ? ":acc-ch1-debug" : ""}${multichannelCube ? `:${cubeMultichannelShaderKey}${cubeDebugDualBisect ? `:bisect-${cubeDebugDualBisect}` : ""}` : ""}`}
+          deckKey={`channels:${activeImageChannels.map((c) => c.name).join("+")}:cube-render-v5${cubeDebugAccCh1 ? ":acc-ch1-debug" : ""}${multichannelCube ? `:${cubeMultichannelShaderKey}${cubeDebugDualBisect ? `:bisect-${cubeDebugDualBisect}` : ""}` : ""}`}
           layerProps={layerProps}
           views={views}
           viewStates={displayViewStates}
@@ -1703,10 +1946,13 @@ export function VolumeCube({
         platesOn={platesOn}
         handleBox={handleBox}
         viewState={viewState}
-        aimTarget={aimTarget}
+        aimTarget={viewTarget}
         viewPixelSize={viewPixelSize}
         shownCut={shownCut}
       />
+      {projectedPlanes.length && viewState ? (
+        <PlaneGizmo planes={projectedPlanes} width={viewPixelSize.width} height={viewPixelSize.height} />
+      ) : null}
       {layerProps && viewState ? (
         <AxisLegend rotationX={viewState.rotationX} rotationOrbit={viewState.rotationOrbit} />
       ) : null}

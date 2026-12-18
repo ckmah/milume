@@ -17,7 +17,7 @@ import { SimpleMeshLayer } from "@deck.gl/mesh-layers";
 import { Matrix4 } from "@math.gl/core";
 
 import { type CellColoring, buildCellLut } from "./cell-lut-extension";
-import { type ClipBox, cellMeshClipModule } from "./cell-mesh-clip";
+import { type ClipBox, type ClipShade, OPEN_SHADE, cellMeshClipModule } from "./cell-mesh-clip";
 import { vivTag } from "./overlay-layers";
 
 export type CellMeshData = {
@@ -141,6 +141,8 @@ export type PlacedCellMesh = {
   modelMatrix: Matrix4;
   /** The cut in window-relative µm; the shader keeps what lies inside. */
   clip: ClipBox;
+  /** Vignette and oblique planes. Omitted: no fade and no extra planes. */
+  shade?: ClipShade;
   opacity: number;
   look: MeshLook;
 };
@@ -180,11 +182,11 @@ void main(void) {
   float rim = (1.0 - ndv) * (1.0 - ndv);
   fragDepth = vec4(packDepth(gl_FragCoord.z), 1.0);
   if (back) {
-    fragColor = vec4(color.rgb, color.a * mix(cellMeshClip.backMin, layer.opacity, rim));
+    fragColor = vec4(color.rgb, color.a * mix(cellMeshClip.backMin, layer.opacity, rim) * cellMeshVignette(vMeshUm));
     return;
   }
   vec3 lightColor = lighting_getLightColor(color.rgb, cameraPosition, position_commonspace.xyz, normal);
-  fragColor = vec4(lightColor, color.a * mix(cellMeshClip.frontMin, layer.opacity, rim));
+  fragColor = vec4(lightColor, color.a * mix(cellMeshClip.frontMin, layer.opacity, rim) * cellMeshVignette(vMeshUm));
 }
 `;
 
@@ -277,8 +279,9 @@ class CellMeshLayer extends SimpleMeshLayer {
 
   draw(opts: Parameters<SimpleMeshLayer["draw"]>[0]) {
     const model = (this.state as { model?: { shaderInputs: { setProps(p: Record<string, unknown>): void } } }).model;
-    const { clip, fresnelMin, modelMatrix, opacity, target } = this.props as unknown as {
+    const { clip, shade, fresnelMin, modelMatrix, opacity, target } = this.props as unknown as {
       clip: ClipBox;
+      shade?: ClipShade;
       fresnelMin: number;
       modelMatrix: Matrix4;
       opacity: number;
@@ -288,6 +291,7 @@ class CellMeshLayer extends SimpleMeshLayer {
     const device = this.context.device as unknown as GlDevice;
     target.ensure(device);
     const front = fresnelMin > 0 ? Math.min(fresnelMin, opacity) : opacity;
+    const fade = shade ?? OPEN_SHADE;
     const uniforms = {
       lo: clip.lo,
       hi: clip.hi,
@@ -295,6 +299,23 @@ class CellMeshLayer extends SimpleMeshLayer {
       flipFacing: modelMatrix.determinant() < 0 ? 1 : 0,
       frontMin: front,
       backMin: (front + opacity) / 2,
+      vigBand: fade.vigBand,
+      hardX0: fade.hard[0],
+      hardX1: fade.hard[1],
+      hardY0: fade.hard[2],
+      hardY1: fade.hard[3],
+      hardZ0: fade.hard[4],
+      hardZ1: fade.hard[5],
+      planeCount: fade.planeCount,
+      clipMode: fade.clipMode,
+      vigLo: fade.vigLo,
+      vigHi: fade.vigHi,
+      plane0: fade.planes[0] ?? [0, 0, 0, 0],
+      plane1: fade.planes[1] ?? [0, 0, 0, 0],
+      plane2: fade.planes[2] ?? [0, 0, 0, 0],
+      plane3: fade.planes[3] ?? [0, 0, 0, 0],
+      plane4: fade.planes[4] ?? [0, 0, 0, 0],
+      plane5: fade.planes[5] ?? [0, 0, 0, 0],
     };
     // The view's viewport, so a mesh lands on the pixel the ray of that pixel reads.
     const viewport = Array.from(device.gl.getParameter(device.gl.VIEWPORT) as Int32Array);
@@ -364,6 +385,7 @@ export function cellMeshLayers(placed: PlacedCellMesh | null | undefined, target
       getColor: MESH_WHITE,
       modelMatrix: placed.modelMatrix,
       clip: placed.clip,
+      shade: placed.shade,
       fresnelMin: placed.look.fresnelMin,
       target,
       coordinateSystem: COORDINATE_SYSTEM.CARTESIAN,
