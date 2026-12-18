@@ -49,6 +49,10 @@
 - `inspect_cy`: Inspect window centre y in spatial units, or None before placement; set it to move the window and the open cube.
 - `inspect_size_um`: Inspect window side length in µm.
 - `inspect_open`: Whether the Inspect cube is open; True opens it at inspect_cx/cy, or at the volume centre when no window is placed; False closes it and exits Inspect. ValueError without a 3D image.
+- `state`: JSON view of camera, cells, image, z, tab, and inspect. Partial dicts merge; a dict with every top-level key replaces. color stays on w.color. Bad keys or ranges raise StateError and leave the widget unchanged.
+- `save_state`: Write w.state as JSON and return the path.
+- `load_state`: Read a JSON state file into w.state and return the live dict.
+- `snapshot`: Headless PNG of the widget render, including the Inspect cube. Optional path writes the file. Does not keep a temporary state.
 - `volume`: The 3D image behind the Inspect cube (image path, cell polygons path and size, voxel size, origin, contrast); {} without one. Read it, don't set it.
 - `volume_cut`: Cube cut box [x0, x1, y0, y1, z0, z1] in µm; the browser writes it on slider release, assign it to cut from Python.
 - `active_category`: Deprecated: derived from color; removed in 3.0.

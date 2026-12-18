@@ -22,6 +22,7 @@ Main notebook entry point for interactive landmarks. Constructs
 - **table, image, shapes** — SpatialData-only overrides for the inferred table, multiscale image, and the shapes element of per-slice cell polygons (`cell_id` and `Z_um` columns) the Inspect cube meshes. `False` leaves one out.
 - **channels** — SpatialData-only channel names to show on open (e.g. `["DAPI"]`). Unknown names raise `ValueError` listing the available names. For 3D images only one channel is allowed in this version.
 - **contrast_limits** — SpatialData-only image contrast `(min, max)` for the Inspect cube. Defaults to the coarsest pyramid level's 1st percentile and max.
+- **state** — Optional opening `w.state` dict. Partial dicts merge onto the defaults.
 
 #### Notes
 
@@ -74,6 +75,7 @@ w = milume.peek(sdata)  # table, image, cell polygons inferred
 - **table, image, shapes** — SpatialData-only overrides for the inferred table, multiscale image, and the shapes element of per-slice cell polygons (`cell_id` and `Z_um` columns) the Inspect cube meshes. `False` leaves one out.
 - **channels** — SpatialData-only channel names to show on open (e.g. `["DAPI"]`). Unknown names raise `ValueError` listing the available names. For 3D images only one channel is allowed in this version.
 - **contrast_limits** — SpatialData-only image contrast `(min, max)` for the Inspect cube. Defaults to the coarsest pyramid level's 1st percentile and max.
+- **state** — Optional opening `w.state` dict. Partial dicts merge onto the defaults.
 
 #### Notes
 
@@ -120,6 +122,7 @@ Public traitlets from the registry (`milume.landmarks._PUBLIC_TRAITS`). Other sy
 | `inspect_cy` | float | `None` | Inspect window centre y in spatial units, or None before placement; set it to move the window and the open cube. |
 | `inspect_size_um` | float | `300.0` | Inspect window side length in µm. |
 | `inspect_open` | bool | `False` | Whether the Inspect cube is open; True opens it at inspect_cx/cy, or at the volume centre when no window is placed; False closes it and exits Inspect. ValueError without a 3D image. |
+| `state` | dict | — | JSON view of camera, cells, image, z, tab, and inspect. Partial dicts merge; a dict with every top-level key replaces. color stays on w.color. Bad keys or ranges raise StateError and leave the widget unchanged. |
 | `volume` | dict | — | The 3D image behind the Inspect cube (image path, cell polygons path and size, voxel size, origin, contrast); {} without one. Read it, don't set it. |
 | `volume_cut` | List[Float] | `[]` | Cube cut box [x0, x1, y0, y1, z0, z1] in µm; the browser writes it on slider release, assign it to cut from Python. |
 | `active_category` | str | `""` | Deprecated: derived from color; removed in 3.0. |
@@ -206,6 +209,30 @@ def cells_in(name: str) -> 'pd.Index'
 A hidden landmark still returns its cells. Raises `KeyError` for an
 unknown name. Write a column with
 `adata.obs[key] = adata.obs_names.isin(w.cells_in(name))`.
+
+### `save_state()`
+
+```python
+def save_state(path: str | Any) -> Any
+```
+
+Write `w.state` as JSON and return the path.
+
+### `load_state()`
+
+```python
+def load_state(path: str | Any) -> dict[str, Any]
+```
+
+Read a JSON state file, assign it to `w.state`, and return the live state.
+
+### `snapshot()`
+
+```python
+def snapshot(path: str | Any | None = None, *, width: int = 960, height: int = 640, state: dict | None = None, theme: str | None = None) -> bytes
+```
+
+Render the widget headlessly and return PNG bytes. Does not keep `state`.
 
 ### `category_colors()`
 
