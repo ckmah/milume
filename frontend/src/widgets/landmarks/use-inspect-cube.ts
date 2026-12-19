@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { DEFAULT_RENDER } from "@/widgets/volume-cube/palettes";
 import type { CubeCut } from "@/widgets/volume-cube/VolumeCube";
 import { EMPTY_SLICE, type InspectTilt, type SliceState } from "@/widgets/volume-cube/slice-state";
-import { motionSkipped } from "@/widgets/volume-cube/tilt-align";
+import { motionSkipped } from "@/widgets/volume-cube/motion-skip";
 
 import {
   type CutWindow,
