@@ -1,15 +1,12 @@
 # inspect-history
 
-Hovering in Inspect shows a live coarse preview beside the window square,
-sliding with the cursor and recentring only when it nears the loaded region's
-edge. A click places the window and opens the immersive cube (on mouse
-release); **Save window** on the Inspect tab keeps it as an inspect selection.
-Saved windows are ordinary rows in the left dock's **Selections** list (there
-is no history strip in the cube since 2026-10-03): each row shows a thumbnail
-of the cube, a hover card describes it, and clicking the row restores its
-window and cut and opens the cube. Every new selection is named by what it
-holds, `<top category> · <count>`. The hover preview hides while the cube is
-open.
+Hovering in Inspect shows only the placement square. A click places the
+window and opens the immersive cube (on mouse release); **Save window** on
+the Inspect tab keeps it as an inspect selection. Saved windows are ordinary
+rows in the left dock's **Selections** list (there is no history strip in the
+cube since 2026-10-03): each row shows a thumbnail of the cube, a hover card
+describes it, and clicking the row restores its window and cut and opens the
+cube. Every new selection is named by what it holds, `<top category> · <count>`.
 
 **Spec:** `frontend/e2e/landmarks/landmarks-volume.spec.ts` — `"Landmarks inspect cube"` describe block
 (`E2E_HARNESS=landmarks-volume`, run via `npm run test:e2e:landmarks`)
@@ -17,13 +14,6 @@ open.
 **Design:** [`docs/specs/2026-09-26-inspect-preview-dock-design.md`](../../../docs/specs/2026-09-26-inspect-preview-dock-design.md) · [`docs/specs/2026-10-02-inspect-immersive-cube-design.md`](../../../docs/specs/2026-10-02-inspect-immersive-cube-design.md) · [`docs/specs/2026-10-03-inspect-rework-design.md`](../../../docs/specs/2026-10-03-inspect-rework-design.md) · [ADR 0006](../../../docs/adr/0006-landmarks-hosts-volume-cube.md)
 
 ## Sub-features
-
-### Hover preview
-
-- A frameless preview float (`data-testid="inspect-preview"`: no panel background, border or shadow; the cube's view is transparent, `VolumeCube background={false}`, keeping its wireframe) follows the cursor beside the hover square (offset by half the square's `sizePx`, from the `hover` event, plus a gap; to the right, else to the left when that side has room; never over the square). When neither side has room (the product's 300 µm square is wider than the canvas at the fitted zoom) it pins inside the widget in the corner farthest from the cursor, clear of the top pill and peek tabs; if that corner still covers the cursor (a small widget) it takes the next corner that does not, inset and then flush with the widget's edges; always inside the widget. It renders the coarse level top-down (`imageMode="mip"`, `labelMode="additive"`, as before the per-layer projection) for a region 3× the square's side; it pans (`data-pan`) without a new fetch while inside the loaded region, and hides when the pointer leaves the volume's extent or the canvas
-- The float is hidden while the immersive cube is open; it sits under the top pill (22) and appears again on the next hover once the cube is closed
-- Once created the float stays mounted (hidden) outside Inspect, so its cube and WebGL context are reused on the next hover; leaving Inspect still clears the preview's queued prefetches
-- Moving past half the square's side from the region's edge recentres the preview at a new region led by the cursor's recent velocity; the old region keeps rendering, square clamped, until the new one swaps in
 
 ### Saved windows as Selections rows
 
@@ -37,9 +27,9 @@ open.
 
 ## How to get to it (user POV)
 
-Press **I** to arm Inspect and move the cursor over the tissue: a small
-preview float shows a coarse view of what a click there would open. Click to
-place it (or press, drag and release) — the cube opens over the map. **Save
+Press **I** to arm Inspect and move the cursor over the tissue: the
+placement square follows. Click to place it (or press, drag and release).
+The cube opens over the map. **Save
 window** on the top pill keeps it: open the left panel from its peek tab and
 the window is a Selections row named after its main cell type and size, with a
 thumbnail. Hover the row for its cell count, window and category mix; click it
@@ -51,9 +41,7 @@ to jump the cube back to that window and cut.
 await page.getByRole("radio", { name: "Inspect", exact: true }).click();
 const box = await canvasBox(page);
 await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
-const preview = page.getByTestId("inspect-preview");
-await expect(preview).toBeVisible();
-await expect(preview.locator(".volume-cube__view")).not.toHaveAttribute("data-level", "-1");
+await expect(page.getByTestId("inspect-preview")).toHaveCount(0);
 
 await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5); // opens on release
 await page.getByTestId("context-inspect-toolbar").getByRole("button", { name: "Save window" }).click();
@@ -69,8 +57,7 @@ await row.click(); // restores the window and cut, opens the cube
 
 Helpers: `bootLandmarksVolumeHarness`, `canvasBox`, `getModel`, `setModel`
 (all in `frontend/e2e/helpers.ts`); the spec's `openSelectionsDock`,
-`selectionRow`, `save`. Selectors: `getByTestId("inspect-preview")`,
-`getByTestId("selection-row" | "selection-thumb" | "selection-card" | "selection-card-bar")`.
+`selectionRow`, `save`. Selectors: `getByTestId("selection-row" | "selection-thumb" | "selection-card" | "selection-card-bar")`.
 
 Model keys: `selections` (`type: "inspect"` entries with `window`),
 `selected_kind`, `selected_index`, `active_category`, `inspect_cx`,
@@ -89,18 +76,12 @@ Model keys: `selections` (`type: "inspect"` entries with `window`),
 - Functional: `"a row gets its thumbnail when Save lands after the cube has settled"` — the cube settles (fine level, no pan, 1.5 s idle), Save adds a row with a thumbnail from the live-window snapshot.
 - Functional: `"a row's snapshot follows its entry: a reused id re-snapshots"` (`?window=100`, `active_category` cleared so the entry is `inspect 1`) — after a delete, a new save elsewhere reuses the id and the thumbnail's `src` changes.
 - Functional (default harness, `landmarks-tools.spec.ts`): `"point buffer promotes contained points to a selection"` — the promoted selection's id ends in ` · <point_indices.length>`.
-- Functional: `"hover shows a live coarse preview that slides without refetching"` — moving within the loaded region changes `data-pan` but fires no `/s\d+/c/` chunk requests, and the cube stays closed.
-- Functional: `"moving far recentres the preview region; leaving the map hides it"` — crossing the region's edge changes `data-region`; moving off-canvas hides the float.
-- Functional: `"the preview float sits beside the hover square, inside the widget, under the tools"` — at mid-canvas and near the right edge (flipped) the float's box never intersects the `sizePx` square around the cursor and stays inside the widget; its stacking is below `.landmarks__chrome-tools`; opening the cube hides the float.
-- Functional: `"at the product window the preview float stays inside the widget, clear of the cursor"` — at the default 300 µm window, at the centre and near each corner the float is inside the widget and never under the cursor.
-- Functional: `"in a small widget the pinned preview float still clears the cursor"` — at 560 px wide and the minimum 400 px height the float stays inside the widget and off the cursor.
-- Functional: `"the preview is frameless: no panel chrome, a transparent cube"` — transparent background, no shadow or border; its `.volume-cube__view` background is transparent.
-- Functional: `"leaving Inspect hides the preview but keeps its cube for the next hover"` — after leaving and re-entering Inspect, the same `.volume-cube__view` element renders the next hover.
+- Functional: `"armed Inspect shows the placement square and no hover preview"` — moving over the tissue leaves `inspect-preview` absent; a click still opens the cube.
 
 ## Gotchas
 
-- Small toy pyramids can make every level fit the default voxel budgets; override with `?budgets=<preview>,<dock>` (goto `/?budgets=20000,300000&window=100`) to force a level split; `window=100` keeps the square smaller than the 256 µm toy volume and the canvas — see `"the dock shows the coarse level first, then refines"` (inspect-cube.md) and the two preview tests above.
-- The preview float has its own `.volume-cube__view` (`getByTestId("inspect-preview").locator(".volume-cube__view")`), separate from the cube's inside `getByRole("dialog", { name: "Cube" })` — scope selectors to the one under test.
+- Small toy pyramids can make every level fit the default voxel budgets; override with `?budgets=<preview>,<dock>` (goto `/?budgets=20000,300000&window=100`) to force a level split; `window=100` keeps the square smaller than the 256 µm toy volume and the canvas — see `"the dock shows the coarse level first, then refines"` (inspect-cube.md).
+- Scope cube selectors to `getByRole("dialog", { name: "Cube" })`.
 - Rows stay in the DOM while Inspect collapses the dock (it is `inert`, so not hoverable or clickable): reading a thumbnail's `src` works, hovering or clicking needs `openSelectionsDock` first.
 - Names depend on `active_category` at creation: a test that needs a predictable `inspect <n>` clears it (`setModel(page, { active_category: "" })`). Two saves of different windows rarely share a categorical name, so id-reuse tests need the fallback.
 - The hover card is portalled to the widget root, not inside the row: locate it with `page.getByTestId("selection-card")`.

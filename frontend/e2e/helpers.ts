@@ -56,6 +56,7 @@ export async function setModel(page: Page, patch: Record<string, unknown>) {
 function zeroWebAnimations() {
   const w = window as any;
   w.__milumeSkipMotion = true;
+  delete w.__milumeHoldTilt;
   if (typeof w.__milumeApplySkipMotion === "function") w.__milumeApplySkipMotion();
   if (w.__motionOff) return;
   w.__motionOff = true;

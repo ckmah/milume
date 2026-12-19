@@ -81,6 +81,14 @@ export function VolumeCubeCutChrome({
   }));
 
   useEffect(() => {
+    if (platesOn) return;
+    setHoverFace("");
+    setNearFace("");
+    setCutDragging(false);
+    cutDraggingRef.current = false;
+  }, [platesOn]);
+
+  useEffect(() => {
     const node = hostRef.current;
     if (!node || !platesOn) return;
     const onMove = (e: PointerEvent) => {

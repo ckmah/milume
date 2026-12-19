@@ -4,11 +4,8 @@ import { motionSkipped } from "./motion-skip";
 import type { InspectTilt } from "./slice-state";
 import {
   TILT_MS,
-  TILT_ORBIT,
-  TILT_PITCH,
   type AlignError,
   type CameraPose,
-  aimOf,
   alignTopCamera,
   lerpPose,
   mapSquareInView,
@@ -26,8 +23,12 @@ export type MapAlign = {
 
 const NO_ERROR: AlignError = { dx: 0, dy: 0, dw: 0, dh: 0 };
 
+function shiftZoom(pose: CameraPose, dz: number): CameraPose {
+  return { ...pose, zoom: pose.zoom + dz };
+}
+
 /**
- * Opening camera: top-down on the placed square, then pitch to {@link TILT_PITCH}.
+ * Opening camera: top-down on the placed square, then one curve into the settled Iso pose.
  * Reduced motion (and the e2e motion skip) jumps to the end pose.
  * `data-align-*` is always the start-frame error, in CSS px.
  */
@@ -37,6 +38,8 @@ export function useInspectTilt({
   size,
   view,
   map,
+  endPose,
+  levelFx,
   onPhase,
   onClosed,
 }: {
@@ -45,6 +48,8 @@ export function useInspectTilt({
   size: [number, number, number] | null;
   view: { width: number; height: number };
   map: MapAlign | null;
+  endPose: CameraPose | null;
+  levelFx: number;
   onPhase?: (phase: InspectTilt) => void;
   onClosed?: () => void;
 }): {
@@ -59,6 +64,7 @@ export function useInspectTilt({
   const started = useRef(false);
   const rafRef = useRef(0);
   const timerRef = useRef(0);
+  const framedFxRef = useRef(0);
   const [layoutTick, setLayoutTick] = useState(0);
   useEffect(
     () => () => {
@@ -79,7 +85,20 @@ export function useInspectTilt({
   onClosedRef.current = onClosed;
 
   useEffect(() => {
-    if (!enabled || !size || !map || view.width < 8 || view.height < 8) return;
+    if (!enabled || !levelFx) return;
+    const prevFx = framedFxRef.current;
+    framedFxRef.current = levelFx;
+    if (!prevFx || prevFx === levelFx) return;
+    const dz = Math.log2(levelFx / prevFx);
+    const pair = ends.current;
+    if (pair) {
+      ends.current = { start: shiftZoom(pair.start, dz), end: shiftZoom(pair.end, dz) };
+    }
+    setPose((prev) => (prev ? shiftZoom(prev, dz) : prev));
+  }, [enabled, levelFx]);
+
+  useEffect(() => {
+    if (!enabled || !size || !map || !endPose || view.width < 8 || view.height < 8) return;
     if (started.current) return;
     const cube = document.querySelector(".landmarks__cube-immersive")?.getBoundingClientRect();
     const canvas = document.querySelector("canvas.landmarks__webgl")?.getBoundingClientRect();
@@ -91,10 +110,10 @@ export function useInspectTilt({
     const square = mapSquareInView(cube, canvas, map);
     const aligned = alignTopCamera(size, square, view);
     const end: CameraPose = {
-      rotationX: TILT_PITCH,
-      rotationOrbit: TILT_ORBIT,
-      zoom: aligned.pose.zoom,
-      target: aimOf(size),
+      rotationX: endPose.rotationX,
+      rotationOrbit: endPose.rotationOrbit,
+      zoom: endPose.zoom,
+      target: [endPose.target[0], endPose.target[1], endPose.target[2]],
     };
     ends.current = { start: aligned.pose, end };
     started.current = true;
@@ -119,7 +138,7 @@ export function useInspectTilt({
     const finish = () => {
       cancelAnimationFrame(rafRef.current);
       window.clearTimeout(timerRef.current);
-      setPose(end);
+      setPose(ends.current?.end ?? end);
       setPhase("open");
       onPhaseRef.current?.("open");
     };
@@ -129,13 +148,13 @@ export function useInspectTilt({
         finish();
         return;
       }
-      setPose(lerpPose(aligned.pose, end, t));
+      const pair = ends.current;
+      setPose(lerpPose(pair?.start ?? aligned.pose, pair?.end ?? end, t));
       rafRef.current = requestAnimationFrame(step);
     };
     rafRef.current = requestAnimationFrame(step);
-    // A slow raymarch can starve animation frames. The tilt still ends on time.
     timerRef.current = window.setTimeout(finish, TILT_MS);
-  }, [enabled, size, map, view.width, view.height, layoutTick]);
+  }, [enabled, size, map, endPose, view.width, view.height, layoutTick]);
 
   useEffect(() => {
     if (!enabled || !closing) return;
@@ -155,7 +174,7 @@ export function useInspectTilt({
     const finish = () => {
       cancelAnimationFrame(raf);
       window.clearTimeout(timer);
-      setPose(pair.start);
+      setPose(ends.current?.start ?? pair.start);
       setPhase("closed");
       onPhaseRef.current?.("closed");
       onClosedRef.current?.();
@@ -166,7 +185,7 @@ export function useInspectTilt({
         finish();
         return;
       }
-      setPose(lerpPose(from, pair.start, t));
+      setPose(lerpPose(from, ends.current?.start ?? pair.start, t));
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);

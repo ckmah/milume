@@ -5,8 +5,6 @@ import { Deck } from "@deck.gl/core";
 import { VivViewer } from "@hms-dbmi/viv";
 import { loadVolumePyramid } from "./load-volume-pyramid";
 
-import { ChromeLoadIndicator } from "@/widgets/landmarks/chrome/load-indicator";
-
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -67,7 +65,7 @@ import {
   type SliceState,
 } from "./slice-state";
 import { PlaneGizmo, hitPlane, planeAnchor, projectPlanes, type ProjectedPlane } from "./plane-gizmo";
-import { tiltHold } from "./tilt-align";
+import { TILT_PITCH, tiltHold, type CameraPose } from "./tilt-align";
 import { useInspectTilt, type MapAlign } from "./use-inspect-tilt";
 import type { CubeClipUniforms } from "./cell-lut-extension";
 import { type CellPolygons, cellMeshBuilder } from "./cell-mesh-source";
@@ -240,8 +238,6 @@ export type VolumeCubeProps = {
   zStackFraction?: readonly [number, number];
   /** When true (default), shrink z to planes with image signal above contrast min. */
   tightenZToSignal?: boolean;
-  /** `data-testid` on the load / error overlay (immersive vs preview differ). */
-  loadStatusTestId?: string;
   /** Inspect: tilt from the placed square. Preview leaves this off. */
   tiltInPlace?: boolean;
   /** Default true. False hides the wireframe, coloured axes, and tick labels. */
@@ -269,7 +265,7 @@ type ViewState = {
   maxRotationX: number;
 };
 
-const ISO_PITCH = 35;
+const ISO_PITCH = TILT_PITCH;
 /** Camera tilt runs from 45° below level (looking slightly up) to straight down (90°). */
 const MIN_PITCH = -45;
 const MAX_PITCH = 90;
@@ -451,7 +447,6 @@ export function VolumeCube({
   onCutCommit,
   zStackFraction,
   tightenZToSignal = true,
-  loadStatusTestId = "cube-load-panel",
   tiltInPlace = false,
   showFrame = true,
   vignette = false,
@@ -900,32 +895,35 @@ export function VolumeCube({
   const framing = useLatest({ fits, box });
   const tiltOpened = useRef(false);
   const tiltCancel = useRef(false);
+  const tiltRan = useRef(false);
+  const tiltPhaseRef = useRef<InspectTilt>(tiltInPlace ? "entering" : "open");
   const presetSeen = useRef<ViewPreset | null | undefined>(undefined);
   if (tiltInPlace) {
     if (presetSeen.current === undefined) presetSeen.current = preset;
     else {
-      if (preset != null && preset !== presetSeen.current) tiltCancel.current = true;
+      const landedIso = tiltRan.current && preset === "iso";
+      if (preset != null && preset !== presetSeen.current && !landedIso) tiltCancel.current = true;
       presetSeen.current = preset;
     }
   }
   // Top, Iso, and Side are explicit cameras. Default open (preset null) tilts.
   const tiltActive =
     tiltInPlace && preset !== "top" && preset !== "iso" && preset !== "side" && !tiltCancel.current;
+  if (tiltActive) tiltRan.current = true;
+  const tiltLive = tiltInPlace && !tiltCancel.current && (tiltActive || tiltRan.current);
 
   // The first view is the preset asked for by then, else the home view: a
   // preset chosen while the window loads (no camera yet) is kept, not replaced.
   const presetRef = useLatest(preset);
   useEffect(() => {
-    if (tiltActive) return;
+    if (tiltLive) return;
     if (!fits || viewState) return;
     const want = presetRef.current ?? home;
     const view = viewPixelSize.width > 1 ? viewPixelSize : box;
     const first = homeView(home, fits, view);
     if (want === home) setViewState(first);
     else setViewState(reframeOnPreset ? homeView(want, fits, view) : { ...first, ...PRESETS[want] });
-  }, [fits, viewState, box, viewPixelSize, home, reframeOnPreset, presetRef, tiltActive]);
-  // A fixed camera (no controller) always frames the window: it follows the
-  // window's size and the view's (a preview mounted hidden is measured later).
+  }, [fits, viewState, box, viewPixelSize, home, reframeOnPreset, presetRef, tiltLive]);
   useEffect(() => {
     if (!interactive && fits) {
       const view = viewPixelSize.width > 1 ? viewPixelSize : box;
@@ -951,6 +949,7 @@ export function VolumeCube({
     setViewState((prevState) => {
       if (!prevState) return tiltInPlace ? prevState : base;
       if (tiltInPlace) {
+        if (tiltPhaseRef.current !== "open") return prevState;
         if (prevSize.width > 0 && prevSize.height > 0) {
           const ratio = Math.min(
             viewPixelSize.width / prevSize.width,
@@ -1005,11 +1004,12 @@ export function VolumeCube({
     const prevFx = framedFxRef.current;
     framedFxRef.current = levelFx;
     if (!prevFx || prevFx === levelFx) return;
+    if (tiltInPlace && tiltPhaseRef.current !== "open") return;
     const dz = Math.log2(levelFx / prevFx);
     setViewState((prev) =>
       prev ? { ...prev, zoom: prev.zoom + dz, minZoom: prev.minZoom + dz, maxZoom: prev.maxZoom + dz } : prev,
     );
-  }, [levelFx]);
+  }, [levelFx, tiltInPlace]);
 
   const displayViewStates = useMemo(() => {
     if (!viewState) return undefined;
@@ -1032,7 +1032,6 @@ export function VolumeCube({
   // that preset's home view. A camera already at the preset is left alone, so
   // echoing onPreset back (or orbiting to within a preset's tolerance) never
   // snaps the camera. With no camera yet, the first view takes the preset.
-  const tiltPhaseRef = useRef<InspectTilt>(tiltInPlace ? "entering" : "open");
   useEffect(() => {
     if (!preset) return;
     if (tiltInPlace && tiltPhaseRef.current !== "open" && !tiltCancel.current) return;
@@ -1183,12 +1182,26 @@ export function VolumeCube({
       cubeFrame.size[2],
     ];
   }, [cubeFrame, levelVoxel, winX[0], winX[1], winY[0], winY[1], ry]);
+  const isoEnd = useMemo((): CameraPose | null => {
+    if (!fits) return null;
+    const view = viewPixelSize.width > 1 ? viewPixelSize : box;
+    if (view.width < 8 || view.height < 8) return null;
+    const iso = homeView("iso", fits, view);
+    return {
+      rotationX: TILT_PITCH,
+      rotationOrbit: 45,
+      zoom: iso.zoom,
+      target: [aimTarget[0]!, aimTarget[1]!, aimTarget[2]!],
+    };
+  }, [fits, viewPixelSize, box, aimTarget]);
   const tilt = useInspectTilt({
-    enabled: tiltActive,
+    enabled: tiltLive,
     closing,
     size: alignSize,
     view: viewPixelSize,
     map: mapAlign,
+    endPose: isoEnd,
+    levelFx,
     onPhase: (phase) => {
       tiltPhaseRef.current = phase;
       onTiltPhase?.(phase);
@@ -1196,14 +1209,21 @@ export function VolumeCube({
     onClosed: onTiltClosed,
   });
   tiltPhaseRef.current = tilt.phase;
+  const cameraRef = useLatest(camera);
   useEffect(() => {
-    if (!tiltActive || !tilt.pose || !fits) return;
+    if (!tiltLive || !tilt.pose || !fits) return;
     if (tilt.phase === "open" && tiltOpened.current) return;
-    if (tilt.phase === "open") tiltOpened.current = true;
+    if (tilt.phase === "open") {
+      tiltOpened.current = true;
+      const saved = cameraRef.current;
+      if (saved) {
+        appliedCameraKey.current = `${saved.rotation_x},${saved.rotation_orbit},${saved.zoom},${saved.target.join(",")}`;
+      }
+    }
     const view = viewPixelSize.width > 1 ? viewPixelSize : box;
     const base = homeView(home, fits, view);
     const pose = tilt.pose;
-    setLookTarget(pose.target);
+    setLookTarget(tilt.phase === "open" ? null : pose.target);
     userCameraAdjustedRef.current = true;
     setViewState((prev) => ({
       ...(prev ?? base),
@@ -1211,8 +1231,10 @@ export function VolumeCube({
       rotationOrbit: pose.rotationOrbit,
       zoom: pose.zoom,
       target: pose.target,
+      minZoom: (prev ?? base).minZoom,
+      maxZoom: (prev ?? base).maxZoom,
     }));
-  }, [tiltActive, tilt.pose, tilt.phase, fits, viewPixelSize, box, home]);
+  }, [tiltLive, tilt.pose, tilt.phase, fits, viewPixelSize, box, home, cameraRef]);
 
   const hardShader = hardBoundaryFlags(shownCut, winX, winY, stackZ);
   const hardData = hardBoundaryData(shownCut, winX, winY, stackZ);
@@ -1498,10 +1520,6 @@ export function VolumeCube({
   // other failure (no coarse step) is the canvas status, as before.
   const refineFailed = Boolean(imageError && shownIsCoarse);
   const refineError = refineFailed ? `Could not refine: ${imageError}` : "";
-  // Settled: the target level is shown, at the window asked for right now. A
-  // moved window is stale until its fetch lands, whether the debounced target
-  // has caught up or not, and a pan along a clamped edge can change the box
-  // without shifting it. The preview's region is never the window: its level decides.
   const settled = Boolean(
     shown && target && shown.level.index === target.level.index && (regionScale > 0 || sameBox(shown.box, liveBox)),
   );
@@ -1646,6 +1664,9 @@ export function VolumeCube({
     Boolean(onPan) && e.button === 0 && (panMode || e.shiftKey);
 
   const handleBox = cubeFrame ? cutBoxPre(shownCut, winX, winY, stackZ, cubeFrame.size, cutZMap, cutZFrac) : null;
+  const [hoverPlaneId, setHoverPlaneId] = useState<string | null>(null);
+  const [dragPlaneId, setDragPlaneId] = useState<string | null>(null);
+  const activePlaneId = dragPlaneId ?? hoverPlaneId;
   const projectedPlanes: ProjectedPlane[] =
     cubeFrame && viewState
       ? projectPlanes(
@@ -1655,6 +1676,7 @@ export function VolumeCube({
           viewState,
           viewTarget as [number, number, number],
           viewPixelSize,
+          activePlaneId,
         )
       : [];
   const gizmoAt = (clientX: number, clientY: number) => {
@@ -1674,12 +1696,13 @@ export function VolumeCube({
     winY,
     stackZ,
     interactive,
+    sliceActive: slice.planes.some((plane) => plane.visible),
   });
   const cutChromeRef = useRef<VolumeCubeCutChromeHandle>(null);
   const pointerAt = useCallback((clientX: number, clientY: number) => {
     const h = handlesRef.current;
     const node = hostRef.current;
-    if (!h.onCutLive || !h.interactive || !h.viewState || !h.handleBox || !node) {
+    if (!h.onCutLive || !h.interactive || !h.viewState || !h.handleBox || !node || h.sliceActive) {
       return { face: null as CutFace | null, near: null as CutFace | null, dragDir: null };
     }
     const rect = node.getBoundingClientRect();
@@ -1736,15 +1759,19 @@ export function VolumeCube({
       const startSlice = slice;
       const plane = startSlice.planes.find((item) => item.id === gizmoHit.id);
       if (!plane) return;
-      if (gizmoHit.part === "ring" && plane.id !== startSlice.selectedId) {
+      if (gizmoHit.part === "outline" && plane.id !== startSlice.selectedId) {
         onSlice({ ...startSlice, selectedId: plane.id });
+        setHoverPlaneId(plane.id);
         return;
       }
+      setHoverPlaneId(plane.id);
+      setDragPlaneId(plane.id);
       const abort = new AbortController();
       const pointer = e.pointerId;
       const node = hostRef.current;
       const rect = node?.getBoundingClientRect();
-      let live = startSlice;
+      let live = startSlice.selectedId === plane.id ? startSlice : { ...startSlice, selectedId: plane.id };
+      if (live !== startSlice) onSlice(live);
       const opts = { signal: abort.signal };
       window.addEventListener(
         "pointermove",
@@ -1752,16 +1779,31 @@ export function VolumeCube({
           if (m.pointerId !== pointer || !rect) return;
           const current = live.planes.find((item) => item.id === plane.id);
           if (!current) return;
-          if (gizmoHit.part === "arrow") {
+          if (gizmoHit.part === "body" || gizmoHit.part === "outline") {
             const projected = projectedPlanes.find((item) => item.id === plane.id);
-            if (!projected) return;
-            const nx = projected.tip.x - projected.center.x;
-            const ny = projected.tip.y - projected.center.y;
+            if (!projected || !viewState) return;
+            const tipUm: [number, number, number] = [
+              plane.n[0] * plane.d + plane.n[0] * 18,
+              plane.n[1] * plane.d + plane.n[1] * 18,
+              plane.n[2] * plane.d + plane.n[2] * 18,
+            ];
+            const tip = projectPreModelToViewPixel(
+              [
+                ((tipUm[0] - winX[0]) / (winX[1] - winX[0] || 1)) * (cubeFrame?.size[0] ?? 1),
+                (1 - (tipUm[1] - winY[0]) / (winY[1] - winY[0] || 1)) * (cubeFrame?.size[1] ?? 1),
+                ((tipUm[2] - stackZ[0]) / (stackZ[1] - stackZ[0] || 1)) * (cubeFrame?.size[2] ?? 1),
+              ],
+              viewState,
+              viewTarget as [number, number, number],
+              viewPixelSize,
+            );
+            const nx = tip.x - projected.center.x;
+            const ny = tip.y - projected.center.y;
             const len = Math.hypot(nx, ny) || 1;
             const along = ((m.clientX - e.clientX) * nx + (m.clientY - e.clientY) * ny) / len;
             const umPerPx = (winX[1] - winX[0]) / Math.max(rect.width, 1);
             live = mapPlane(live, plane.id, (item) => pushPlane({ ...item, d: plane.d }, along * umPerPx));
-          } else if (gizmoHit.part === "ring" || gizmoHit.part === "disc") {
+          } else if (gizmoHit.part === "edge" || gizmoHit.part === "corner") {
             const dx = m.clientX - e.clientX;
             const dy = m.clientY - e.clientY;
             const axis: [number, number, number] = Math.abs(dx) > Math.abs(dy) ? [0, 1, 0] : [1, 0, 0];
@@ -1774,7 +1816,9 @@ export function VolumeCube({
         opts,
       );
       const release = (u: PointerEvent) => {
-        if (u.pointerId === pointer) abort.abort();
+        if (u.pointerId !== pointer) return;
+        abort.abort();
+        setDragPlaneId(null);
       };
       window.addEventListener("pointerup", release, opts);
       window.addEventListener("pointercancel", release, opts);
@@ -1878,12 +1922,27 @@ export function VolumeCube({
     // Left-drag is pan, face-cut, or the orbit above. Deck must not start a second gesture.
     if (e.button === 0 && handlesRef.current.interactive) e.stopPropagation();
   };
-  const platesOn = Boolean(onCutLive && interactive && viewState && handleBox);
+  const platesOn = Boolean(
+    onCutLive && interactive && viewState && handleBox && !slice.planes.some((plane) => plane.visible),
+  );
 
   return (
     <div
       ref={hostRef}
       onPointerDownCapture={onPointerDownCapture}
+      onPointerMove={(e) => {
+        if (dragPlaneId) return;
+        if (!projectedPlanes.length) {
+          if (hoverPlaneId) setHoverPlaneId(null);
+          return;
+        }
+        const hit = gizmoAt(e.clientX, e.clientY);
+        const next = hit?.id ?? null;
+        if (next !== hoverPlaneId) setHoverPlaneId(next);
+      }}
+      onPointerLeave={() => {
+        if (!dragPlaneId) setHoverPlaneId(null);
+      }}
       onMouseDownCapture={onMouseDownCapture}
       data-pan-mode={String(panMode)}
       data-panning={String(panning)}
@@ -1962,13 +2021,13 @@ export function VolumeCube({
           />
         </div>
       ) : null}
-      {status ? (
-        <ChromeLoadIndicator
-          testId={loadStatusTestId}
-          overlay
-          phase={status.startsWith("Loading") ? "loading" : "error"}
-          message={status}
-        />
+      {status && !status.startsWith("Loading") ? (
+        <p
+          className="pointer-events-none absolute inset-x-0 top-3 z-[4] m-0 text-center text-xs text-destructive"
+          role="status"
+        >
+          {status}
+        </p>
       ) : null}
       {renderCountOverlay ? (
         <div

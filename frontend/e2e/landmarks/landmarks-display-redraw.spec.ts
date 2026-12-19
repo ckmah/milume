@@ -56,7 +56,6 @@ async function openClickedCube(page: Page) {
   expect(box).toBeTruthy();
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
   await expect(cubeWindow(page)).toBeVisible();
-  await expect(page.getByTestId("inspect-preview")).toBeAttached();
   await waitForCubeSettled(page);
 }
 

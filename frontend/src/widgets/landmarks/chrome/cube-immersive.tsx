@@ -16,7 +16,6 @@ import type { CubeSettings, CubeSettingsPatch } from "../use-cube-settings";
 import { inspectWindowOf } from "../use-inspect-cube";
 import type { LandmarksModel } from "../use-landmarks-model";
 import { type ChipSnapshot, SNAPSHOT_SETTLE_MS, snapshotOf, windowKey } from "./cube-snapshots";
-import { ChromeLoadIndicator } from "./load-indicator";
 
 // Lazy only in the dev harness: the widget build inlines dynamic imports
 // (`inlineDynamicImports`, vite.config.ts), so landmarks.mjs always carries Viv.
@@ -234,16 +233,7 @@ export const CubeImmersive = memo(function CubeImmersive({
       onMouseDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
     >
-      <Suspense
-        fallback={
-          <ChromeLoadIndicator
-            testId="cube-load-immersive"
-            overlay
-            phase="loading"
-            message="Loading cube…"
-          />
-        }
-      >
+      <Suspense fallback={null}>
         <VolumeCube
           imageUrl={volume.image_url ?? ""}
           cellPolygons={volume.cells}
@@ -297,7 +287,6 @@ export const CubeImmersive = memo(function CubeImmersive({
           onPanEnd={onPanEnd}
           onCutLive={onCutLive}
           onCutCommit={onCutCommit}
-          loadStatusTestId="cube-load-immersive"
         />
       </Suspense>
     </section>

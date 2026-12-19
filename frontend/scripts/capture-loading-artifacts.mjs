@@ -49,11 +49,11 @@ await volPage.getByRole("radio", { name: "Inspect", exact: true }).click();
 const canvas = volPage.locator("canvas.landmarks__webgl").first();
 const box = await canvas.boundingBox();
 await volPage.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
-await volPage.waitForSelector('[role="dialog"][aria-label="Cube"] [data-testid="cube-load-immersive"][data-state="loading"]', {
+await volPage.waitForSelector('[data-testid="inspect-status"][data-state="refining"]', {
   timeout: 15_000,
 });
 await volPage.screenshot({ path: path.join(out, "issue-90-inspect-loading.png") });
-await volPage.waitForSelector('[data-testid="cube-load-immersive"]', { state: "detached", timeout: 45_000 });
+await volPage.waitForSelector('[data-testid="inspect-status"][data-state="ready"]', { timeout: 45_000 });
 await volPage.waitForTimeout(800);
 
 const errPage = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
@@ -66,7 +66,7 @@ await errPage.waitForFunction(() => Boolean(window.__landmarksEngine?.getViewSta
 await errPage.getByRole("radio", { name: "Inspect", exact: true }).click();
 const errBox = await errPage.locator("canvas.landmarks__webgl").first().boundingBox();
 await errPage.mouse.click(errBox.x + errBox.width * 0.5, errBox.y + errBox.height * 0.5);
-await errPage.waitForSelector('[data-testid="cube-load-immersive"][data-state="error"]');
+await errPage.waitForSelector('[data-testid="inspect-status"][data-state="error"]');
 await errPage.screenshot({ path: path.join(out, "issue-90-inspect-error.png") });
 
 const videoPath = await volPage.video()?.path();
