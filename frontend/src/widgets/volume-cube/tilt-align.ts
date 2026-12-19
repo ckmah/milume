@@ -45,13 +45,6 @@ export function easeOutCss(t: number): number {
   return sampleY(u);
 }
 
-export function motionSkipped(): boolean {
-  if (typeof window === "undefined") return false;
-  const w = window as { __milumeSkipMotion?: boolean };
-  if (w.__milumeSkipMotion) return true;
-  return window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
-}
-
 /** Harness probe: hold the start or end pose instead of animating. */
 export function tiltHold(): "start" | "end" | null {
   if (typeof window === "undefined") return null;
@@ -156,19 +149,6 @@ export function alignTopCamera(size: Vec3, square: ScreenSquare, view: ViewSize)
       dh: foot.height - square.height,
     },
   };
-}
-
-/** End-frame target. Near a view edge, ease the window to the plot centre. */
-export function endTarget(size: Vec3, square: ScreenSquare, view: ViewSize, zoom: number): Vec3 {
-  const margin = 48;
-  const nearEdge =
-    square.cx < margin ||
-    square.cy < margin ||
-    square.cx > view.width - margin ||
-    square.cy > view.height - margin;
-  if (nearEdge) return aimOf(size);
-  const cam: Cam = { zoom, rotationX: TILT_PITCH, rotationOrbit: TILT_ORBIT };
-  return solveTarget(size, cam, square, view, aimOf(size));
 }
 
 export function lerpPose(a: CameraPose, b: CameraPose, t: number): CameraPose {

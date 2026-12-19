@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { motionSkipped } from "./motion-skip";
 import type { InspectTilt } from "./slice-state";
 import {
   TILT_MS,
@@ -7,11 +8,10 @@ import {
   TILT_PITCH,
   type AlignError,
   type CameraPose,
+  aimOf,
   alignTopCamera,
-  endTarget,
   lerpPose,
   mapSquareInView,
-  motionSkipped,
   tiltHold,
 } from "./tilt-align";
 
@@ -94,7 +94,7 @@ export function useInspectTilt({
       rotationX: TILT_PITCH,
       rotationOrbit: TILT_ORBIT,
       zoom: aligned.pose.zoom,
-      target: endTarget(size, square, view, aligned.pose.zoom),
+      target: aimOf(size),
     };
     ends.current = { start: aligned.pose, end };
     started.current = true;

@@ -373,8 +373,19 @@ function cubeChromeMask(page: Page) {
   ];
 }
 
-function meshShot(view: Locator) {
-  return view.screenshot({ mask: cubeChromeMask(view.page()) });
+async function meshShot(view: Locator) {
+  const page = view.page();
+  const map = page.locator("canvas.landmarks__webgl");
+  await map.evaluate((canvas) => {
+    canvas.style.visibility = "hidden";
+  });
+  try {
+    return await view.screenshot({ mask: cubeChromeMask(page) });
+  } finally {
+    await map.evaluate((canvas) => {
+      canvas.style.visibility = "";
+    });
+  }
 }
 
 /**
