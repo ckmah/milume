@@ -216,6 +216,14 @@ export const CubeImmersive = memo(function CubeImmersive({
   const renderCountOverlay =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("cubeRenderOverlay") === "1";
+  // The map square is the armed-Inspect affordance. Once this view is mounted
+  // the region is the cube, so the square has to leave even if the engine flag
+  // raced the open.
+  useEffect(() => {
+    const engine = (window as unknown as { __landmarksEngine?: { setInspectWindowVisible(visible: boolean): void } }).__landmarksEngine;
+    engine?.setInspectWindowVisible(true);
+    return () => engine?.setInspectWindowVisible(false);
+  }, []);
   return (
     <section
       role="dialog"

@@ -4241,6 +4241,9 @@ export function mountEngine({
   function handleInspectRelease(event) {
     if (event.button !== 0) return;
     endInspectPress();
+    // The cube covers the square. Hide it with the release, before React paints.
+    volumeWindowVisible = true;
+    setDeckLayers();
     // A release (not Esc, blur or a lost release) is what opens the cube.
     emitInspect({ type: "release" });
   }
@@ -4293,6 +4296,7 @@ export function mountEngine({
     model.set("selected_kind", "landmark");
     model.set("selected_index", index);
     model.save_changes();
+    volumeWindowVisible = true;
     emitInspect({ type: "commit", index });
     return index;
   }
@@ -4311,7 +4315,10 @@ export function mountEngine({
     if (!deckModules) return [];
     const { PolygonLayer } = deckModules;
     const layers = [];
-    if (volumeWindow && (currentMode === "inspect" || volumeWindowVisible)) {
+    // While the cube is open the region is the 3D view. The square stays for
+    // armed Inspect, so the open cube does not sit inside a hard blue box.
+    const cubeCovers = volumeWindowVisible || Boolean(container.querySelector(".landmarks__cube-immersive"));
+    if (volumeWindow && currentMode === "inspect" && !cubeCovers) {
       layers.push(
         new PolygonLayer({
           id: "volume-inspect-window",
@@ -4328,7 +4335,7 @@ export function mountEngine({
         }),
       );
     }
-    if (currentMode === "inspect" && volumeHover) {
+    if (currentMode === "inspect" && volumeHover && !volumeWindowVisible && !container.querySelector(".landmarks__cube-immersive")) {
       layers.push(
         new PolygonLayer({
           id: "volume-inspect-hover",

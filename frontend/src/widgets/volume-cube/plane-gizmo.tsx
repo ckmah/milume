@@ -35,6 +35,11 @@ export function umToPre(
   ];
 }
 
+/** The window centre dropped onto the plane. Tilts pivot here so the cut stays put. */
+export function planeAnchor(plane: ClipPlane, bounds: SliceBounds): [number, number, number] {
+  return planePoint(plane, 0, 0, bounds);
+}
+
 function planePoint(plane: ClipPlane, u: number, v: number, bounds: SliceBounds): [number, number, number] {
   const n = plane.n;
   const helper: Vec3 = Math.abs(n[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];

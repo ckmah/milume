@@ -66,7 +66,7 @@ import {
   type InspectTilt,
   type SliceState,
 } from "./slice-state";
-import { PlaneGizmo, hitPlane, projectPlanes, type ProjectedPlane } from "./plane-gizmo";
+import { PlaneGizmo, hitPlane, planeAnchor, projectPlanes, type ProjectedPlane } from "./plane-gizmo";
 import { tiltHold } from "./tilt-align";
 import { useInspectTilt, type MapAlign } from "./use-inspect-tilt";
 import type { CubeClipUniforms } from "./cell-lut-extension";
@@ -1357,7 +1357,7 @@ export function VolumeCube({
       }),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mesh, meshGeometry, meshLut, cubeFrame, levelVoxel, panBox, cx0, cx1, cy0, cy1, cz0, cz1, stackZ[0], stackZ[1], render.cellAlpha, look.fresnelMin, look.shine, look.flat, volumeMatrix, oxUm, oyUm, ozUm, ry, windowZSlice]);
+  }, [mesh, meshGeometry, meshLut, cubeFrame, levelVoxel, panBox, cx0, cx1, cy0, cy1, cz0, cz1, stackZ[0], stackZ[1], render.cellAlpha, look.fresnelMin, look.shine, look.flat, volumeMatrix, oxUm, oyUm, ozUm, ry, windowZSlice, slice, vignette]);
 
   const orbitViewRef = useRef<FramedVolumeView | null>(null);
   const views = useMemo(() => {
@@ -1766,7 +1766,8 @@ export function VolumeCube({
             const dy = m.clientY - e.clientY;
             const axis: [number, number, number] = Math.abs(dx) > Math.abs(dy) ? [0, 1, 0] : [1, 0, 0];
             const angle = ((Math.abs(dx) > Math.abs(dy) ? dx : dy) / Math.max(rect.width, 1)) * Math.PI;
-            live = mapPlane(live, plane.id, () => tiltPlane(plane, axis, angle, live.snapAxes));
+            const anchor = planeAnchor(plane, { x: winX, y: winY, z: stackZ });
+            live = mapPlane(live, plane.id, () => tiltPlane(plane, axis, angle, live.snapAxes, anchor));
           }
           onSlice(live);
         },
@@ -1910,6 +1911,7 @@ export function VolumeCube({
       data-slice-mode={slice.mode}
       data-slice-snap={String(slice.snapAxes)}
       data-plane-normals={slice.planes.map((plane) => plane.n.map((v) => v.toFixed(3)).join(",")).join(";")}
+      data-plane-d={slice.planes.map((plane) => plane.d.toFixed(1)).join(";")}
       data-align-dx={tilt.align.dx.toFixed(2)}
       data-align-dy={tilt.align.dy.toFixed(2)}
       data-align-dw={tilt.align.dw.toFixed(2)}

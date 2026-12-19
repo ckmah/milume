@@ -158,16 +158,17 @@ function rodrigues(n: [number, number, number], axis: [number, number, number], 
   ];
 }
 
-/** Tilt the normal. The same point stays on the plane. `snap` locks to an axis. */
+/** Tilt the normal. `pivot` (absolute µm) stays on the plane. `snap` locks to an axis. */
 export function tiltPlane(
   plane: ClipPlane,
   axis: [number, number, number],
   angle: number,
   snap: boolean,
+  pivot?: [number, number, number],
 ): ClipPlane {
   const n = normalize3(rodrigues(plane.n, axis, angle));
   const sn = snap ? snapNormal(n) : n;
-  const point: [number, number, number] = [plane.n[0] * plane.d, plane.n[1] * plane.d, plane.n[2] * plane.d];
+  const point = pivot ?? [plane.n[0] * plane.d, plane.n[1] * plane.d, plane.n[2] * plane.d];
   const d = sn[0] * point[0] + sn[1] * point[1] + sn[2] * point[2];
   return { ...plane, n: sn, d };
 }
