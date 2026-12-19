@@ -2006,7 +2006,7 @@ export function VolumeCube({
         <div
           className="absolute inset-0"
           style={
-            tiltInPlace && tiltHold() !== "start" && !cubeSettled
+            tiltInPlace && tiltHold() !== "start" && (tilt.phase === "entering" || tilt.phase === "exiting")
               ? { width: "50%", height: "50%", transform: "scale(2)", transformOrigin: "0 0" }
               : undefined
           }
