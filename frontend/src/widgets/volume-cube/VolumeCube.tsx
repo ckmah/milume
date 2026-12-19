@@ -1665,6 +1665,8 @@ export function VolumeCube({
 
   const handleBox = cubeFrame ? cutBoxPre(shownCut, winX, winY, stackZ, cubeFrame.size, cutZMap, cutZFrac) : null;
   const [hoverPlaneId, setHoverPlaneId] = useState<string | null>(null);
+  const [dragPlaneId, setDragPlaneId] = useState<string | null>(null);
+  const activePlaneId = dragPlaneId ?? hoverPlaneId;
   const projectedPlanes: ProjectedPlane[] =
     cubeFrame && viewState
       ? projectPlanes(
@@ -1674,7 +1676,7 @@ export function VolumeCube({
           viewState,
           viewTarget as [number, number, number],
           viewPixelSize,
-          hoverPlaneId,
+          activePlaneId,
         )
       : [];
   const gizmoAt = (clientX: number, clientY: number) => {
@@ -1694,12 +1696,13 @@ export function VolumeCube({
     winY,
     stackZ,
     interactive,
+    sliceActive: slice.planes.some((plane) => plane.visible),
   });
   const cutChromeRef = useRef<VolumeCubeCutChromeHandle>(null);
   const pointerAt = useCallback((clientX: number, clientY: number) => {
     const h = handlesRef.current;
     const node = hostRef.current;
-    if (!h.onCutLive || !h.interactive || !h.viewState || !h.handleBox || !node) {
+    if (!h.onCutLive || !h.interactive || !h.viewState || !h.handleBox || !node || h.sliceActive) {
       return { face: null as CutFace | null, near: null as CutFace | null, dragDir: null };
     }
     const rect = node.getBoundingClientRect();
@@ -1762,6 +1765,7 @@ export function VolumeCube({
         return;
       }
       setHoverPlaneId(plane.id);
+      setDragPlaneId(plane.id);
       const abort = new AbortController();
       const pointer = e.pointerId;
       const node = hostRef.current;
@@ -1812,7 +1816,9 @@ export function VolumeCube({
         opts,
       );
       const release = (u: PointerEvent) => {
-        if (u.pointerId === pointer) abort.abort();
+        if (u.pointerId !== pointer) return;
+        abort.abort();
+        setDragPlaneId(null);
       };
       window.addEventListener("pointerup", release, opts);
       window.addEventListener("pointercancel", release, opts);
@@ -1916,13 +1922,16 @@ export function VolumeCube({
     // Left-drag is pan, face-cut, or the orbit above. Deck must not start a second gesture.
     if (e.button === 0 && handlesRef.current.interactive) e.stopPropagation();
   };
-  const platesOn = Boolean(onCutLive && interactive && viewState && handleBox);
+  const platesOn = Boolean(
+    onCutLive && interactive && viewState && handleBox && !slice.planes.some((plane) => plane.visible),
+  );
 
   return (
     <div
       ref={hostRef}
       onPointerDownCapture={onPointerDownCapture}
       onPointerMove={(e) => {
+        if (dragPlaneId) return;
         if (!projectedPlanes.length) {
           if (hoverPlaneId) setHoverPlaneId(null);
           return;
@@ -1931,7 +1940,9 @@ export function VolumeCube({
         const next = hit?.id ?? null;
         if (next !== hoverPlaneId) setHoverPlaneId(next);
       }}
-      onPointerLeave={() => setHoverPlaneId(null)}
+      onPointerLeave={() => {
+        if (!dragPlaneId) setHoverPlaneId(null);
+      }}
       onMouseDownCapture={onMouseDownCapture}
       data-pan-mode={String(panMode)}
       data-panning={String(panning)}

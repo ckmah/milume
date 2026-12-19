@@ -2691,6 +2691,7 @@ test.describe("Landmarks inspect cube", () => {
     await page.mouse.move(gripBox!.x + gripBox!.width / 2, gripBox!.y + gripBox!.height / 2);
     await page.mouse.down();
     await page.mouse.move(gripBox!.x + gripBox!.width / 2 + 80, gripBox!.y + gripBox!.height / 2 + 10, { steps: 8 });
+    await expect(view.locator(".volume-cube__gizmo text")).toContainText("µm");
     await page.mouse.up();
     const normals = (await view.getAttribute("data-plane-normals")) ?? "";
     expect(normals).not.toMatch(/^1\.000,0\.000,0\.000/);
@@ -2700,7 +2701,7 @@ test.describe("Landmarks inspect cube", () => {
     expect(cut.maxJump).toBeGreaterThan(rest.maxJump);
   });
 
-  test("start frame lines up with the placed square within 2 CSS px", async ({ page }) => {
+  test("start frame lines up with the placed square within 2 CSS px", { tag: "@isolated" }, async ({ page }) => {
     await page.addInitScript(() => {
       (window as unknown as { __milumeHoldTilt?: string }).__milumeHoldTilt = "start";
     });
@@ -2737,6 +2738,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect(view).toHaveAttribute("data-slice-snap", "true");
     await tab.getByRole("radio", { name: "Single" }).click();
     await expect(view).toHaveAttribute("data-slice-count", "1");
+    await expect(view.locator("[data-cut-plate]")).toHaveCount(0);
     const normals = await view.getAttribute("data-plane-normals");
     expect(normals).toMatch(/^1\.000,0\.000,0\.000/);
     await setModel(page, { volume_cut: [80, 150, 85, 185, 8, 56] });
@@ -2755,14 +2757,20 @@ test.describe("Landmarks inspect cube", () => {
       w.__milumeSkipMotion = false;
       delete w.__milumeHoldTilt;
     });
-    await openCubeAtCentre(page);
-    const view = cubeWindow(page).locator(".volume-cube__view");
-    // Settled already waits for the tilt to finish and the fine level to land.
-    await expect(view).toHaveAttribute("data-settled", "true", { timeout: 30_000 });
-    await expect(view).toHaveAttribute("data-tilt", "open");
-    await page.keyboard.press("Escape");
-    await expect(view).toHaveAttribute("data-tilt", "exiting");
-    await expect(cubeWindow(page)).toHaveCount(0);
+    try {
+      await openCubeAtCentre(page);
+      const view = cubeWindow(page).locator(".volume-cube__view");
+      // Settled already waits for the tilt to finish and the fine level to land.
+      await expect(view).toHaveAttribute("data-settled", "true", { timeout: 30_000 });
+      await expect(view).toHaveAttribute("data-tilt", "open");
+      await page.keyboard.press("Escape");
+      await expect(view).toHaveAttribute("data-tilt", "exiting");
+      await expect(cubeWindow(page)).toHaveCount(0);
+    } finally {
+      await page.evaluate(() => {
+        (window as unknown as { __milumeSkipMotion?: boolean }).__milumeSkipMotion = true;
+      });
+    }
   });
 
   test("Inspect shows no loading bars and Slice appears after the cube reports ranges", async ({ page }) => {

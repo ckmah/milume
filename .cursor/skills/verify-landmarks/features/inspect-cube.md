@@ -73,7 +73,7 @@ The context region (a coarse, dimmed region around the window) was removed 2026-
 - **Image** (`data-testid="adjust-image"`): Show image (`Switch`, default on), Image projection (`Additive` | `MIP`), Palette, Contrast, Image alpha, Image gamma, Reset image
 - **Labels** (`data-testid="adjust-labels"`): Show labels (`Switch`, default on, disabled with no labels), Label opacity, Reset labels
 - **Slice** (`data-inspect-slice`): presets Single, Slab, and Cutaway; Off and Reset when slicing is active; plane pills `1`, `2`, `+` with inline Flip and remove; one Snap to axes switch. Cutaway is the two-plane cutaway preset. Oblique planes live in internal slice state. `inspect.cut` and `volume_cut` stay `[]` or six µm numbers. An active plane cuts hard through the volume and the label meshes. At rest the gizmo shows only the intersection outline. Hover or drag fades in a feathered rectangular ruler plane.
-- **Face plates.** At rest the plates are hidden. Hovering a face fades a plate in over about 120 ms and the cursor becomes grab; a drag uses grabbing. A press on the plate moves that edge (`onCutLive`, then `onCutCommit` on release, the same path as the sliders). Orbit stays everywhere that is not a grabbable face. Shift-drag and the Move tool still pan. While the face is near, hovered, or dragged, a glass chip (`[data-cut-range]`, `landmarks-float`) reads the axis range and follows the cut. `.volume-cube__view` carries `data-cut-anchors`, `data-cut-centers`, `data-cut-near-anchors`, `data-cut-face`, `data-cut-dragging`, and `data-outside="open|cut"`. An inset cut is a hard clip and draws the white inset box. Untouched outer boundaries keep the soft vignette
+- **Face plates.** At rest the plates are hidden. While no slice plane is visible, hovering a face fades a plate in and the cursor becomes grab; a drag uses grabbing. A press on the plate moves that edge (`onCutLive`, then `onCutCommit` on release). Orbit stays everywhere that is not a grabbable face. Shift-drag and the Move tool still pan. While the face is near, hovered, or dragged, a glass chip (`[data-cut-range]`, `landmarks-float`) reads the axis range and follows the cut. A visible slice plane hides the plates and the chip, so the ruler plane is the only cut chrome. `.volume-cube__view` carries `data-cut-anchors`, `data-cut-centers`, `data-cut-near-anchors`, `data-cut-face`, `data-cut-dragging`, and `data-outside="open|cut"`. An inset cut is a hard clip and draws the white inset box. Untouched outer boundaries keep the soft vignette
 - Projection is per layer (`imageMode` / `labelMode`, client-local; `data-image-mode` / `data-label-mode` on `.volume-cube__view`, both `additive` by default). The ray draws that mode, including a thin single-channel stack. Image Additive accumulates samples; image MIP takes the maximum and is drawn opaque, so Image Alpha acts as brightness there. Labels Additive accumulates cell samples front to back; labels MIP takes the single strongest one. Labels composite over the image in every combination. A toggle changes uniforms only (one shader, no recompile). Show image (client-local `showImage` → `VolumeCube` `showImage`): off, the image drops from the ray (no refetch); labels still draw, and with both off the cube is an empty frame. `data-image="on|off"` on `.volume-cube__view`.
 - Cuts render live and commit `volume_cut` on release; X/Y are window-relative (an untouched/open edge tracks the window as it moves) while Z is absolute. An open Z (`volume_cut` set to `[]` from Python) shows the stack's edges in the Z readout, never ±Infinity. `volume_cut` also commits once, ~250 ms after a window move or pan settles, only while the cube is open
 
@@ -127,10 +127,9 @@ await page.keyboard.up("Shift");
 await expect.poll(async () => Number(await getModel(page, "inspect_cx"))).toBeLessThan(cx0);
 
 const bar = page.getByTestId("context-inspect-toolbar");
-const zHi = bar.getByRole("slider", { name: "Z cut" }).nth(1);
-await zHi.focus();
-await page.keyboard.press("ArrowLeft");
-await expect.poll(async () => ((await getModel(page, "volume_cut")) as number[])[5]).toBeLessThan(64);
+await bar.getByRole("radio", { name: "Single" }).click();
+await expect(view).toHaveAttribute("data-slice-count", "1");
+await expect(view.locator("[data-cut-plate]")).toHaveCount(0);
 
 await setModel(page, { selected_kind: "type", selected_index: 0 });
 await expect(view).toHaveAttribute("data-highlight", "1");
@@ -178,6 +177,10 @@ Inspect tab and Esc:
 - Functional: `"the status chip reads Refining while a level loads"` (`?budgets=2000,20000`) — `refining|ready` then `ready`; exit, re-enter and reopen: it starts over and settles again.
 - Functional: `"a window outside the volume reads as an error on the chip, not Ready"` — `setModel` moves the window to (10000, 10000): the canvas reads "Inspect window is outside the volume" and the chip is `data-state="error"` with "Outside the volume"; moved back inside, it reads `ready`.
 - Functional: `"one Esc closes the cube and exits Inspect"` — one Esc removes the dialog and leaves Inspect.
+- Functional: `"Esc reverses the tilt and returns to the map"` — Esc sets `data-tilt="exiting"` and removes the cube.
+- Functional: `"Inspect shows no loading bars and Slice appears after the cube reports ranges"` — opening Inspect shows no `cube-load-immersive` or `inspect-cross-load`, and the Slice presets appear once the cube reports ranges.
+- Functional: `"open cube fades the 2D map out and lands on Iso pitch"` — after the tilt, `data-pitch` is 35 and the plot host opacity is 0.
+- Functional: `"oblique presets, axis snap, and inspect.cut stay compatible"` — Slab and Cutaway set two planes; Snap to axes writes `data-slice-snap`; Single snaps to an axis normal and hides `[data-cut-plate]`; `setModel` `volume_cut` still cuts; Reset slice clears the planes.
 - Functional: `"Exit and Esc go back to the tool used before Inspect"` — Move → Inspect → Exit gives `move`; Probe → Inspect → Esc gives `probe` with its radio checked.
 - Functional: `"keyboard: the swap keeps focus in the widget, and Esc from focus alone leaves Inspect"` — pointer outside the widget; Space on the focused Inspect radio enters, focus is on Exit Inspect; Enter exits with focus on Select; again with Esc; a second Esc is harmless. Relies on the engine letting keyboard-focused controls take Space/Enter (see [pointer-or-select-modes](pointer-or-select-modes.md)).
 - Functional (default harness, `landmarks.spec.ts`): `"Inspect without a 3D image places the square and opens no cube"` and `"Inspect without a 3D image: Esc leaves it for the tool pill"`.

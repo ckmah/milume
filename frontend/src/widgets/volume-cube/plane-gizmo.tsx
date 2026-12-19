@@ -244,7 +244,7 @@ export function hitPlane(
   y: number,
 ): { id: string; part: PlaneHitPart } | null {
   for (const plane of projected) {
-    if (plane.active || plane.selected) {
+    if (plane.active) {
       for (const grip of plane.grips) {
         if (Math.hypot(x - grip.x, y - grip.y) < 12) return { id: plane.id, part: "corner" };
       }

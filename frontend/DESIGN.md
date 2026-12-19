@@ -259,7 +259,7 @@ Shared chrome scale on `.landmarks` is `--lm-space-*` (4px base), `--lm-chrome-i
 
 The tool cluster (`landmarks__chrome-tools`) reserves the top band and stays centered. Docks start below that band plus the gap. Wide layout puts Layers (Selections, Landmarks) on the left and Explore (View, Color by) plus Info on the right (`landmarks__chrome-dock--*`). Max-height accounts for the band. Narrow (`landmarks--narrow`, width under 640px) stacks Info, then Explore, then Layers in one top-left dock. There is no side rail, right dock, or minimap. On the narrow stack, Info is capped near 45% and Layers flex-fills and scrolls. Zoom lives in the top tool cluster (in, out, reset), not a separate bottom cluster.
 
-**Panel budget (wide).** Fixed-size chrome. Panels do not grow with the viewport. Each dock's max height subtracts the tool band, the rulers band, and the minimap or depth rail in its corner, so no two chrome boxes overlap at 960×720, 1280×800, or 1440×900. A census of chrome boxes (tools, view cluster, docks, minimap, rail, popovers, Inspect preview) must report 0 overlaps and 0 offscreen. That census is the target for `design-scan`. It is warn-only in CI today.
+**Panel budget (wide).** Fixed-size chrome. Panels do not grow with the viewport. Each dock's max height subtracts the tool band, the rulers band, and the minimap or depth rail in its corner, so no two chrome boxes overlap at 960×720, 1280×800, or 1440×900. A census of chrome boxes (tools, view cluster, docks, minimap, rail, popovers) must report 0 overlaps and 0 offscreen. That census is the target for `design-scan`. It is warn-only in CI today.
 
 ### Panel grid
 
@@ -411,9 +411,9 @@ Inputs (`[data-slot="input"]`) are 28px tall, 0 radius, no border on the widget 
 
 One element painted with a hard-stop `linear-gradient` (one stop pair per slice, 1px separator in the card at 70%), 24px tall, 0 radius to match `.landmarks__legend-bar`, `role="img"`, `aria-label="Cell type composition"`. Not one child per slice. The active category's slice should mark itself the way the donut's active slice does. **Planned, not shipped** (a CSS stub exists, no rendered bar yet). Segment order and colours come from the same slice list as the donut.
 
-### Inspect preview
+### Inspect placement
 
-Shows the image window only. Inspect never draws points.
+Armed Inspect draws the placement square only. There is no hover preview card. Inspect never draws points.
 
 ### Narrow stack
 
@@ -492,5 +492,5 @@ Reduced motion is one rule. Height, `x`, `y`, scale, and rotate snap. Opacity ma
 - **Don't** invent a second float material. Floats use `--card` and `--radius` from `tokens.css`.
 - **Don't** move a control between containers when entering minimise mode.
 - **Don't** close one left-dock section because another opened.
-- **Don't** draw points in the Inspect preview or cube.
+- **Don't** draw points in the Inspect cube.
 - **Don't** use Unicode glyphs as icons. Carets, boxes, and the vertical ellipsis come from Lucide.
