@@ -34,7 +34,6 @@ const inspectOpen = JSON.parse(
   readFileSync(fileURLToPath(new URL("../../dev/harness-inspect-open.json", import.meta.url)), "utf8"),
 ) as { inspect_cx: number; inspect_cy: number; inspect_open: true };
 const cubeWindow = (page: Page) => page.getByRole("dialog", { name: "Cube" });
-const preview = (page: Page) => page.getByTestId("inspect-preview");
 const cutOf = async (page: Page) => (await getModel(page, "volume_cut")) as number[];
 /** Square landmarks saved from Inspect, with `window` derived from the vertices. */
 const inspectOf = async (page: Page) => {
@@ -747,8 +746,7 @@ test.describe("Landmarks inspect cube", () => {
     expect(cube!.width).toBeGreaterThanOrEqual(plot!.width - 2);
     expect(cube!.height).toBeGreaterThanOrEqual(plot!.height - 2);
     await expect(cubeWindow(page).locator(".volume-cube__view")).toBeVisible();
-    // The hover preview does not float over the immersive cube.
-    await expect(preview(page)).toBeHidden();
+    await expect(page.getByTestId("inspect-preview")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(cubeWindow(page)).toHaveCount(0);
   });
@@ -1061,7 +1059,7 @@ test.describe("Landmarks inspect cube", () => {
     expect(signal.centerLum).toBeGreaterThan(signal.edgeLum * 0.35);
   });
 
-  test("a palette change before placing reaches the hover preview, then the dock", async ({ page }) => {
+  test("a palette change before placing reaches the dock", async ({ page }) => {
     await page.getByRole("radio", { name: "Inspect", exact: true }).click();
     // The palette lives on the Inspect tab, which is open before any window is placed.
     await openAdjust(page);
@@ -1071,8 +1069,8 @@ test.describe("Landmarks inspect cube", () => {
 
     const box = await canvasBox(page);
     await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 3 });
-    await expect(preview(page)).toBeVisible();
-    await expect(preview(page).locator(".volume-cube__view")).toHaveAttribute("data-palette", "viridis");
+    await expect(page.getByTestId("inspect-preview")).toHaveCount(0);
+    await expect.poll(async () => page.evaluate(() => (window as any).__landmarksEngine.getInspectOverlay()?.sizeUm)).toBe(300);
 
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
     await expect(cubeWindow(page)).toBeVisible();
@@ -1096,7 +1094,6 @@ test.describe("Landmarks inspect cube", () => {
     await page.evaluate(() => (window as any).__landmarksEngine.zoomBy(-1, { animate: false }));
     await expect.poll(zoom).toBeLessThan(z0);
     expect((await overlay()).sizeUm).toBe(300);
-    // The preview hears the hover, and the square's new screen size on zoom.
     const hovers = (await events()).filter((e) => e.type === "hover");
     expect(hovers[0].sizeUm).toBe(300);
     expect(hovers[0].sizePx).toBeCloseTo(300 * 2 ** z0, 3);
@@ -2336,187 +2333,13 @@ test.describe("Landmarks inspect cube", () => {
     await expect(selectionRow(page, 0)).toContainText("landmark 1");
   });
 
-  test("hover shows a live coarse preview that slides without refetching", async ({ page }) => {
-    await reloadWith(page, "budgets=20000,300000&window=100");
+  test("armed Inspect shows the placement square and no hover preview", async ({ page }) => {
     await page.getByRole("radio", { name: "Inspect", exact: true }).click();
     const box = await canvasBox(page);
-    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
-    const view = preview(page).locator(".volume-cube__view");
-    await expect(preview(page)).toBeVisible();
-    await expect(view).not.toHaveAttribute("data-level", "-1");
-    const region = await preview(page).getAttribute("data-region");
-    // The square sits inside a larger loaded region, so it is panned from the start.
-    const pan = await view.getAttribute("data-pan");
-
-    const chunkRequests: string[] = [];
-    page.on("request", (r) => {
-      if (/\/s\d+\/c\//.test(r.url())) chunkRequests.push(r.url());
-    });
-    await page.mouse.move(box.x + box.width * 0.53, box.y + box.height * 0.5, { steps: 4 });
-    // The shown region slides under the moved square: a new pan (whole voxels), same region, no fetch.
-    await expect(view).not.toHaveAttribute("data-pan", pan!);
-    expect(await preview(page).getAttribute("data-region")).toBe(region);
-    expect(chunkRequests).toEqual([]);
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 3 });
+    await expect(page.getByTestId("inspect-preview")).toHaveCount(0);
+    await expect.poll(async () => page.evaluate(() => (window as any).__landmarksEngine.getInspectOverlay()?.sizeUm)).toBe(300);
     await expect(page.getByRole("dialog", { name: "Cube" })).toHaveCount(0);
-  });
-
-  test("moving far recentres the preview region; leaving the map hides it", async ({ page }) => {
-    await reloadWith(page, "budgets=20000,300000&window=100");
-    await page.getByRole("radio", { name: "Inspect", exact: true }).click();
-    const box = await canvasBox(page);
-    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5);
-    await expect(preview(page)).toBeVisible();
-    const region = await preview(page).getAttribute("data-region");
-    await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.5, { steps: 8 });
-    await expect.poll(() => preview(page).getAttribute("data-region")).not.toBe(region);
-    await page.mouse.move(box.x - 20, box.y - 20);
-    await expect(preview(page)).toBeHidden();
-  });
-
-  test("the preview float sits beside the hover square, inside the widget, under the tools", async ({ page }) => {
-    // The float is 480 px: a wider page leaves room for it on either side of the square.
-    await page.setViewportSize({ width: 1700, height: 1000 });
-    await reloadWith(page, "window=100");
-    await page.getByRole("radio", { name: "Inspect", exact: true }).click();
-    await page.evaluate(() => {
-      const seen: any[] = [];
-      (window as any).__inspectEvents = seen;
-      (window as any).__landmarksEngine.subscribeInspect((e: any) => seen.push(e));
-    });
-    const box = await canvasBox(page);
-    const root = (await page.locator(".landmarks-shell__plot").first().boundingBox())!;
-    const float = preview(page);
-    const right = Math.min(box.x + box.width - 100, (await screenAt(page, box, [240, 128])).x);
-    let half = 0;
-    for (const x of [box.x + box.width * 0.4, right]) {
-      const p = { x, y: box.y + box.height * 0.5 };
-      await page.mouse.move(p.x, p.y, { steps: 3 });
-      await expect(float).toBeVisible();
-      const hover = await page.evaluate(
-        () => ((window as any).__inspectEvents as any[]).filter((e) => e.type === "hover").at(-1),
-      );
-      half = hover.sizePx / 2;
-      const clear = async () => {
-        const r = (await float.boundingBox())!;
-        const apart =
-          r.x >= p.x + half || r.x + r.width <= p.x - half || r.y >= p.y + half || r.y + r.height <= p.y - half;
-        const inside =
-          r.x >= root.x - 0.5 &&
-          r.y >= root.y - 0.5 &&
-          r.x + r.width <= root.x + root.width + 0.5 &&
-          r.y + r.height <= root.y + root.height + 0.5;
-        return apart && inside;
-      };
-      await expect.poll(clear).toBe(true);
-    }
-    // At the right edge the float flips to the square's left.
-    const flipped = (await float.boundingBox())!;
-    expect(flipped.x + flipped.width).toBeLessThanOrEqual(right - half);
-
-    // The float sits under the top row (toolbar and View), which stacks above the map and the cube.
-    const stack = await page.evaluate(() => {
-      const z = (el: Element) => Number(getComputedStyle(el).zIndex);
-      const f = document.querySelector('[data-testid="inspect-preview"]')!;
-      const rail = document.querySelector('[data-testid="landmarks-rail"]')!;
-      const tools = document.querySelector(".landmarks__chrome-tools")!;
-      return {
-        float: z(f),
-        rail: z(rail),
-        toolsStay: Boolean(tools.querySelector('[aria-label="Drawing tools"]')),
-      };
-    });
-    // Rail stays in Inspect. Preview sits under the plot chrome, not over the rail.
-    expect(stack.toolsStay).toBe(true);
-    expect(stack.float).toBeLessThan(stack.rail);
-
-    // Opening the cube takes the float away: the cube is what is shown then.
-    await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.5);
-    await expect(cubeWindow(page)).toBeVisible();
-    await expect(float).toBeHidden();
-  });
-
-  /**
-   * Hover at each canvas fraction and check where the preview float lands. `fit: "full"`
-   * keeps the float inside the widget and off the cursor. `fit: "pinned"` is the small-widget case: the 480 px float is taller than the widget, so it pins to the widget's
-   * top edge inside its sides, and may cover the cursor and run past the bottom edge.
-   */
-  async function expectFloatClearOfCursor(page: Page, points: [number, number][], fit: "full" | "pinned" = "full") {
-    await page.getByRole("radio", { name: "Inspect", exact: true }).click();
-    const box = await canvasBox(page);
-    const root = (await page.locator(".landmarks-shell__plot").first().boundingBox())!;
-    const float = preview(page);
-    for (const [fx, fy] of points) {
-      const p = { x: box.x + box.width * fx, y: box.y + box.height * fy };
-      await page.mouse.move(p.x, p.y, { steps: 3 });
-      await expect(float).toBeVisible();
-      const placed = async () => {
-        const r = (await float.boundingBox())!;
-        const inside =
-          r.x >= root.x - 0.5 &&
-          r.y >= root.y - 0.5 &&
-          r.x + r.width <= root.x + root.width + 0.5 &&
-          r.y + r.height <= root.y + root.height + 0.5;
-        const overCursor = p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
-        if (fit === "pinned") {
-          return (
-            r.x >= root.x - 0.5 &&
-            r.x + r.width <= root.x + root.width + 0.5 &&
-            r.y >= root.y - 0.5 &&
-            r.y + r.height <= root.y + root.height + 0.5
-          );
-        }
-        return inside && !overCursor;
-      };
-      await expect.poll(placed).toBe(true);
-    }
-  }
-
-  test("at the product window the preview float stays inside the widget, clear of the cursor", async ({ page }) => {
-    // The default 300 µm square is wider than the canvas: no side has room, so
-    // the float pins to the widget corner farthest from the cursor.
-    await expectFloatClearOfCursor(page, [
-      [0.5, 0.5],
-      [0.15, 0.2],
-      [0.85, 0.8],
-      [0.9, 0.15],
-    ]);
-  });
-
-  test("in a small widget the preview float pins to the widget's top edge, inside its sides", async ({ page }) => {
-    // 560 px wide and the minimum 400 px tall: every inset corner covers the centre. The
-    // 480 px float may cover the cursor here (accepted for small widgets); it stays visible,
-    // pinned to the top edge and within the widget's width.
-    await page.setViewportSize({ width: 560, height: 900 });
-    await bootLandmarksVolumeHarness(page);
-    const handle = (await page.getByRole("button", { name: "Resize height" }).boundingBox())!;
-    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(handle.x + handle.width / 2, 0, { steps: 4 });
-    await page.mouse.up();
-    await expect.poll(async () => (await page.locator(".landmarks-shell__plot").first().boundingBox())!.height).toBeLessThan(420);
-    await expectFloatClearOfCursor(page, [
-      [0.5, 0.5],
-      [0.45, 0.45],
-      [0.55, 0.55],
-      [0.5, 0.3],
-    ], "pinned");
-  });
-
-  test("the preview is frameless: no panel chrome, a transparent cube", async ({ page }) => {
-    await page.getByRole("radio", { name: "Inspect", exact: true }).click();
-    const box = await canvasBox(page);
-    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
-    await expect(preview(page)).toBeVisible();
-    const styles = await preview(page).evaluate((el) => {
-      const view = el.querySelector(".volume-cube__view")!;
-      const s = getComputedStyle(el);
-      return {
-        float: { bg: s.backgroundColor, shadow: s.boxShadow, border: s.borderTopWidth },
-        view: getComputedStyle(view).backgroundColor,
-      };
-    });
-    expect(styles.float).toEqual({ bg: "rgba(0, 0, 0, 0)", shadow: "none", border: "0px" });
-    expect(styles.view).toBe("rgba(0, 0, 0, 0)");
   });
 
   test("a camera preset chosen before the dock's first frame is kept", async ({ page }) => {
@@ -2561,7 +2384,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect(bar.getByRole("radio", { name: "Oblique view" })).toHaveAttribute("aria-checked", "true");
   });
 
-  test("Show image off hides the image in the dock and the preview; labels still draw", async ({ page }) => {
+  test("Show image off hides the image in the dock; labels still draw", async ({ page }) => {
     await reloadWith(page, "window=100");
     await openCubeAtCentre(page, { at: [130, 170], raster: true });
     const dock = cubeWindow(page).locator(".volume-cube__view");
@@ -2584,21 +2407,7 @@ test.describe("Landmarks inspect cube", () => {
     const cells = await newCategoryPixels(page, empty, await dock.screenshot(), TINT.minSaturation, TINT.hueTolerance);
     expect(cells.type1.count + cells.type0.count).toBeGreaterThan(50);
 
-    // The hover preview is image-only and ignores dock layer toggles.
-    await page.keyboard.press("Escape");
-    await expect(cubeWindow(page)).toHaveCount(0);
-    await enterInspect(page);
-    const box = await canvasBox(page);
-    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5, { steps: 3 });
-    const pv = preview(page).locator(".volume-cube__view");
-    await expect(preview(page)).toBeVisible();
-    await expect(pv).toHaveAttribute("data-image", "on");
-    await expect(pv).toHaveAttribute("data-labels", "off");
-
     await setShow(page, "image", true);
-    await expect(pv).toHaveAttribute("data-image", "on");
-    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
-    await expect(cubeWindow(page)).toBeVisible();
     await expect(dock).toHaveAttribute("data-image", "on");
   });
 
@@ -2627,18 +2436,10 @@ test.describe("Landmarks inspect cube", () => {
     await setModel(page, { landmarks: [line("hidden", [[20, 128], [240, 140]], { hidden: true })] });
     await expect(view).toHaveAttribute("data-overlays", "0");
 
-    // The hover preview is image-only: it never draws landmarks (it shows with the cube closed).
     await setModel(page, {
       landmarks: [line("across", [[20, 128], [240, 140]]), { id: "p", type: "point", vertices: [[128, 100]] }],
     });
     await expect(view).toHaveAttribute("data-overlays", "2");
-    await page.keyboard.press("Escape");
-    await expect(cubeWindow(page)).toHaveCount(0);
-    await enterInspect(page);
-    const box = await canvasBox(page);
-    await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5, { steps: 3 });
-    await expect(preview(page)).toBeVisible();
-    await expect(preview(page).locator(".volume-cube__view")).toHaveAttribute("data-overlays", "0");
   });
 
   test("a window inside the volume draws only the landmarks crossing it, top edge included", async ({ page }) => {
@@ -2700,8 +2501,6 @@ test.describe("Landmarks inspect cube", () => {
     await assertNoScatterPoints();
     await layerToggle(page, "labels").click();
     await assertNoScatterPoints();
-    await bar.getByTestId("context-cross-toggle").click();
-    await assertNoScatterPoints();
     await openAdjust(page);
     await assertNoScatterPoints();
     await openLayerMenu(page, "labels");
@@ -2714,22 +2513,6 @@ test.describe("Landmarks inspect cube", () => {
     await expect.poll(async () => await getModel(page, "render_mode")).toBe("points");
     await assertNoScatterPoints();
     await expect(view).toHaveAttribute("data-labels", "on");
-    await expect(view).toHaveAttribute("data-image", "on");
-  });
-
-  test("the hover preview is image-only: no scatter points or labels in either render mode", async ({ page }) => {
-    await page.getByRole("radio", { name: "Inspect", exact: true }).click();
-    const box = await canvasBox(page);
-    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
-    const view = preview(page).locator(".volume-cube__view");
-    await expect(preview(page)).toBeVisible();
-    await expect(view).toHaveAttribute("data-points", "0");
-    await expect(view).toHaveAttribute("data-labels", "off");
-    await expect(view).toHaveAttribute("data-image", "on");
-    await page.getByTestId("view-cta").getByRole("switch", { name: "points/raster" }).click();
-    await expect.poll(async () => await getModel(page, "render_mode")).toBe("raster");
-    await expect(view).toHaveAttribute("data-points", "0");
-    await expect(view).toHaveAttribute("data-labels", "off");
     await expect(view).toHaveAttribute("data-image", "on");
   });
 
@@ -2752,25 +2535,6 @@ test.describe("Landmarks inspect cube", () => {
     await expect(view).toHaveAttribute("data-refining", "false");
   });
 
-  test("leaving Inspect hides the preview but keeps its cube for the next hover", async ({ page }) => {
-    await page.getByRole("radio", { name: "Inspect", exact: true }).click();
-    const box = await canvasBox(page);
-    await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5);
-    const view = preview(page).locator(".volume-cube__view");
-    await expect(preview(page)).toBeVisible();
-    await expect(view).not.toHaveAttribute("data-level", "-1");
-    await view.evaluate((el) => ((el as any).__kept = true));
-
-    await inspectTab(page).getByRole("button", { name: "Exit Inspect" }).click();
-    await expect(preview(page)).toBeHidden();
-    await expect(view).toHaveCount(1);
-
-    await page.getByRole("radio", { name: "Inspect", exact: true }).click();
-    await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.5, { steps: 3 });
-    await expect(preview(page)).toBeVisible();
-    expect(await view.evaluate((el) => Boolean((el as any).__kept))).toBe(true);
-  });
-
   test("a slow volume_get shows loading on the cube panel until the comm fetch finishes", {
     tag: "@isolated",
   }, async ({ page }) => {
@@ -2781,12 +2545,11 @@ test.describe("Landmarks inspect cube", () => {
     await waitForEngine(page);
     await stabilizeUi(page);
     await setModel(page, inspectOpen);
-    const panel = cubeWindow(page).getByTestId("cube-load-immersive");
-    await expect(panel).toBeVisible();
-    await expect(panel).toHaveAttribute("data-state", "loading");
+    await expect(page.getByTestId("cube-load-immersive")).toHaveCount(0);
+    await expect(page.getByTestId("inspect-status")).toHaveAttribute("data-state", "refining");
     const view = cubeWindow(page).locator(".volume-cube__view");
     await expect(view).toHaveAttribute("data-refining", "false", { timeout: 30_000 });
-    await expect(panel).toHaveCount(0);
+    await expect(page.getByTestId("inspect-status")).toHaveAttribute("data-state", "ready");
   });
 
   test("a failed volume_get shows an error in the cube panel", { tag: "@isolated" }, async ({ page }) => {
@@ -2797,9 +2560,8 @@ test.describe("Landmarks inspect cube", () => {
     await waitForEngine(page);
     await stabilizeUi(page);
     await setModel(page, inspectOpen);
-    const panel = cubeWindow(page).getByTestId("cube-load-immersive");
-    await expect(panel).toHaveAttribute("data-state", "error", { timeout: 30_000 });
-    await expect(page.getByTestId("inspect-status")).toHaveAttribute("data-state", "error");
+    await expect(page.getByTestId("cube-load-immersive")).toHaveCount(0);
+    await expect(page.getByTestId("inspect-status")).toHaveAttribute("data-state", "error", { timeout: 30_000 });
   });
 
   test("a volume_get error reply fails fast without waiting on the comm timeout", {
@@ -2813,10 +2575,9 @@ test.describe("Landmarks inspect cube", () => {
     await stabilizeUi(page);
     const t0 = Date.now();
     await setModel(page, inspectOpen);
-    const panel = cubeWindow(page).getByTestId("cube-load-immersive");
-    await expect(panel).toHaveAttribute("data-state", "error", { timeout: 5_000 });
+    await expect(page.getByTestId("cube-load-immersive")).toHaveCount(0);
+    await expect(page.getByTestId("inspect-status")).toHaveAttribute("data-state", "error", { timeout: 5_000 });
     expect(Date.now() - t0).toBeLessThan(15_000);
-    await expect(page.getByTestId("inspect-status")).toHaveAttribute("data-state", "error");
   });
 
   test("the cube panel shows loading until the volume draws, then clears", { tag: "@isolated" }, async ({
@@ -2831,12 +2592,11 @@ test.describe("Landmarks inspect cube", () => {
     await waitForEngine(page);
     await stabilizeUi(page);
     await setModel(page, inspectOpen);
-    const panel = cubeWindow(page).getByTestId("cube-load-immersive");
-    await expect(panel).toBeVisible();
-    await expect(panel).toHaveAttribute("data-state", "loading");
+    await expect(page.getByTestId("cube-load-immersive")).toHaveCount(0);
+    await expect(page.getByTestId("inspect-status")).toHaveAttribute("data-state", "refining");
     const view = cubeWindow(page).locator(".volume-cube__view");
     await expect(view).toHaveAttribute("data-refining", "false", { timeout: 30_000 });
-    await expect(panel).toHaveCount(0);
+    await expect(page.getByTestId("inspect-status")).toHaveAttribute("data-state", "ready");
   });
 
   test("a failed volume load shows an error in the cube panel", { tag: "@isolated" }, async ({ page }) => {
@@ -2849,10 +2609,9 @@ test.describe("Landmarks inspect cube", () => {
     await waitForEngine(page);
     await stabilizeUi(page);
     await setModel(page, inspectOpen);
-    const panel = cubeWindow(page).getByTestId("cube-load-immersive");
-    await expect(panel).toHaveAttribute("data-state", "error");
-    await expect(panel).toContainText("Volume load failed");
+    await expect(page.getByTestId("cube-load-immersive")).toHaveCount(0);
     await expect(page.getByTestId("inspect-status")).toHaveAttribute("data-state", "error");
+    await expect(page.getByTestId("inspect-status")).toContainText("Volume load failed");
   });
 
   test("Option B resting view hides the wireframe and coloured axes", async ({ page }) => {
@@ -2914,8 +2673,24 @@ test.describe("Landmarks inspect cube", () => {
     });
     expect(ring).not.toBeNull();
     await page.mouse.move(ring!.x, ring!.y);
+    const grips = view.locator(".volume-cube__gizmo rect");
+    await expect(grips.first()).toBeVisible();
+    const hostBox = (await view.boundingBox())!;
+    let gripBox: { x: number; y: number; width: number; height: number } | null = null;
+    for (let i = 0; i < (await grips.count()); i++) {
+      const box = await grips.nth(i).boundingBox();
+      if (!box) continue;
+      const cx = box.x + box.width / 2;
+      const cy = box.y + box.height / 2;
+      if (cx >= hostBox.x && cy >= hostBox.y && cx <= hostBox.x + hostBox.width && cy <= hostBox.y + hostBox.height) {
+        gripBox = box;
+        break;
+      }
+    }
+    expect(gripBox).not.toBeNull();
+    await page.mouse.move(gripBox!.x + gripBox!.width / 2, gripBox!.y + gripBox!.height / 2);
     await page.mouse.down();
-    await page.mouse.move(ring!.x + 80, ring!.y + 10, { steps: 8 });
+    await page.mouse.move(gripBox!.x + gripBox!.width / 2 + 80, gripBox!.y + gripBox!.height / 2 + 10, { steps: 8 });
     await page.mouse.up();
     const normals = (await view.getAttribute("data-plane-normals")) ?? "";
     expect(normals).not.toMatch(/^1\.000,0\.000,0\.000/);
@@ -2955,12 +2730,9 @@ test.describe("Landmarks inspect cube", () => {
     const tab = page.getByTestId("context-inspect-toolbar");
     await tab.getByRole("radio", { name: "Slab" }).click();
     await expect(view).toHaveAttribute("data-slice-count", "2");
-    await tab.getByRole("radio", { name: "Corner" }).click();
+    await tab.getByRole("radio", { name: "Cutaway" }).click();
     await expect(view).toHaveAttribute("data-slice-count", "2");
     await expect(view).toHaveAttribute("data-slice-mode", "cutaway");
-    await tab.getByRole("radio", { name: "Wedge" }).click();
-    await expect(view).toHaveAttribute("data-slice-count", "3");
-    await expect(view).toHaveAttribute("data-slice-mode", "intersect");
     await tab.getByRole("switch", { name: "Snap to axes" }).click();
     await expect(view).toHaveAttribute("data-slice-snap", "true");
     await tab.getByRole("radio", { name: "Single" }).click();
@@ -2971,7 +2743,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect(view).toHaveAttribute("data-outside", "cut");
     const cut = (await getModel(page, "volume_cut")) as number[];
     expect(cut).toHaveLength(6);
-    await page.getByRole("button", { name: "Reset cross-section" }).click();
+    await page.getByRole("button", { name: "Reset slice" }).click();
     await expect(view).toHaveAttribute("data-slice-count", "0");
     await expect(view).toHaveAttribute("data-outside", "open");
   });
@@ -2993,12 +2765,24 @@ test.describe("Landmarks inspect cube", () => {
     await expect(cubeWindow(page)).toHaveCount(0);
   });
 
-  test("Cross-section shows a loading readout before cut ranges exist", async ({ page }) => {
+  test("Inspect shows no loading bars and Slice appears after the cube reports ranges", async ({ page }) => {
     await page.getByRole("radio", { name: "Inspect", exact: true }).click();
-    await expect(page.getByTestId("inspect-cross-load")).toHaveAttribute("data-state", "loading");
+    await expect(page.getByTestId("inspect-cross-load")).toHaveCount(0);
+    await expect(page.getByRole("slider", { name: "Z cut" })).toHaveCount(0);
     const box = await canvasBox(page);
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
+    await expect(page.getByTestId("cube-load-immersive")).toHaveCount(0);
     await expect(page.getByTestId("inspect-cross-load")).toHaveCount(0);
-    await expect(page.getByRole("slider", { name: "Z cut" }).first()).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Single" })).toBeVisible();
+    await expect(page.getByRole("slider", { name: "Z cut" })).toHaveCount(0);
+  });
+
+  test("open cube fades the 2D map out and lands on Iso pitch", async ({ page }) => {
+    await openCubeAtCentre(page);
+    const view = cubeWindow(page).locator(".volume-cube__view");
+    await expect(view).toHaveAttribute("data-tilt", "open", { timeout: 15_000 });
+    await expect(view).toHaveAttribute("data-pitch", "35");
+    const opacity = await page.locator(".landmarks__plot-host").evaluate((el) => getComputedStyle(el).opacity);
+    expect(Number(opacity)).toBe(0);
   });
 });

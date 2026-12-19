@@ -4,7 +4,7 @@ Inspect is a panel tab. Entering it (**I** or the Inspect radio) keeps the rail
 and panel in place and opens the Inspect tab. A fixed 300 µm window square
 follows the cursor; a click, or a press that is dragged and released, places it
 (no selection) and opens the **immersive cube**: a `role="dialog"` named "Cube"
-that fills the plot area on a transparent canvas. The camera starts top-down on the placed square and tilts to about 38°. The map outside the region dims to about 35% and stays visible. At rest there is no wireframe, no coloured axes, and no tick labels; the corner XYZ triad stays. The core is full opacity with a wide vignette outside it. It shows the window coarse from
+that fills the plot area on a transparent canvas. The camera starts top-down on the placed square and eases pitch, orbit, target, and zoom into the settled Iso pose (pitch 35, orbit 45). The 2D map fades fully out while the cube is open. Armed Inspect shows only the placement square. At rest there is no wireframe, no coloured axes, and no tick labels; the corner XYZ triad stays. The core is full opacity with a wide vignette outside it. It shows the window coarse from
 the cache first, then level 0 (full resolution), with labels on, drawn as filled
 cell bodies, and a colouring that follows the category panel's focus. Shift+drag
 (or the tab's **Move** tool) pans the live window in XY from inside the cube.
@@ -27,7 +27,7 @@ The context region (a coarse, dimmed region around the window) was removed 2026-
 ### Inspect tab
 
 - Entering Inspect keeps the rail (`getByRole("toolbar", { name: "Drawing tools" })`) and the panel. The panel selects the Inspect tab (`data-testid="context-inspect-toolbar"`, `chrome/inspect-tab.tsx`). The swap follows `mode === "inspect"`, not the cube
-- **Armed** (`data-state="armed"`, no cube open): **Exit Inspect** · "Inspect" · hint "Click to place" · camera `Top | Iso | Side` · **Move** · **Reset view**. Image, Labels, and Cross-section sit inline below that row
+- **Armed** (`data-state="armed"`, no cube open): **Exit Inspect** · "Inspect" · hint "Click to place" · camera `Top | Iso | Side` · **Move** · **Reset view**. Image, Labels, and Slice sit inline below that row
 - **Open** (`data-state="open"`, the cube shows): Exit Inspect · "Inspect · {n} µm" · status chip · **Save window**
 - Status chip (`data-testid="inspect-status"`, `role="status"`, `data-state="refining|ready|error"`): mounted for the whole open session, including at rest. "Refining" while a level loads or the panned or moved window has not settled. At `data-state="ready"` the chip is empty and `sr-only`. A window holding none of the volume shows "Outside the volume". Closing the cube resets the load to refining
 - **Exit Inspect** closes the cube and sets `mode` back to the tool used before Inspect (default `select`). Leaving Inspect any other way (another tool, Python setting `mode`) also closes the cube
@@ -38,16 +38,16 @@ The context region (a coarse, dimmed region around the window) was removed 2026-
 ### Placing and the cube
 
 - Hover in Inspect draws the window square with no model writes, a fixed 300 µm side at any zoom (`hover` events carry `sizeUm: 300` and `sizePx = 300 × 2 ** zoom`); a click places the window (`inspect_size_um = 300`) and opens the Cube dialog, with no selection
-- The cube opens on mouse **release** (the engine's `release` event), not on press: a press-and-drag moves the window (the hover preview following, `inspect_cx` changing) with no cube, and the cube opens at the release point. A press always moves the live window, never a saved entry; the Escape / lost-release / blur ends of a press (below) open nothing
+- The cube opens on mouse **release** (the engine's `release` event), not on press: a press-and-drag moves the window (`inspect_cx` changing) with no cube, and the cube opens at the release point. A press always moves the live window, never a saved entry; the Escape / lost-release / blur ends of a press (below) open nothing
 - The press's drag and release are heard on `window`: releasing over the chrome or outside the widget ends the press and saves the window where it is; Esc, a move with no button held (a lost release) or the page losing focus also end it
-- A drag on the map slides the window live with the cube closed (`data-pan` on the hover preview mirrors nonzero, then settles back to `0,0` once the refetch lands); moves save `inspect_cx`/`inspect_cy` at most every 40 ms and the release saves the final position and opens the cube there
-- The Inspect cube (`role="dialog"`, `aria-label="Cube"`, `z-index` 21) is full-bleed over the plot area (its box matches `.landmarks__body`, or the whole widget in fullscreen) on a transparent canvas. The map outside the region dims to about 35% and stays visible. The hover preview float is hidden while it is open. The start frame is top-down and matches the placed square within 2 CSS px; the camera then pitches to about 38° with orbit 45 over about 700 ms (`--ease-out`). Under `prefers-reduced-motion` the end frame shows at once. Esc and Exit Inspect reverse the tilt, then undim. The rail, Inspect tab, minimap, and depth rail stay put
+- A drag on the map slides the window live with the cube closed; moves save `inspect_cx`/`inspect_cy` at most every 40 ms and the release saves the final position and opens the cube there
+- The Inspect cube (`role="dialog"`, `aria-label="Cube"`, `z-index` 21) is full-bleed over the plot area (its box matches `.landmarks__body`, or the whole widget in fullscreen) on a transparent canvas. The 2D map fades to opacity 0 while the cube is open. There is no hover preview card. The start frame is top-down and matches the placed square within 2 CSS px; pitch, orbit, target, and zoom then ease into the settled Iso pose over about 700 ms (`--ease-out`). Under `prefers-reduced-motion` the end frame shows at once. Esc and Exit Inspect reverse the tilt, then fade the map back in. The rail, Inspect tab, minimap, and depth rail stay put
 - The cube shows the preview level from the shared chunk cache first, then the fine level. The dock budget is `WINDOW_VOXEL_BUDGET` (64 Mi voxels, `data-budget="67108864"`), never unlimited. The harness `?budgets=<preview>,<dock>` still forces a split on the toy pyramid (`data-level`, `data-refining="true"` while loading); reopening an already-loaded window reads every chunk from the cache, with no new chunk requests
-- Camera: orbit (plain drag) around the window; zoom-out stops 2 steps below home. Opening tilts to about 38°. **Top view** returns to pitch 90, **Oblique view** to pitch 35, **Side view** to pitch 0. **Reset view** returns to the top-down home framed to the window; a preset click frames the window as that preset's home view (`reframeOnPreset`)
+- Camera: orbit (plain drag) around the window; zoom-out stops 2 steps below home. Opening lands on Iso pitch 35. **Top view** returns to pitch 90, **Oblique view** to pitch 35, **Side view** to pitch 0. **Reset view** returns to the top-down home framed to the window; a preset click frames the window as that preset's home view (`reframeOnPreset`)
 - Resting view (`data-frame="off"`, `data-slice-count="0"`): no wireframe, no coloured axes, no tick labels. The corner triad (`getByLabel("Axes")`) stays. `data-vignette="on"`. Inspect never shows points (`data-points="0"`). `data-settled` stays false until the tilt is `open` and the fine level has settled
 - An XYZ axis legend (`getByLabel("Axes")`, bottom-right of every cube view, `pointer-events: none`) shows each data axis projected by the camera; `data-axes` = each axis's screen angle (degrees, counter-clockwise from the right), `data-lengths` = projected lengths (0–1). Top-down: `data-axes="0,-90,0"`
-- The user's non-hidden landmarks (`engine.getLandmarkGeometry()`; `subscribeLandmarks` fires on change) are drawn in the cube and the preview on the stack's top face, clipped to the live window; `data-overlays` on `.volume-cube__view` = the clipped feature count
-- The immersive Inspect cube does not draw cell scatter points (issue #423): `data-points` on the dock `.volume-cube__view` stays `0`; there is no Points layer on `context-inspect-toolbar`. The 2D map still uses points vs raster from the View CTA; the hover preview stays image-only (`data-points="0"`) as before
+- The user's non-hidden landmarks (`engine.getLandmarkGeometry()`; `subscribeLandmarks` fires on change) are drawn in the cube on the stack's top face, clipped to the live window; `data-overlays` on `.volume-cube__view` = the clipped feature count
+- The immersive Inspect cube does not draw cell scatter points (issue #423): `data-points` on the dock `.volume-cube__view` stays `0`; there is no Points layer on `context-inspect-toolbar`. The 2D map still uses points vs raster from the View CTA
 - The Landmarks-hosted cube has no category legend — the right panel's category list already shows it
 - No 3D image (`LandmarksWidget(adata)`, or a SpatialData without one): the Inspect tab still opens and the square still places (`data-testid="context-inspect-no-volume"`, "No 3D image: build the widget from a SpatialData with a 3D image"), no cube opens, `saveInspect()` saves nothing, and Esc or Exit leaves Inspect
 
@@ -69,13 +69,12 @@ The context region (a coarse, dimmed region around the window) was removed 2026-
 
 ### Inspect tab settings
 
-- The Inspect tab (`data-testid="context-inspect-toolbar"`, row `context-toolbar-l1`) shows while in Inspect with a 3D image, before a window is placed too: `Top | Iso | Side` (radios "Top view", "Oblique view", "Side view") · **Move** · **Reset view**. Image, Labels, and Cross-section sit inline. Cross-section shows "Loading volume…" (no sliders) until the cube has reported its ranges
+- The Inspect tab (`data-testid="context-inspect-toolbar"`, row `context-toolbar-l1`) shows while in Inspect with a 3D image, before a window is placed too: `Top | Iso | Side` (radios "Top view", "Oblique view", "Side view") · **Move** · **Reset view**. Image, Labels, and Slice sit inline. There is no Cross-section slider section and no loading bar.
 - **Image** (`data-testid="adjust-image"`): Show image (`Switch`, default on), Image projection (`Additive` | `MIP`), Palette, Contrast, Image alpha, Image gamma, Reset image
 - **Labels** (`data-testid="adjust-labels"`): Show labels (`Switch`, default on, disabled with no labels), Label opacity, Reset labels
-- **Slice** (`data-inspect-slice`): presets Single, Slab, Corner, and Wedge; Intersect or Cutaway; plane pills; Add plane; Flip; Hide/Show; Delete; Snap to axes. Oblique planes live in internal slice state. `inspect.cut` and `volume_cut` stay `[]` or six µm numbers. An active oblique plane cuts hard through the volume and the label meshes
-- **Cross-section** (`data-testid="context-cube-cross"`; its section `data-testid="context-cube-cuts"`): X cut, Y cut, Z cut (range sliders in µm) and `Reset cross-section`, which opens every cut, clears the slice planes, and commits `volume_cut` like a slider release
+- **Slice** (`data-inspect-slice`): presets Single, Slab, and Cutaway; Off and Reset when slicing is active; plane pills `1`, `2`, `+` with inline Flip and remove; one Snap to axes switch. Cutaway is the two-plane cutaway preset. Oblique planes live in internal slice state. `inspect.cut` and `volume_cut` stay `[]` or six µm numbers. An active plane cuts hard through the volume and the label meshes. At rest the gizmo shows only the intersection outline. Hover or drag fades in a feathered rectangular ruler plane.
 - **Face plates.** At rest the plates are hidden. Hovering a face fades a plate in over about 120 ms and the cursor becomes grab; a drag uses grabbing. A press on the plate moves that edge (`onCutLive`, then `onCutCommit` on release, the same path as the sliders). Orbit stays everywhere that is not a grabbable face. Shift-drag and the Move tool still pan. While the face is near, hovered, or dragged, a glass chip (`[data-cut-range]`, `landmarks-float`) reads the axis range and follows the cut. `.volume-cube__view` carries `data-cut-anchors`, `data-cut-centers`, `data-cut-near-anchors`, `data-cut-face`, `data-cut-dragging`, and `data-outside="open|cut"`. An inset cut is a hard clip and draws the white inset box. Untouched outer boundaries keep the soft vignette
-- Projection is per layer (`imageMode` / `labelMode`, client-local; `data-image-mode` / `data-label-mode` on `.volume-cube__view`, both `additive` by default). The ray draws that mode, including a thin single-channel stack. Image Additive accumulates samples; image MIP takes the maximum and is drawn opaque, so Image Alpha acts as brightness there. Labels Additive accumulates cell samples front to back; labels MIP takes the single strongest one. Labels composite over the image in every combination. A toggle changes uniforms only (one shader, no recompile). The hover preview draws `imageMode="mip"`, `labelMode="additive"`- Show image (client-local `showImage` → `VolumeCube` `showImage`): off, the image drops from the ray (no refetch); labels still draw, and with both off the cube is an empty frame. `data-image="on|off"` on `.volume-cube__view`, in the cube and the hover preview
+- Projection is per layer (`imageMode` / `labelMode`, client-local; `data-image-mode` / `data-label-mode` on `.volume-cube__view`, both `additive` by default). The ray draws that mode, including a thin single-channel stack. Image Additive accumulates samples; image MIP takes the maximum and is drawn opaque, so Image Alpha acts as brightness there. Labels Additive accumulates cell samples front to back; labels MIP takes the single strongest one. Labels composite over the image in every combination. A toggle changes uniforms only (one shader, no recompile). Show image (client-local `showImage` → `VolumeCube` `showImage`): off, the image drops from the ray (no refetch); labels still draw, and with both off the cube is an empty frame. `data-image="on|off"` on `.volume-cube__view`.
 - Cuts render live and commit `volume_cut` on release; X/Y are window-relative (an untouched/open edge tracks the window as it moves) while Z is absolute. An open Z (`volume_cut` set to `[]` from Python) shows the stack's edges in the Z readout, never ±Infinity. `volume_cut` also commits once, ~250 ms after a window move or pan settles, only while the cube is open
 
 ### Docks
@@ -93,7 +92,7 @@ release). Shift+drag in the cube (or turn on **Move**) to slide the window
 across the tissue; plain drag orbits, and a drag on a cut-face plate moves
 that cut. **Save window** on the Inspect tab keeps it as an inspect selection.
 The Inspect tab holds the camera, Move, Reset view, Image, Labels, and
-Cross-section. Esc or × leaves Inspect. Focus a category or Selection on
+Slice. Esc or × leaves Inspect. Focus a category or Selection on
 Layers to colour the cube.
 
 ## Driving it with Playwright
@@ -165,7 +164,7 @@ counter in one shot), `newCategoryPixels` (the hues a second shot added),
 `getByTestId("context-inspect-toolbar")` (`getByRole("button", { name: "Exit Inspect" | "Save window" })`),
 `getByTestId("inspect-status")`, `getByRole("dialog", { name: "Cube" })`,
 `.volume-cube__view` inside the dialog,
-`getByTestId("adjust-image" | "adjust-labels" | "context-cube-cross" | "context-cube-cuts")`.
+`getByTestId("adjust-image" | "adjust-labels")`, `[data-inspect-slice]`.
 
 Model keys: `mode`, `inspect_cx`, `inspect_cy`, `inspect_size_um`, `volume`,
 `volume_cell_rows`, `volume_cut`, `selections` (`type: "inspect"` entries).
@@ -187,7 +186,7 @@ Placing, the cube and Save:
 
 - Functional: `"hover shows the window square without model writes; click opens the cube"` — hover writes nothing; a click sets `inspect_cx`, opens the Cube dialog, the Inspect tab shows "… µm", `selections` stays empty and there is no Selections row; Esc closes it.
 - Functional: `"a drag moves the window with the cube closed; the cube opens on release"` — mid-drag `inspect_cx` has changed and there is no Cube dialog; the cube appears on mouse up.
-- Functional: `"the cube fills the plot area and Esc returns to the map"` — the dialog's box covers `.landmarks-shell__plot` (within 2 px), the hover preview is hidden, and Esc removes the dialog.
+- Functional: `"the cube fills the plot area and Esc returns to the map"` — the dialog's box covers `.landmarks-shell__plot` (within 2 px), and Esc removes the dialog.
 - Functional: `"the square is a fixed 300 µm at any zoom"` — `getInspectOverlay().sizeUm` stays 300 across a zoom step; `hover` events carry `sizeUm: 300` and `sizePx = 300 × 2 ** zoom`; a click writes `inspect_size_um = 300` and the Inspect tab reads "300 µm".
 - Functional: `"Save creates an inspect selection of the points in the 300 µm square"` — `saveInspect()` is `null` before a placement; after one (with a Z cut), Save makes `selections[0]` a `type: "inspect"` selection, `window` = `{ cx, cy, size_um: 300, cut: volume_cut }`, `point_indices` matching a linear scan (2 of the 3 toy cells); focus moves to it, a `commit` event fires, and its Selections row is `aria-current="true"`.
 - Functional: `"the dock's Save adds one selection and row, then reads Saved until the window moves"` (`?window=100`) — Save adds one entry and one row and turns into a disabled "Saved" (`data-saved="true"`); a move re-enables it and a second Save adds a second row; clicking row 1 restores its window, so the button reads "Saved" again.
@@ -232,12 +231,12 @@ Inspect tab settings:
 - Functional: `"the Inspect tab shows before a window is placed; layer settings are inline"` — the tab shows with no cube; Top view works without the cube.
 - Functional: `"inspect toolbar: presets, MIP, palette, alpha/gamma, committed Z cut"` — Oblique reframes (`data-zoom` changes); Image MIP, viridis, gamma and alpha are uniforms only (`data-channels` stays 1); a Z cut commits `volume_cut[5] = 54`.
 - Functional: `"dragging a volume face commits that cut and hides tissue outside the cut"` (`?window=100`) — Side view, an open cube still draws plates (`[data-cut-plate]`). A drag from the plate centre sets `data-cut-dragging`; `volume_cut[5]` drops and `data-outside` becomes `ghost`.
-- Functional: `"a palette change before placing reaches the hover preview, then the dock"` — viridis picked on the Inspect tab before placing: the preview and then the cube read `data-palette="viridis"`.
+- Functional: `"a palette change before placing reaches the dock"` — viridis picked on the Inspect tab before placing: the cube reads `data-palette="viridis"`. Armed Inspect shows the placement square and no `inspect-preview`.
 - Functional: `"partial cut survives Esc, a map move, and cube reopen"`, `"partial X and Y cuts keep their place in a moved window; open edges stay open"`, `"Python's inspect and volume_cut writes are followed, never written back"`, `"a Z-only cut leaves X and Y whole for any window, edge windows too"` — the cut's window-relative X/Y, Python writes adopted and not echoed (`volume_cut = []` shows Z as `0–64 µm`, never Infinity).
 
 Camera and overlays:
 
-- Functional: `"the cube and the preview open top-down; an axis legend turns with the camera"` — Top view is checked on open; the legend reads `0,-90,0`; a drag changes `data-axes` and unchecks Top; Reset view restores it; the preview's legend is top-down too.
+- Functional: `"the cube opens top-down; an axis legend turns with the camera"` — Top view is checked on open; the legend reads `0,-90,0`; a drag changes `data-axes` and unchecks Top; Reset view restores it.
 - Functional: `"the camera dips 45° below level, not further"`.
 - Functional: `"a camera preset chosen before the dock's first frame is kept"` — with the volume's requests held 400 ms, Oblique clicked while `data-zoom=""` ends at `data-pitch="35"`; closing and reopening keeps Oblique.
 - Functional: `"a preset picked on the bar before placing is the dock's first view"` — Oblique before placing: the cube opens at `data-pitch="35"`.
@@ -251,11 +250,10 @@ Docks:
 
 ## Gotchas
 
-- The `.volume-cube__view` inside `getByRole("dialog", { name: "Cube" })` carries the full `data-*` mirror (`data-channels`, `data-image-format`, `data-label-format`, `data-label-cells`, `data-image-mode`, `data-label-mode`, `data-pan`, `data-pan-mode`, `data-panning`, `data-palette`, `data-image-gamma`, `data-highlight`, `data-coloring`, `data-image`, `data-labels`, `data-level`, `data-refining`, `data-overlays`, `data-zoom`, `data-pitch`, `data-cut-face`, `data-cut-near`, `data-cut-dragging`, `data-cut-anchors`, `data-cut-centers`, `data-cut-near-anchors`); scope selectors to the cube or the preview under test. The hover preview is not interactive, so it draws no plates.
+- The `.volume-cube__view` inside `getByRole("dialog", { name: "Cube" })` carries the full `data-*` mirror (`data-channels`, `data-image-format`, `data-label-format`, `data-label-cells`, `data-image-mode`, `data-label-mode`, `data-pan`, `data-pan-mode`, `data-panning`, `data-palette`, `data-image-gamma`, `data-highlight`, `data-coloring`, `data-image`, `data-labels`, `data-level`, `data-refining`, `data-overlays`, `data-zoom`, `data-pitch`, `data-cut-face`, `data-cut-near`, `data-cut-dragging`, `data-cut-anchors`, `data-cut-centers`, `data-cut-near-anchors`); scope selectors to the cube under test.
 - The cube covers the map while open, so a test that presses or drags on the map closes it first (Esc; an open panel takes the first Esc), then drags; the release reopens the cube (`moveWindow` in the spec). A hover over the map with the cube open reaches nothing.
 - In Inspect the rail keeps the tool radios. Leave with Exit Inspect or Esc, or `setModel(page, { mode })`.
 - `Move` on the Inspect tab (a toggle button) is not the rail's Move radio (`getByRole("radio", { name: "Move" })`).
-- Cross-section's inner section is also a region named "Cross-section": scope with `getByTestId("context-cube-cross")` or `exact: true` plus `.and(...)`.
 - Tests share one page per worker (`frontend/e2e/fixtures.ts`): a test with `page.addInitScript` must be tagged `{ tag: "@isolated" }`.
 - `VolumeCube` is lazy-loaded on first cube open in the dev harness (the dialog shows "Loading cube…" briefly); the built `landmarks.mjs` inlines it, so Viv ships with every Landmarks widget.
 - `volume_cut`'s open X/Y edges are written as the volume's extent, not the window's — assert against the volume bounds, not `inspect_cx ± inspect_size_um/2`, when an edge is untouched.
