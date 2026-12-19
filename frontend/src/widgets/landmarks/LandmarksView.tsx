@@ -9,6 +9,7 @@ import type { MeshLook } from "@/widgets/volume-cube/cell-mesh";
 import { ChunkCache } from "@/widgets/volume-cube/chunk-cache";
 import { volumeCommClientFor } from "@/widgets/volume-cube/volume-comm";
 import type { CubeOverlay } from "@/widgets/volume-cube/overlay-layers";
+import type { MapAlign } from "@/widgets/volume-cube/use-inspect-tilt";
 import { PREVIEW_REGION_BUDGET, WINDOW_VOXEL_BUDGET } from "@/widgets/volume-cube/window-source";
 
 import { decodeF32Base64, decodeI32Base64 } from "./binary";
@@ -129,15 +130,13 @@ export function LandmarksView({
     const ids = new Set(lm.selections.map((s) => String(s.id)));
     for (const id of snapshots.keys()) if (!ids.has(id)) snapshots.delete(id);
   }, [lm.selections, snapshots]);
-  // HTTP volumes load the finest level the texture axis allows. Over the widget
-  // comm (molab), that level is whole multi-megabyte chunks per round trip, so
-  // the dock stays inside the same voxel budget as a local cube. The preview
-  // budget sizes the coarse first step either way.
+  // The dock stays inside WINDOW_VOXEL_BUDGET for HTTP and comm volumes alike.
+  // The preview budget sizes the coarse first step.
   const budgets = useMemo(
     () =>
       cubeBudgets ?? {
         preview: PREVIEW_REGION_BUDGET,
-        dock: volumeComm ? WINDOW_VOXEL_BUDGET : Number.POSITIVE_INFINITY,
+        dock: WINDOW_VOXEL_BUDGET,
       },
     [cubeBudgets, volumeComm],
   );
@@ -203,6 +202,32 @@ export function LandmarksView({
   const inspecting = lm.mode === "inspect";
   // The immersive cube shows only in Inspect (leaving Inspect also closes it).
   const cubeOpen = hasVolume && cube.open && inspecting;
+  const [mapAlign, setMapAlign] = useState<MapAlign | null>(null);
+  useEffect(() => {
+    if (!engine || !cubeOpen) return;
+    const read = () => {
+      const vs = engine.getViewState();
+      const zoom = vs?.zoom;
+      const target = vs?.target;
+      const cx = lm.inspect_cx;
+      const cy = lm.inspect_cy;
+      if (typeof zoom !== "number" || !target || cx == null || cy == null) return;
+      const sizeUm = lm.inspect_size_um || INSPECT_WINDOW_UM;
+      setMapAlign((prev) =>
+        prev &&
+        prev.zoom === zoom &&
+        prev.targetX === target[0] &&
+        prev.targetY === target[1] &&
+        prev.cx === cx &&
+        prev.cy === cy &&
+        prev.sizeUm === sizeUm
+          ? prev
+          : { zoom, targetX: target[0]!, targetY: target[1]!, cx, cy, sizeUm },
+      );
+    };
+    read();
+    return engine.subscribeViewState(() => read());
+  }, [engine, cubeOpen, lm.inspect_cx, lm.inspect_cy, lm.inspect_size_um]);
 
   // The user's landmarks, drawn in the cube views for context.
   const [landmarkGeometry, setLandmarkGeometry] = useState<CubeOverlay[] | null>(null);
@@ -500,6 +525,8 @@ export function LandmarksView({
                 canSave={lm.inspect_cx != null && lm.inspect_cy != null}
                 onExit={inspectCube.exitInspect}
                 onSave={inspectCube.save}
+                slice={inspectCube.slice}
+                onSlice={inspectCube.setSlice}
               />
             ) : inspecting ? (
               <InspectNoVolume onExit={inspectCube.exitInspect} />
@@ -509,7 +536,7 @@ export function LandmarksView({
           }
           footer={
             <>
-              {!inspecting ? (
+              {!cubeOpen ? (
                 <div
                   className="landmarks__chrome-minimap"
                   onMouseDown={(e) => e.stopPropagation()}
@@ -545,7 +572,7 @@ export function LandmarksView({
             </>
           }
           plotEdge={
-            !inspecting && pointsHaveZ ? (
+            pointsHaveZ ? (
               <div
                 className="landmarks__chrome-depth-rail"
                 onMouseDown={(e) => e.stopPropagation()}
@@ -592,6 +619,11 @@ export function LandmarksView({
             }}
             labelAlpha={labelAlpha}
             meshLook={meshLook}
+            slice={inspectCube.slice}
+            onSlice={inspectCube.setSlice}
+            mapAlign={mapAlign}
+            closing={inspectCube.closing}
+            onTiltClosed={inspectCube.onTiltClosed}
           />
         ) : null}
 

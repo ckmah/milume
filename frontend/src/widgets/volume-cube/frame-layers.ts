@@ -214,8 +214,13 @@ export class FramedVolumeView extends VolumeView {
     const scatterLayers = scatter?.length ? scatterPointLayers(scatter, volumeMatrix, id) : [];
     if (!frame) return [...layers, ...scatterLayers, ...extra];
     // Scatter points sit inside the volume; overlays go over the frame's lines.
+    // The resting cube has no wireframe. An axis-aligned cut keeps the hard face
+    // in the shader and the hover plate, without a cage around the soft sides.
+    const cutLines = props.cubeShowFrame === false
+      ? []
+      : cutFrameLayers(props.cubeCutBox as PreBox | null, frameMatrix, id);
+    if (props.cubeShowFrame === false) return [...layers, ...scatterLayers, ...extra];
     const [lines, labels] = frameLayers(frame, frameMatrix, id);
-    const cutLines = cutFrameLayers(props.cubeCutBox as PreBox | null, frameMatrix, id);
     return [...layers, ...scatterLayers, lines, ...cutLines, ...extra, labels];
   }
 }

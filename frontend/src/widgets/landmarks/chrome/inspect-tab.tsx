@@ -1,4 +1,6 @@
 import { useState } from "react";
+import type { SliceBounds, SliceState } from "../../volume-cube/slice-state";
+import { InspectSlice } from "./inspect-slice";
 import { Toolbar } from "@base-ui/react/toolbar";
 import {
   BookmarkCheckIcon,
@@ -170,6 +172,8 @@ export function InspectTab({
   canSave,
   onExit,
   onSave,
+  slice,
+  onSlice,
 }: {
   settings: CubeSettings;
   patch: (p: CubeSettingsPatch) => void;
@@ -187,6 +191,8 @@ export function InspectTab({
   canSave: boolean;
   onExit: () => void;
   onSave: () => void;
+  slice: SliceState;
+  onSlice: (next: SliceState) => void;
 }) {
   const [heldContrastMax, setHeldContrastMax] = useState<number | null>(null);
   const { bounds, render } = settings;
@@ -396,6 +402,8 @@ export function InspectTab({
           onValueChange={(cellAlpha) => patch({ render: { cellAlpha } })}
         />
       </section>
+
+      {cutRanges ? <InspectSlice slice={slice} bounds={cutRanges as SliceBounds} onChange={onSlice} /> : null}
 
       <section aria-label="Cross-section" data-testid="context-cube-cross" className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">

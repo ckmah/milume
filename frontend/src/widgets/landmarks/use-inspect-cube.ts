@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 
 import { DEFAULT_RENDER } from "@/widgets/volume-cube/palettes";
 import type { CubeCut } from "@/widgets/volume-cube/VolumeCube";
+import { EMPTY_SLICE, type InspectTilt, type SliceState } from "@/widgets/volume-cube/slice-state";
+import { motionSkipped } from "@/widgets/volume-cube/motion-skip";
 
 import {
   type CutWindow,
@@ -101,6 +103,11 @@ export type InspectCube = {
   /** The pan's release: save the final window. */
   panEnd: () => void;
   onContrastCommit: (limits: [number, number]) => void;
+  slice: SliceState;
+  setSlice: (next: SliceState) => void;
+  tilt: InspectTilt;
+  closing: boolean;
+  onTiltClosed: () => void;
 };
 
 /**
@@ -159,13 +166,20 @@ export function useInspectCube(facade: AnyModel, lm: LandmarksModel, engine: Eng
           preservedRelRef.current = toRelativeCut(cut as CubeCut, win);
         }
       }
-      if (p.open === true && preservedRelRef.current != null && p.cut === undefined) {
-        patchCubeInner({ ...p, cut: preservedRelRef.current });
+      // Default open tilts in place. Leftover Top is the armed default, not a
+      // request to skip the tilt. Iso and Side chosen before placing stay.
+      const opening = p.open === true && !cubeOpenRef.current;
+      const chosen = p.preset !== undefined ? p.preset : cube.preset;
+      const opened = opening
+        ? { ...p, preset: chosen === "iso" || chosen === "side" ? chosen : null }
+        : p;
+      if (opened.open === true && preservedRelRef.current != null && opened.cut === undefined) {
+        patchCubeInner({ ...opened, cut: preservedRelRef.current });
         return;
       }
-      patchCubeInner(p);
+      patchCubeInner(opened);
     },
-    [cube.bounds, cube.cut, facade, lm.inspect_cx, lm.inspect_cy, lm.inspect_size_um, lm.volume?.origin_um, patchCubeInner],
+    [cube.bounds, cube.cut, cube.preset, facade, lm.inspect_cx, lm.inspect_cy, lm.inspect_size_um, lm.volume?.origin_um, patchCubeInner],
   );
 
   // Leaving Inspect goes back to the tool used before it.
@@ -174,10 +188,27 @@ export function useInspectCube(facade: AnyModel, lm: LandmarksModel, engine: Eng
     if (lm.mode !== "inspect") prevModeRef.current = lm.mode;
   }, [lm.mode]);
   const setMode = lm.setMode;
-  const exitInspect = useCallback(() => {
+  const [slice, setSlice] = useState<SliceState>(EMPTY_SLICE);
+  const [tilt, setTilt] = useState<InspectTilt>("closed");
+  const [closing, setClosing] = useState(false);
+  const finishExit = useCallback(() => {
+    setClosing(false);
+    setTilt("closed");
+    setSlice(EMPTY_SLICE);
     patchCube({ open: false });
     setMode(prevModeRef.current === "inspect" ? "select" : prevModeRef.current);
   }, [setMode, patchCube]);
+  const exitInspect = useCallback(() => {
+    if (cube.open && !motionSkipped()) {
+      setClosing(true);
+      setTilt("exiting");
+      return;
+    }
+    finishExit();
+  }, [cube.open, finishExit]);
+  const onTiltClosed = useCallback(() => {
+    finishExit();
+  }, [finishExit]);
 
   // The last user placement (engine events), consumed by the settle commit.
   const placedRef = useRef<{ x: number; y: number } | null>(null);
@@ -252,12 +283,15 @@ export function useInspectCube(facade: AnyModel, lm: LandmarksModel, engine: Eng
   // the widget's own moves already match and do nothing here.
   useEffect(() => {
     if (!engine || cx == null || cy == null) return;
+    // A pan writes the model before the next save. A cached React snapshot can
+    // still hold the last saved centre; do not snap the live window back to it.
+    if (facade.get("inspect_cx") !== cx || facade.get("inspect_cy") !== cy) return;
     const placed = engine.getInspectOverlay().placed;
     if (placed && placed[0] === cx && placed[1] === cy) return;
     // Not a user placement: nothing to settle.
     placedRef.current = null;
     engine.moveInspectWindow(cx, cy);
-  }, [engine, cx, cy]);
+  }, [engine, cx, cy, facade]);
 
   // `inspect_open` mirrors the cube. The widget writes it when the cube opens
   // or closes (a release, Esc, Exit, leaving Inspect: all read as closed).
@@ -592,6 +626,7 @@ export function useInspectCube(facade: AnyModel, lm: LandmarksModel, engine: Eng
       }
       if (section === "cuts") {
         patchCube({ cut: OPEN_CUT });
+        setSlice(EMPTY_SLICE);
         const { win: w, volume: v } = latest.current;
         if (w && v) write(committedCut(OPEN_CUT, w, v));
       }
@@ -670,6 +705,11 @@ export function useInspectCube(facade: AnyModel, lm: LandmarksModel, engine: Eng
     panWindow,
     panEnd,
     onContrastCommit,
+    slice,
+    setSlice,
+    tilt,
+    closing,
+    onTiltClosed,
   };
 }
 

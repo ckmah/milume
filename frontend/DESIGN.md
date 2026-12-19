@@ -297,7 +297,7 @@ The Landmarks header has a sparkle. While it is off, the section lists landmarks
 - **Minimise mode (target)** (`Shift+\`). Folds chrome in place. The left card keeps its width, inset, and section order. Selections and Landmarks fold to header rows (name, caret). Layers stays the third section of the same card. The right card folds to a data chip. Nothing moves to another container. Depth rail and minimap stay. State persists per user.
 - **Inspect preview placement.** Never over a dock, dock toggle, minimap, tool cluster, view cluster, context bar, or depth rail (8px margin), and never within 24px of the cursor. The nearest free spot to the cursor wins. Shrink (480, then 360, then 280) before overlapping anything.
 - Inspect is a panel tab. The rail and panel stay. Inspect controls live in the Inspect tab. There is no Inspect pill and no Inspect bottom bar. Leaving Inspect restores the tab that was selected before Inspect.
-- Inspect cube. An immersive takeover of the plot area, not a floating window. `role="dialog"` "Cube" fills the plot area (`z-index` 21) and has no chrome of its own. Save, Exit, and view options live on the Inspect tab. Corners match `.landmarks__body` (0 radius, including fullscreen). The rail and panel stay in place. A category or Selection can still be focused from Layers to colour the cube, and a saved window reopened from its row. Leaving Inspect closes it. It fades and scales in from the viewport centre (`--duration-quick`). Under `prefers-reduced-motion` that animation does not run.
+- Inspect cube. The cube tilts in place over the placed square. `role="dialog"` "Cube" fills the plot area (`z-index` 21) on a transparent canvas and has no chrome of its own. The start frame is top-down and matches the square; the camera then pitches to about 38° with the Iso orbit. The map outside the region dims to about 35% and stays visible. Save, Exit, and view options live on the Inspect tab. Corners match `.landmarks__body` (0 radius, including fullscreen). The rail, panel, minimap, and depth rail stay in place. At rest the cube shows no wireframe, no coloured axes, and no tick labels; the corner XYZ triad stays. The core is full opacity and a wide vignette outside the core melts the region into the dimmed map. Hovering a face fades in a plate and a grab cursor. An active slice cuts hard; untouched outer boundaries keep the soft vignette. A category or Selection can still be focused from Layers to colour the cube, and a saved window reopened from its row. Esc and Exit Inspect reverse the tilt, then undim. Under `prefers-reduced-motion` the tilt jumps to the end frame.
 
 ## Accessibility
 
@@ -309,7 +309,7 @@ The Landmarks header has a sparkle. While it is off, the section lists landmarks
 
 **Keyboard.** Dock collapse (`[` / `]`), minimise (`Shift+\`), toolbar radios, tabs, switches, sliders, menus, Inspect exit, and pseudospace reorder handles are keyboard-operable. Full shortcut inventory lives in `PRODUCT.md` (Accessibility & Inclusion).
 
-**Motion.** `MotionConfig reducedMotion="user"` wraps the widget. Inspect cube entrance respects `prefers-reduced-motion`.
+**Motion.** `MotionConfig reducedMotion="user"` wraps the widget. Inspect cube tilt respects `prefers-reduced-motion`.
 
 **Canvas gaps.** Region drawing and map navigation still require pointer input on the plot; document that boundary in product copy rather than implying full keyboard parity on the deck.gl surface.
 

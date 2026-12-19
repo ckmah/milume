@@ -1787,14 +1787,17 @@ body.landmarks-pseudospace-dragging * {
 .landmarks__cube-immersive {
   z-index: 21;
   overflow: hidden;
-  animation: landmarks-cube-open var(--duration-quick, 180ms) var(--ease-out, ease-out);
+  background: transparent;
 }
 
-@keyframes landmarks-cube-open {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
+.landmarks--cube-open .landmarks__plot-host {
+  opacity: 0.35;
+}
+
+.volume-cube__gizmo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 .landmarks--fs .landmarks__cube-immersive,
@@ -1820,7 +1823,11 @@ body.landmarks-pseudospace-dragging * {
   stroke: var(--cut-plate);
   stroke-linejoin: round;
 }
+.volume-cube__plate {
+  transition: fill-opacity 120ms var(--ease-out, ease-out), stroke-opacity 120ms var(--ease-out, ease-out);
+}
 .volume-cube__plate[data-phase="rest"] {
+  visibility: hidden;
   fill-opacity: 0;
   stroke-opacity: 0;
   stroke-width: 1.5;
@@ -1861,17 +1868,11 @@ body.landmarks-pseudospace-dragging * {
 .volume-cube__view[data-cut-near]:not([data-cut-near=""])[data-cut-face=""] canvas {
   cursor: default !important;
 }
-.volume-cube__view[data-cut-cursor="ew-resize"] canvas {
-  cursor: ew-resize !important;
+.volume-cube__view[data-cut-cursor]:not([data-cut-cursor=""]) canvas {
+  cursor: grab !important;
 }
-.volume-cube__view[data-cut-cursor="ns-resize"] canvas {
-  cursor: ns-resize !important;
-}
-.volume-cube__view[data-cut-cursor="nesw-resize"] canvas {
-  cursor: nesw-resize !important;
-}
-.volume-cube__view[data-cut-cursor="nwse-resize"] canvas {
-  cursor: nwse-resize !important;
+.volume-cube__view[data-cut-dragging="true"][data-cut-cursor] canvas {
+  cursor: grabbing !important;
 }
 /* The Move tool: a drag pans the window (deck sets its own cursor on the canvas). */
 .volume-cube__view[data-pan-mode="true"] canvas {

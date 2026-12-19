@@ -373,8 +373,19 @@ function cubeChromeMask(page: Page) {
   ];
 }
 
-function meshShot(view: Locator) {
-  return view.screenshot({ mask: cubeChromeMask(view.page()) });
+async function meshShot(view: Locator) {
+  const page = view.page();
+  const map = page.locator("canvas.landmarks__webgl");
+  await map.evaluate((canvas) => {
+    canvas.style.visibility = "hidden";
+  });
+  try {
+    return await view.screenshot({ mask: cubeChromeMask(page) });
+  } finally {
+    await map.evaluate((canvas) => {
+      canvas.style.visibility = "";
+    });
+  }
 }
 
 /**
@@ -1527,8 +1538,8 @@ test.describe("Landmarks inspect cube", () => {
     await expect(view).toHaveAttribute("data-outside", "open");
     // An open window still draws a plate on every grabbable face. The polygon
     // carries the attributes: an SVG group has no box of its own.
-    await expect(view.locator("[data-cut-plate]").first()).toBeVisible();
-    await expect(view.locator('[data-cut-plate][data-phase="rest"]').first()).toBeVisible();
+    await expect(view.locator("[data-cut-plate]").first()).toBeAttached();
+    await expect(view.locator('[data-cut-plate][data-phase="rest"]').first()).toBeHidden();
     await bar.getByRole("radio", { name: "Side view" }).click();
     await expect(view).toHaveAttribute("data-pitch", "0");
     const point = (attr: string | null, key: string) => {
@@ -1557,7 +1568,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect(view).toHaveAttribute("data-cut-face", "z1");
     await expect(view).toHaveAttribute("data-cut-near", "");
     await expect(view.locator('[data-cut-plate="z1"]')).toHaveAttribute("data-phase", "hover");
-    expect(await cursor()).toMatch(/resize/);
+    expect(await cursor()).toBe("grab");
 
     const before = (await cutOf(page))[5];
     await page.mouse.move(center.x, center.y);
@@ -1565,7 +1576,7 @@ test.describe("Landmarks inspect cube", () => {
     await page.mouse.down();
     await expect(view).toHaveAttribute("data-cut-dragging", "true");
     await expect(view.locator('[data-cut-plate="z1"]')).toHaveAttribute("data-phase", "drag");
-    expect(await cursor()).toMatch(/resize/);
+    expect(await cursor()).toBe("grabbing");
     await page.mouse.move(center.x, center.y + 48, { steps: 6 });
     await expect(view).toHaveAttribute("data-cut-dragging", "true");
     await expect(view.locator("[data-cut-range]")).toBeVisible();
@@ -2003,6 +2014,7 @@ test.describe("Landmarks inspect cube", () => {
     await loadFresh(page, "window=100");
     await openCubeAtCentre(page, { at: [130, 170], raster: true });
     const view = cubeWindow(page).locator(".volume-cube__view");
+    await page.getByRole("radio", { name: "Top view" }).click();
     // Half-µm centre: the level-0 box is X 80-181, Y 120-221, an odd 101 voxels
     // wide (R8 image rows of 101 bytes, not 4-byte aligned, like A2's 667).
     await setModel(page, { inspect_cx: 130.5, inspect_cy: 170.5 });
@@ -2033,6 +2045,7 @@ test.describe("Landmarks inspect cube", () => {
     await reloadWith(page, "window=100");
     await openCubeAtCentre(page, { at: [130, 170], raster: true });
     const view = cubeWindow(page).locator(".volume-cube__view");
+    await page.getByRole("radio", { name: "Top view" }).click();
     await setModel(page, { inspect_cx: 130.5, inspect_cy: 170.5 });
     await openAdjust(page);
     await adjustPanel(page).getByRole("radio", { name: "MIP" }).click();
@@ -2149,6 +2162,7 @@ test.describe("Landmarks inspect cube", () => {
   test("labels draw with contrasting outlines and a faint interior fill", async ({ page }) => {
     await openCubeAtCentre(page, { raster: true });
     const view = cubeWindow(page).locator(".volume-cube__view");
+    await page.getByRole("radio", { name: "Top view" }).click();
     await expect(view).toHaveAttribute("data-refining", "false");
     await setShow(page, "image", false);
     await expect(view).toHaveAttribute("data-labels", "on");
@@ -2839,6 +2853,144 @@ test.describe("Landmarks inspect cube", () => {
     await expect(panel).toHaveAttribute("data-state", "error");
     await expect(panel).toContainText("Volume load failed");
     await expect(page.getByTestId("inspect-status")).toHaveAttribute("data-state", "error");
+  });
+
+  test("Option B resting view hides the wireframe and coloured axes", async ({ page }) => {
+    await openCubeAtCentre(page);
+    const view = cubeWindow(page).locator(".volume-cube__view");
+    await expect(view).toHaveAttribute("data-frame", "off");
+    await expect(view).toHaveAttribute("data-vignette", "on");
+    await expect(view).toHaveAttribute("data-slice-count", "0");
+    await expect(view.getByLabel("Axes")).toBeVisible();
+    await expect(view).toHaveAttribute("data-points", "0");
+    await expect(view).toHaveAttribute("data-budget", "67108864");
+  });
+
+  test("resting view fades outside the core and an oblique slice cuts hard", async ({ page }) => {
+    await reloadWith(page, "window=100");
+    await openCubeAtCentre(page);
+    const view = cubeWindow(page).locator(".volume-cube__view");
+    await page.getByRole("radio", { name: "Top view" }).click();
+    await expect(view).toHaveAttribute("data-settled", "true", { timeout: 30_000 });
+    const profile = async () => {
+      const png = await view.screenshot();
+      return page.evaluate(async (b64) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const ctx = canvas.getContext("2d")!;
+        ctx.drawImage(bitmap, 0, 0);
+        const { data, width, height } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+        const lum = (x: number, y: number) => {
+          const i = (y * width + x) * 4;
+          return (data[i]! + data[i + 1]! + data[i + 2]!) / 3;
+        };
+        const y = Math.round(height * 0.5);
+        const row: number[] = [];
+        for (let x = 0; x < width; x++) row.push(lum(x, y));
+        let maxJump = 0;
+        for (let x = 1; x < width; x++) maxJump = Math.max(maxJump, Math.abs(row[x]! - row[x - 1]!));
+        return {
+          centre: row[Math.round(width * 0.5)]!,
+          edge: row[Math.round(width * 0.22)]!,
+          fade: row[Math.round(width * 0.32)]!,
+          maxJump,
+        };
+      }, png.toString("base64"));
+    };
+    const rest = await profile();
+    // Core stays bright; the outer band is darker; a sample in the band sits between them.
+    expect(rest.centre).toBeGreaterThan(rest.edge + 20);
+    expect(rest.fade).toBeGreaterThan(rest.edge + 8);
+    expect(rest.fade).toBeLessThan(rest.centre);
+
+    await page.getByRole("radio", { name: "Single" }).click();
+    await expect(view).toHaveAttribute("data-slice-count", "1");
+    const ring = await page.evaluate(() => {
+      const path = document.querySelector(".volume-cube__gizmo path[stroke]") as SVGPathElement | null;
+      if (!path?.ownerSVGElement) return null;
+      const point = path.getPointAtLength(path.getTotalLength() * 0.15);
+      const svg = path.ownerSVGElement.getBoundingClientRect();
+      return { x: svg.x + point.x, y: svg.y + point.y };
+    });
+    expect(ring).not.toBeNull();
+    await page.mouse.move(ring!.x, ring!.y);
+    await page.mouse.down();
+    await page.mouse.move(ring!.x + 80, ring!.y + 10, { steps: 8 });
+    await page.mouse.up();
+    const normals = (await view.getAttribute("data-plane-normals")) ?? "";
+    expect(normals).not.toMatch(/^1\.000,0\.000,0\.000/);
+    expect(normals).not.toMatch(/^0\.000,1\.000,0\.000/);
+    expect(normals).not.toMatch(/^0\.000,0\.000,1\.000/);
+    const cut = await profile();
+    expect(cut.maxJump).toBeGreaterThan(rest.maxJump);
+  });
+
+  test("start frame lines up with the placed square within 2 CSS px", async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as unknown as { __milumeHoldTilt?: string }).__milumeHoldTilt = "start";
+    });
+    // The toy volume is 256 µm; a 100 µm square stays inside it, so the cube
+    // window and the placed square are the same box.
+    await page.goto("/?window=100", { waitUntil: "networkidle" });
+    await waitForEngine(page);
+    await openCubeAtCentre(page);
+    const view = cubeWindow(page).locator(".volume-cube__view");
+    await expect(view).toHaveAttribute("data-pitch", "90", { timeout: 15_000 });
+    const err = await view.evaluate((el) => ({
+      dx: Number(el.getAttribute("data-align-dx")),
+      dy: Number(el.getAttribute("data-align-dy")),
+      dw: Number(el.getAttribute("data-align-dw")),
+      dh: Number(el.getAttribute("data-align-dh")),
+    }));
+    expect(Math.abs(err.dx), JSON.stringify(err)).toBeLessThanOrEqual(2);
+    expect(Math.abs(err.dy), JSON.stringify(err)).toBeLessThanOrEqual(2);
+    expect(Math.abs(err.dw), JSON.stringify(err)).toBeLessThanOrEqual(2);
+    expect(Math.abs(err.dh), JSON.stringify(err)).toBeLessThanOrEqual(2);
+  });
+
+  test("oblique presets, axis snap, and inspect.cut stay compatible", async ({ page }) => {
+    await reloadWith(page, "window=100");
+    await openCubeAtCentre(page);
+    const view = cubeWindow(page).locator(".volume-cube__view");
+    const tab = page.getByTestId("context-inspect-toolbar");
+    await tab.getByRole("radio", { name: "Slab" }).click();
+    await expect(view).toHaveAttribute("data-slice-count", "2");
+    await tab.getByRole("radio", { name: "Corner" }).click();
+    await expect(view).toHaveAttribute("data-slice-count", "2");
+    await expect(view).toHaveAttribute("data-slice-mode", "cutaway");
+    await tab.getByRole("radio", { name: "Wedge" }).click();
+    await expect(view).toHaveAttribute("data-slice-count", "3");
+    await expect(view).toHaveAttribute("data-slice-mode", "intersect");
+    await tab.getByRole("switch", { name: "Snap to axes" }).click();
+    await expect(view).toHaveAttribute("data-slice-snap", "true");
+    await tab.getByRole("radio", { name: "Single" }).click();
+    await expect(view).toHaveAttribute("data-slice-count", "1");
+    const normals = await view.getAttribute("data-plane-normals");
+    expect(normals).toMatch(/^1\.000,0\.000,0\.000/);
+    await setModel(page, { volume_cut: [80, 150, 85, 185, 8, 56] });
+    await expect(view).toHaveAttribute("data-outside", "cut");
+    const cut = (await getModel(page, "volume_cut")) as number[];
+    expect(cut).toHaveLength(6);
+    await page.getByRole("button", { name: "Reset cross-section" }).click();
+    await expect(view).toHaveAttribute("data-slice-count", "0");
+    await expect(view).toHaveAttribute("data-outside", "open");
+  });
+
+  test("Esc reverses the tilt and returns to the map", async ({ page }) => {
+    // Boot skips motion. This check needs the reverse tilt itself.
+    await page.evaluate(() => {
+      const w = window as unknown as { __milumeSkipMotion?: boolean; __milumeHoldTilt?: string };
+      w.__milumeSkipMotion = false;
+      delete w.__milumeHoldTilt;
+    });
+    await openCubeAtCentre(page);
+    const view = cubeWindow(page).locator(".volume-cube__view");
+    // Settled already waits for the tilt to finish and the fine level to land.
+    await expect(view).toHaveAttribute("data-settled", "true", { timeout: 30_000 });
+    await expect(view).toHaveAttribute("data-tilt", "open");
+    await page.keyboard.press("Escape");
+    await expect(view).toHaveAttribute("data-tilt", "exiting");
+    await expect(cubeWindow(page)).toHaveCount(0);
   });
 
   test("Cross-section shows a loading readout before cut ranges exist", async ({ page }) => {
