@@ -1,6 +1,6 @@
 # Public API pattern
 
-A change to anything under `public` in [`.github/public-api.json`](../.github/public-api.json) (`milume.__all__` exports and `_PUBLIC_TRAITS`) proceeds when it meets every rule below. Post this checklist, with every item ticked, as a PR comment, then remove the `needs-clarence` label that the `public-api` check added. Any unticked rule is a deviation: stop and ask Clarence.
+A change to anything under `public` in [`.github/public-api.json`](../.github/public-api.json) (`milume.__all__` exports and `_PUBLIC_TRAITS`) proceeds when it meets every rule below. Post this checklist, with every item ticked, as a PR comment, then remove the `needs-approval` label that the `public-api` check added. Any unticked rule is a deviation: stop and ask Clarence.
 
 The `public-api` check only labels. It still passes on a public API diff. A green check is not permission.
 
@@ -64,4 +64,4 @@ Paste this on the PR and tick what holds:
 - [ ] In-repo demo notebook runs clean
 ```
 
-If every box is ticked, remove `needs-clarence` and merge after the required checks and the Cursor agent review pass. If any box is empty, ask Clarence with the PR link and the unticked items. Do not merge until he answers.
+If every box is ticked, remove `needs-approval` and merge after the required checks and the Cursor agent review pass. If any box is empty, ask Clarence with the PR link and the unticked items. Do not merge until he answers.

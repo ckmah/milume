@@ -63,8 +63,8 @@ jobs:
           set -euo pipefail
           repo="repos/${GITHUB_REPOSITORY}"
           gh label create public-api --color B60205 --description "Changes milume's public API" -R "${GITHUB_REPOSITORY}" 2>/dev/null || true
-          gh label create needs-clarence --color D93F0B --description "Stops for Clarence before merge" -R "${GITHUB_REPOSITORY}" 2>/dev/null || true
-          gh api "${repo}/issues/${PR}/labels" -f "labels[]=public-api" -f "labels[]=needs-clarence" >/dev/null
+          gh label create needs-approval --color D93F0B --description "Stops for Clarence before merge" -R "${GITHUB_REPOSITORY}" 2>/dev/null || true
+          gh api "${repo}/issues/${PR}/labels" -f "labels[]=public-api" -f "labels[]=needs-approval" >/dev/null
       - name: Comment on the public API report
         if: steps.api.outputs.public_changed == 'true' || steps.api.outputs.internal_changed == 'true'
         env:

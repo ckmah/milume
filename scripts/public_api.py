@@ -133,7 +133,7 @@ def main(argv: list[str]) -> int:
     if "--report" in argv:
         parts = ["<!-- public-api-report -->", "### Public API check"]
         if public:
-            parts += ["", "**Public API changed.** This PR stops for Clarence (`needs-clarence`).", ""] + [f"- {x}" for x in public]
+            parts += ["", "**Public API changed.** This PR stops for Clarence (`needs-approval`).", ""] + [f"- {x}" for x in public]
         if internal:
             parts += ["", "Internal synced traits changed (not gating):", ""] + [f"- {x}" for x in internal]
         if errors:

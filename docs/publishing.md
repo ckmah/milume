@@ -15,7 +15,7 @@ One-time setup (trusted publishing — no API tokens in GitHub secrets):
    The project must exist on PyPI before the first trusted publish (upload once manually or
    register the name first).
 
-Public API (`milume.__all__`, `_PUBLIC_TRAITS`) is snapshotted in `.github/public-api.json`; `npm run check:public-api` fails on drift. A PR into `main` that changes the public API gets `public-api` + `needs-clarence`. Changelog lines are written only in the release PR.
+Public API (`milume.__all__`, `_PUBLIC_TRAITS`) is snapshotted in `.github/public-api.json`; `npm run check:public-api` fails on drift. A PR into `main` that changes the public API gets `public-api` + `needs-approval`. Changelog lines are written only in the release PR.
 
 ## Release flow
 
