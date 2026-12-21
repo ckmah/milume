@@ -75,12 +75,6 @@ export function applyCubeRenderShaderUniforms(layer: LayerLike): void {
     cutZ1: frac?.[5] ?? 1,
     meshOn: meshOn ? 1 : 0,
     vigBand: clip?.vigBand ?? 0,
-    hardX0: clip?.hard[0] ?? 0,
-    hardX1: clip?.hard[1] ?? 0,
-    hardY0: clip?.hard[2] ?? 0,
-    hardY1: clip?.hard[3] ?? 0,
-    hardZ0: clip?.hard[4] ?? 0,
-    hardZ1: clip?.hard[5] ?? 0,
     planeCount: clip?.planeCount ?? 0,
     clipMode: clip?.clipMode ?? 0,
     plane0: clip?.planes[0] ?? [0, 0, 0, 0],
@@ -90,15 +84,15 @@ export function applyCubeRenderShaderUniforms(layer: LayerLike): void {
     plane4: clip?.planes[4] ?? [0, 0, 0, 0],
     plane5: clip?.planes[5] ?? [0, 0, 0, 0],
   };
+  const { viewport, device } = layer.context;
+  uniforms.meshViewport = Array.from(device.gl.getParameter(device.gl.VIEWPORT) as Int32Array);
   if (meshOn) {
-    const { viewport, device } = layer.context;
     const m = new Matrix4(viewport.projectionMatrix)
       .multiplyRight(viewport.viewMatrix)
       .multiplyRight(layer.props.modelMatrix ?? new Matrix4())
       .multiplyRight(layer.state.scaleMatrix ?? new Matrix4())
       .multiplyRight(layer.props.resolutionMatrix ?? new Matrix4());
     uniforms.meshInv = Array.from(m.invert());
-    uniforms.meshViewport = Array.from(device.gl.getParameter(device.gl.VIEWPORT) as Int32Array);
   }
   model.shaderInputs.setProps({ cubeRender: uniforms });
 }
@@ -122,12 +116,6 @@ type CubeUniforms = Partial<RenderSettings> & {
   meshInv?: number[];
   meshViewport?: number[];
   vigBand?: number;
-  hardX0?: number;
-  hardX1?: number;
-  hardY0?: number;
-  hardY1?: number;
-  hardZ0?: number;
-  hardZ1?: number;
   planeCount?: number;
   clipMode?: number;
   plane0?: [number, number, number, number];
@@ -138,10 +126,9 @@ type CubeUniforms = Partial<RenderSettings> & {
   plane5?: [number, number, number, number];
 };
 
-/** Packed clip for the ray: vignette, hard faces, and up to six planes. */
+/** Packed clip for the ray: viewport-edge fade and up to six planes. */
 export type CubeClipUniforms = {
   vigBand: number;
-  hard: [number, number, number, number, number, number];
   planeCount: number;
   /** 0 intersect, 1 cutaway. */
   clipMode: number;
@@ -171,12 +158,6 @@ const CUBE_RENDER_UNIFORM_TYPES = {
     meshInv: "mat4x4<f32>",
     meshViewport: "vec4<f32>",
     vigBand: "f32",
-    hardX0: "f32",
-    hardX1: "f32",
-    hardY0: "f32",
-    hardY1: "f32",
-    hardZ0: "f32",
-    hardZ1: "f32",
     planeCount: "f32",
     clipMode: "f32",
     plane0: "vec4<f32>",
@@ -208,12 +189,6 @@ const CUBE_RENDER_DEFAULT_UNIFORMS = {
     meshInv: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
     meshViewport: [0, 0, 1, 1],
     vigBand: 0,
-    hardX0: 0,
-    hardX1: 0,
-    hardY0: 0,
-    hardY1: 0,
-    hardZ0: 0,
-    hardZ1: 0,
     planeCount: 0,
     clipMode: 0,
     plane0: [0, 0, 0, 0],
@@ -260,12 +235,6 @@ function cubeRenderGetUniforms(render: CubeUniforms = {}) {
     meshInv: render.meshInv ?? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
     meshViewport: render.meshViewport ?? [0, 0, 1, 1],
     vigBand: render.vigBand ?? 0,
-    hardX0: render.hardX0 ?? 0,
-    hardX1: render.hardX1 ?? 0,
-    hardY0: render.hardY0 ?? 0,
-    hardY1: render.hardY1 ?? 0,
-    hardZ0: render.hardZ0 ?? 0,
-    hardZ1: render.hardZ1 ?? 0,
     planeCount: render.planeCount ?? 0,
     clipMode: render.clipMode ?? 0,
     plane0: render.plane0 ?? [0, 0, 0, 0],
@@ -279,19 +248,13 @@ function cubeRenderGetUniforms(render: CubeUniforms = {}) {
 
 const CUBE_CLIP_GLSL = `\
 float cubeVig = 1.0;
-float cubeMipVig = 1.0;
 
-float cubeSideFade(float t, float hardLo, float hardHi) {
+float cubeViewportEdgeFade() {
   if (cubeRender.vigBand <= 0.001) return 1.0;
-  float lo = hardLo > 0.5 ? 1.0 : smoothstep(0.0, cubeRender.vigBand, t);
-  float hi = hardHi > 0.5 ? 1.0 : smoothstep(0.0, cubeRender.vigBand, 1.0 - t);
-  return lo * hi;
-}
-
-float cubeVignetteFactor(vec3 q) {
-  return cubeSideFade(q.x, cubeRender.hardX0, cubeRender.hardX1)
-    * cubeSideFade(q.y, cubeRender.hardY0, cubeRender.hardY1)
-    * cubeSideFade(q.z, cubeRender.hardZ0, cubeRender.hardZ1);
+  vec2 uv = (gl_FragCoord.xy - cubeRender.meshViewport.xy) / max(cubeRender.meshViewport.zw, vec2(1e-4));
+  float band = cubeRender.vigBand;
+  return smoothstep(0.0, band, uv.x) * smoothstep(0.0, band, 1.0 - uv.x)
+    * smoothstep(0.0, band, uv.y) * smoothstep(0.0, band, 1.0 - uv.y);
 }
 
 vec4 cubePlaneAt(int i) {
@@ -349,12 +312,6 @@ uniform cubeRenderUniforms {
   mat4 meshInv;
   vec4 meshViewport;
   float vigBand;
-  float hardX0;
-  float hardX1;
-  float hardY0;
-  float hardY1;
-  float hardZ0;
-  float hardZ1;
   float planeCount;
   float clipMode;
   vec4 plane0;
@@ -450,12 +407,6 @@ uniform cubeRenderUniforms {
   mat4 meshInv;
   vec4 meshViewport;
   float vigBand;
-  float hardX0;
-  float hardX1;
-  float hardY0;
-  float hardY1;
-  float hardZ0;
-  float hardZ1;
   float planeCount;
   float clipMode;
   vec4 plane0;
@@ -664,11 +615,11 @@ const IN_CUT = `
       (p.x - xS.x) / max(xS.y - xS.x, 1e-6),
       (p.y - yS.x) / max(yS.y - yS.x, 1e-6),
       (p.z - zS.x) / max(zS.y - zS.x, 1e-6));
-    cubeVig = cubeVignetteFactor(cubeQ);
     bool inPlanes = cubePlaneKeep(cubeQ);`;
 
 const RENDERING_SINGLE = {
   _BEFORE_RENDER: `
+  cubeVig = cubeViewportEdgeFade();
   vec4 acc = vec4(0.0);
   float meshT0;
   float meshT1;
@@ -707,7 +658,6 @@ const RENDERING_SINGLE = {
       if (cubeRender.imageMip > 0.5) {
         if (intensityValue0 > maxImage) {
           maxImage = intensityValue0;
-          cubeMipVig = cubeVig;
         }
       } else if (acc.a < 0.95) {
         vec4 im = imageSample(intensityValue0);
@@ -722,7 +672,6 @@ const RENDERING_SINGLE = {
   _AFTER_RENDER: `
   color = acc;
   if (cubeRender.imageMip > 0.5) {
-    cubeVig = cubeMipVig;
     vec4 im = imageSample(maxImage);
     color = vec4(im.rgb * cubeRender.imageAlpha * cubeRender.imageOn, cubeRender.imageOn);
   }
@@ -743,6 +692,7 @@ const RENDERING_SINGLE = {
 
 const RENDERING_MULTI = {
   _BEFORE_RENDER: `
+  cubeVig = cubeViewportEdgeFade();
   vec4 acc = vec4(0.0);
   float meshT0;
   float meshT1;
@@ -814,7 +764,6 @@ const RENDERING_MULTI = {
 #endif
     } else if (imageHere) {
       if (cubeRender.imageMip > 0.5) {
-        if (intensityValue0 > maxImage0) cubeMipVig = cubeVig;
         maxImage0 = max(maxImage0, intensityValue0);
 #if NUM_CHANNELS > 1
         maxImage1 = max(maxImage1, intensityValue1);
@@ -867,7 +816,6 @@ const RENDERING_MULTI = {
 #endif
   color = acc;
   if (cubeRender.imageMip > 0.5) {
-    cubeVig = cubeMipVig;
     vec4 im = vec4(0.0);
 #if NUM_CHANNELS == 1
     im = imageSample(maxImage0);
@@ -933,7 +881,6 @@ export const RENDERING_MULTI_ACC_CH1_DEBUG = {
   color = acc;
 #endif
   if (cubeRender.imageMip > 0.5) {
-    cubeVig = cubeMipVig;
     vec4 im = vec4(0.0);
 #if NUM_CHANNELS == 1
     im = imageSample(maxImage0);
@@ -982,7 +929,7 @@ type LayerLike = {
     contrastLimits?: [number, number][] | null;
     /** The meshes' offscreen surfaces for this view (cell-mesh.ts). */
     cubeMeshTarget?: MeshTarget | null;
-    /** Vignette, hard faces, and oblique planes. Omitted: no fade and no extra planes. */
+    /** Viewport-edge fade and oblique planes. Omitted: no fade and no extra planes. */
     cubeClip?: CubeClipUniforms;
     modelMatrix?: Matrix4 | null;
     resolutionMatrix?: Matrix4 | null;

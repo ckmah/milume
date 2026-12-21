@@ -2719,6 +2719,87 @@ test.describe("Landmarks inspect cube", () => {
     expect(cut.maxJump).toBeGreaterThan(rest.maxJump);
   });
 
+  test("viewport edges feather and data edges inside the viewport stay crisp", async ({ page }) => {
+    await reloadWith(page, "window=100");
+    await openCubeAtCentre(page);
+    const view = cubeWindow(page).locator(".volume-cube__view");
+    await page.getByRole("radio", { name: "Top view" }).click();
+    await expect(view).toHaveAttribute("data-settled", "true", { timeout: 30_000 });
+    await hideTranscripts(page);
+    const homePng = await view.screenshot();
+    const home = await page.evaluate(async (b64) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(bitmap, 0, 0);
+      const { data, width, height } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+      const lum = (x: number, y: number) => {
+        const i = (y * width + x) * 4;
+        return (data[i]! + data[i + 1]! + data[i + 2]!) / 3;
+      };
+      const y = Math.round(height * 0.5);
+      return {
+        centre: lum(Math.round(width * 0.5), y),
+        edge: lum(Math.round(width * 0.22), y),
+        band: lum(Math.round(width * 0.32), y),
+      };
+    }, homePng.toString("base64"));
+    expect(home.centre).toBeGreaterThan(home.edge + 20);
+    expect(home.band).toBeGreaterThan(home.edge + 8);
+    expect(home.band).toBeLessThan(home.centre);
+    const box = (await view.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const z0 = Number(await view.getAttribute("data-zoom"));
+    for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 400);
+    await expect.poll(async () => Number(await view.getAttribute("data-zoom"))).toBeLessThan(z0);
+    await expect(view).toHaveAttribute("data-settled", "true", { timeout: 30_000 });
+    const png = await view.screenshot();
+    const profile = await page.evaluate(async (b64) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(bitmap, 0, 0);
+      const { data, width, height } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+      const pix = (x: number, y: number) => {
+        const i = (y * width + x) * 4;
+        return [data[i]!, data[i + 1]!, data[i + 2]!] as const;
+      };
+      const lumAt = (x: number, y: number) => {
+        const [r, g, b] = pix(x, y);
+        return (r + g + b) / 3;
+      };
+      const bg = pix(2, 2);
+      const tissue = (x: number, y: number) => {
+        const [r, g, b] = pix(x, y);
+        return Math.abs(r - bg[0]) + Math.abs(g - bg[1]) + Math.abs(b - bg[2]) > 48;
+      };
+      const y = Math.round(height * 0.5);
+      let dataLo = 0;
+      while (dataLo < width && !tissue(dataLo, y)) dataLo++;
+      let dataHi = width - 1;
+      while (dataHi > 0 && !tissue(dataHi, y)) dataHi--;
+      const inset = Math.max(2, Math.round((dataHi - dataLo) * 0.04));
+      return {
+        width,
+        dataLo,
+        dataHi,
+        background: lumAt(2, 2),
+        viewportEdge: lumAt(Math.round(width * 0.02), y),
+        dataEdge: lumAt(Math.min(width - 1, dataLo + inset), y),
+        interior: lumAt(Math.round((dataLo + dataHi) / 2), y),
+      };
+    }, png.toString("base64"));
+    expect(profile.dataHi - profile.dataLo).toBeGreaterThan(40);
+    expect(profile.dataLo).toBeGreaterThan(profile.width * 0.08);
+    expect(Math.abs(profile.interior - profile.background)).toBeGreaterThan(20);
+    expect(Math.abs(profile.dataEdge - profile.interior)).toBeLessThan(
+      Math.abs(profile.dataEdge - profile.background),
+    );
+    expect(Math.abs(profile.viewportEdge - profile.background)).toBeLessThan(
+      Math.abs(profile.interior - profile.background),
+    );
+  });
+
   test("start frame lines up with the placed square within 2 CSS px", { tag: "@isolated" }, async ({ page }) => {
     await page.addInitScript(() => {
       (window as unknown as { __milumeHoldTilt?: string }).__milumeHoldTilt = "start";

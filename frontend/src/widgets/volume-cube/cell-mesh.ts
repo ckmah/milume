@@ -182,11 +182,11 @@ void main(void) {
   float rim = (1.0 - ndv) * (1.0 - ndv);
   fragDepth = vec4(packDepth(gl_FragCoord.z), 1.0);
   if (back) {
-    fragColor = vec4(color.rgb, color.a * mix(cellMeshClip.backMin, layer.opacity, rim) * cellMeshVignette(vMeshUm));
+    fragColor = vec4(color.rgb, color.a * mix(cellMeshClip.backMin, layer.opacity, rim) * cellMeshViewportFade());
     return;
   }
   vec3 lightColor = lighting_getLightColor(color.rgb, cameraPosition, position_commonspace.xyz, normal);
-  fragColor = vec4(lightColor, color.a * mix(cellMeshClip.frontMin, layer.opacity, rim) * cellMeshVignette(vMeshUm));
+  fragColor = vec4(lightColor, color.a * mix(cellMeshClip.frontMin, layer.opacity, rim) * cellMeshViewportFade());
 }
 `;
 
@@ -300,16 +300,8 @@ class CellMeshLayer extends SimpleMeshLayer {
       frontMin: front,
       backMin: (front + opacity) / 2,
       vigBand: fade.vigBand,
-      hardX0: fade.hard[0],
-      hardX1: fade.hard[1],
-      hardY0: fade.hard[2],
-      hardY1: fade.hard[3],
-      hardZ0: fade.hard[4],
-      hardZ1: fade.hard[5],
       planeCount: fade.planeCount,
       clipMode: fade.clipMode,
-      vigLo: fade.vigLo,
-      vigHi: fade.vigHi,
       plane0: fade.planes[0] ?? [0, 0, 0, 0],
       plane1: fade.planes[1] ?? [0, 0, 0, 0],
       plane2: fade.planes[2] ?? [0, 0, 0, 0],
@@ -326,7 +318,7 @@ class CellMeshLayer extends SimpleMeshLayer {
       const pass = device.beginRenderPass({ framebuffer: surface.framebuffer, clearColor: [0, 0, 0, 0], clearDepth: 1, parameters: { viewport } });
       context.renderPass = pass;
       try {
-        model.shaderInputs.setProps({ cellMeshClip: { ...uniforms, backPass } });
+        model.shaderInputs.setProps({ cellMeshClip: { ...uniforms, backPass, viewport } });
         if (device.withParametersWebGL) device.withParametersWebGL({ [GL_DEPTH_TEST]: true }, draw);
         else draw();
       } finally {

@@ -53,14 +53,11 @@ import { cellMeshClipBox, type ClipShade } from "./cell-mesh-clip";
 import {
   EMPTY_SLICE,
   VIGNETTE_BAND,
-  hardBoundaryData,
-  hardBoundaryFlags,
   mapPlane,
   planesToMesh,
   planesToShader,
   pushPlane,
   tiltPlane,
-  vignetteFactor,
   type InspectTilt,
   type SliceState,
 } from "./slice-state";
@@ -1248,12 +1245,9 @@ export function VolumeCube({
     }));
   }, [tiltLive, tilt.pose, tilt.phase, fits, viewPixelSize, box, home, cameraRef]);
 
-  const hardShader = hardBoundaryFlags(shownCut, winX, winY, stackZ);
-  const hardData = hardBoundaryData(shownCut, winX, winY, stackZ);
   const shaderPlanes = planesToShader(slice.planes, winX, winY, stackZ);
   const cubeClip: CubeClipUniforms = {
     vigBand: vignette ? VIGNETTE_BAND : 0,
-    hard: hardShader,
     planeCount: shaderPlanes.count,
     clipMode: slice.mode === "cutaway" ? 1 : 0,
     planes: shaderPlanes.packed,
@@ -1287,31 +1281,8 @@ export function VolumeCube({
   );
   const placedOverlays = useMemo(() => {
     if (!overlays?.length || !liveBox || !cubeFrame) return null;
-    const placed = placeOverlays(overlays, toWorldXY, windowRect, cubeFrame.size[2]);
-    if (!vignette) return placed;
-    const fade = (x: number, y: number) => {
-      const tx = x / (winW || 1);
-      const tyData = 1 - y / ((winH * ry) || 1);
-      return vignetteFactor(tx, hardData[0], hardData[1]) * vignetteFactor(tyData, hardData[2], hardData[3]);
-    };
-    const tint = (color: [number, number, number, number], a: number): [number, number, number, number] => [
-      color[0],
-      color[1],
-      color[2],
-      Math.round(color[3] * a),
-    ];
-    return {
-      ...placed,
-      paths: placed.paths.map((path) => {
-        const mid = path.path[Math.floor(path.path.length / 2)] ?? path.path[0];
-        return { ...path, color: tint(path.color, mid ? fade(mid[0], mid[1]) : 1) };
-      }),
-      points: placed.points.map((point) => ({
-        ...point,
-        color: tint(point.color, fade(point.position[0], point.position[1])),
-      })),
-    };
-  }, [overlays, liveBox, cubeFrame, toWorldXY, windowRect, vignette, winW, winH, ry, hardData]);
+    return placeOverlays(overlays, toWorldXY, windowRect, cubeFrame.size[2]);
+  }, [overlays, liveBox, cubeFrame, toWorldXY, windowRect]);
   const scatterInCut = useMemo(() => {
     if (!scatterPoints?.length) return scatterPoints ?? [];
     if (!outsideCut) return scatterPoints;
@@ -1380,17 +1351,11 @@ export function VolumeCube({
       clip: cellMeshClipBox([cx0, cx1, cy0, cy1, cz0, cz1], stackZ, mesh.originUm),
       shade: ((): ClipShade => {
         const meshPlanes = planesToMesh(slice.planes, mesh.originUm);
-        const sx = winX[1] - winX[0];
-        const sy = winY[1] - winY[0];
-        const sz = stackZ[1] - stackZ[0];
         return {
           vigBand: vignette ? VIGNETTE_BAND : 0,
-          hard: hardData,
           planeCount: meshPlanes.count,
           clipMode: slice.mode === "cutaway" ? 1 : 0,
           planes: meshPlanes.packed,
-          vigLo: [winX[0] - mesh.originUm[0], winY[0] - mesh.originUm[1], stackZ[0] - mesh.originUm[2]],
-          vigHi: [winX[0] - mesh.originUm[0] + sx, winY[0] - mesh.originUm[1] + sy, stackZ[0] - mesh.originUm[2] + sz],
         };
       })(),
       opacity: render.cellAlpha,
@@ -1536,7 +1501,6 @@ export function VolumeCube({
       cubeClip.vigBand,
       cubeClip.planeCount,
       cubeClip.clipMode,
-      cubeClip.hard.join(","),
       cubeClip.planes.map((p) => p.join(",")).join(";"),
       placedOverlays,
       drawnScatterPoints,
