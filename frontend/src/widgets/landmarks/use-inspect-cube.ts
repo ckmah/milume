@@ -598,8 +598,6 @@ export function useInspectCube(facade: AnyModel, lm: LandmarksModel, engine: Eng
   const contrastHi = openedContrastRef.current?.[1] ?? defaultContrast[1];
   const onContrastCommit = useCallback(
     (limits: [number, number]) => {
-      const rows = facade.get("_image_channels") as unknown[] | undefined;
-      if (Array.isArray(rows) && rows.length) return;
       const vol = { ...(facade.get("volume") as Record<string, unknown> | undefined) };
       const prev = vol.contrast_limits as [number, number] | undefined;
       if (prev && prev[0] === limits[0] && prev[1] === limits[1]) return;

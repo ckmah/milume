@@ -80,7 +80,7 @@ Model keys: `selections` (`type: "inspect"` entries with `window`),
 
 ## Gotchas
 
-- Small toy pyramids can make every level fit the default voxel budgets; override with `?budgets=<preview>,<dock>` (goto `/?budgets=20000,300000&window=100`) to force a level split; `window=100` keeps the square smaller than the 256 µm toy volume and the canvas — see `"the dock shows the coarse level first, then refines"` (inspect-cube.md).
+- The unified pyramid can make every level fit the default voxel budgets; override with `?budgets=<preview>,<dock>` (goto `/?budgets=20000,300000&window=100`) to force a level split; `window=100` keeps the square smaller than the 750 µm volume and the canvas — see `"the dock shows the coarse level first, then refines"` (inspect-cube.md).
 - Scope cube selectors to `getByRole("dialog", { name: "Cube" })`.
 - Rows stay in the DOM while Inspect collapses the dock (it is `inert`, so not hoverable or clickable): reading a thumbnail's `src` works, hovering or clicking needs `openSelectionsDock` first.
 - Names depend on `active_category` at creation: a test that needs a predictable `inspect <n>` clears it (`setModel(page, { active_category: "" })`). Two saves of different windows rarely share a categorical name, so id-reuse tests need the fallback.

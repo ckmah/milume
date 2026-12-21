@@ -237,7 +237,7 @@ export async function analyzeIssue395PanckSitesInCubeView(page: Page): Promise<P
   const png = await page.locator(CUBE_VIEW_SEL).screenshot();
   const channels = await page.locator(CUBE_VIEW_SEL).getAttribute("data-channels");
   const panckTestSource =
-    channels === "2"
+    Number(channels) >= 2
       ? `function isPanck(R,G,B){
   const luma=R+G+B;
   if(luma<45)return false;
@@ -679,7 +679,7 @@ export async function expectCubePanckOffDimsMagentaLive(page: Page) {
       return rows.find((c) => c.name === "PanCK")?.visible;
     })
     .toBe(false);
-  await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-channels", "1", { timeout: 30_000 });
+  await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-channels", "2", { timeout: 30_000 });
   await page.waitForTimeout(700);
   const after = await cubeGlTintStats(page, CUBE_CONTRAST_INSET);
   expect(after).toBeTruthy();
@@ -694,7 +694,7 @@ export async function expectCubePanckOffDimsMagentaLive(page: Page) {
 export async function expectCubeDapiOnlyShowsVolume(page: Page) {
   await page.evaluate(() => {
     const rows = window.__landmarksModel.get("_image_channels") as Array<{ name: string; visible: boolean }>;
-    const next = rows.map((r) => (r.name === "PanCK" ? { ...r, visible: false } : r));
+    const next = rows.map((r) => (r.name === "PanCK" || r.name === "CD3" ? { ...r, visible: false } : r));
     window.__landmarksModel.set("_image_channels", next);
     window.__landmarksModel.save_changes();
   });
@@ -840,7 +840,7 @@ export async function expectCubeMainViewportChangesWhenPanckToggledViaLayers(pag
       return rows.find((c) => c.name === "PanCK")?.visible;
     })
     .toBe(false);
-  await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-channels", "1", { timeout: 30_000 });
+  await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-channels", "2", { timeout: 30_000 });
   await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-refining", "false", { timeout: 120_000 });
   await page.waitForTimeout(800);
   await expectMapCubeImageChannelStateAligned(page);
@@ -869,7 +869,7 @@ export async function expectCubeMainViewportChangesWhenPanckToggledViaLayers(pag
       return rows.find((c) => c.name === "PanCK")?.visible;
     })
     .toBe(true);
-  await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-channels", "2", { timeout: 30_000 });
+  await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-channels", "3", { timeout: 30_000 });
   await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-refining", "false", { timeout: 120_000 });
   await page.waitForTimeout(800);
   await expectMapCubeImageChannelStateAligned(page);
@@ -912,7 +912,7 @@ export async function inferIssue395CubeViewportInkMode(page: Page): Promise<Cube
   }>;
   const dapiOn = rows.find((c) => c.name === "DAPI")?.visible ?? true;
   const panckOn = rows.find((c) => c.name === "PanCK")?.visible ?? true;
-  if (channels === "2") return "dual";
+  if (dapiOn && panckOn) return "dual";
   if (panckOn && !dapiOn) return "panck-only";
   return "dapi-only";
 }

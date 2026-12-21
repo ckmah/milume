@@ -158,12 +158,14 @@ function ImageChannelRowControl({
   );
 }
 
-/** Layers accordion body: Cells and optional Image. */
+/** Layers accordion body: Cells, optional transcripts, and optional Image. */
 export function LayersStackSection({ lm }: { lm: LandmarksModel }) {
   const { category_columns, volume, active_category } = lm;
   const contrastDomain = useRef(new Map<string, number>());
   const [channelCapHint, setChannelCapHint] = useState(false);
   const hasImage = Boolean(volume?.image_url);
+  const hasTranscripts = Boolean(lm._transcripts_xyz);
+  const transcriptsVisible = lm._transcripts_visible !== false;
   const channels = lm._image_channels?.length ? lm._image_channels : volume?.channels ?? [];
   const imageVisible = lm._image_visible !== false;
   const imageAlpha = lm._image_alpha ?? 0.55;
@@ -213,7 +215,7 @@ export function LayersStackSection({ lm }: { lm: LandmarksModel }) {
     [displayChannels, lm],
   );
 
-  if (!category_columns.length && !hasImage) {
+  if (!category_columns.length && !hasImage && !hasTranscripts) {
     return (
       <FieldDescription>
         No layers yet. Load category columns or a volume image in the notebook.
@@ -318,6 +320,27 @@ export function LayersStackSection({ lm }: { lm: LandmarksModel }) {
         </AccordionItem>
       ) : null}
 
+      {hasTranscripts ? (
+        <AccordionItem value="transcripts">
+          <div className="flex items-center" data-testid="layers-transcripts-row">
+            <AccordionTrigger
+              className="flex-1"
+              data-testid="layers-transcripts-header"
+              aria-label="Transcripts layer"
+            >
+              <span className="landmarks-layer-label">Transcripts</span>
+            </AccordionTrigger>
+            <Switch
+              size="sm"
+              checked={transcriptsVisible}
+              aria-label={transcriptsVisible ? "Hide transcripts layer" : "Show transcripts layer"}
+              data-testid="layer-toggle-transcripts"
+              onCheckedChange={(next) => lm.setTranscriptsVisible(next)}
+            />
+          </div>
+        </AccordionItem>
+      ) : null}
+
       {hasImage ? (
         <AccordionItem value="image">
           <div className="flex items-center" data-testid="layers-image-header">
@@ -354,5 +377,6 @@ export function LayersStackSection({ lm }: { lm: LandmarksModel }) {
 export function layersStackCount(lm: LandmarksModel): number {
   let n = lm.category_columns.length > 0 ? 1 : 0;
   if (lm.volume?.image_url) n += 1;
+  if (lm._transcripts_xyz) n += 1;
   return n;
 }

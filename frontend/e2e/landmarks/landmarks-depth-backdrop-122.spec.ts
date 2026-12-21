@@ -12,7 +12,7 @@ import {
 } from "../helpers";
 
 const volumeHarness = process.env.E2E_HARNESS === "landmarks-volume";
-const volumeProfile = process.env.E2E_VOLUME_PROFILE ?? "toy";
+const volumeProfile = process.env.E2E_VOLUME_PROFILE ?? "dev";
 const issue122d = volumeProfile === "issue122-2d";
 const colonProfile = volumeProfile === "colon";
 const ILEUM_FIXTURE = "/e2e-galt-lasso-fixture.json";
@@ -38,7 +38,7 @@ async function rasterBandKey(page: import("@playwright/test").Page) {
 test.describe("depth backdrop (#122) — landmarks-volume harness", () => {
   test.skip(
     !volumeHarness || issue122d || colonProfile,
-    "toy landmarks-volume harness only",
+    "unified landmarks-volume harness only",
   );
 
   test.beforeEach(async ({ page }) => {
@@ -136,7 +136,7 @@ test.describe("depth backdrop (#122) — landmarks-volume harness", () => {
   });
 
   test("committed toy fixture screenshot regression (depth rail + backdrop)", async ({ page }) => {
-    test.skip(volumeProfile !== "toy", "toy harness fixture only");
+    test.skip(volumeProfile !== "dev", "unified dev harness fixture only");
     const widget = page.locator(".milume-widget.landmarks").first();
     await shot(page, "122-toy-depth-backdrop", widget);
   });

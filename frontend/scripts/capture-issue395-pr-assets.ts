@@ -1,6 +1,6 @@
 /**
  * #395 visual acceptance captures — shares boot/view/toggle with e2e via issue395-cube-flow.
- * DEV_WIDGET=landmarks-volume MILUME_VOLUME_PROFILE=issue395-3d npm run dev:landmarks-volume -- --port 5173
+ * DEV_WIDGET=landmarks-volume npm run dev:landmarks-volume -- --port 5173
  */
 import { chromium } from "@playwright/test";
 import { execFileSync } from "node:child_process";

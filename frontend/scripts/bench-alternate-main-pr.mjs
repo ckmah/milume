@@ -20,7 +20,7 @@ function sh(cmd, opts = {}) {
   return (r.stdout || "").trim();
 }
 
-const profile = process.env.BENCH_VOLUME_PROFILE === "small" ? "small" : "toy";
+const profile = process.env.BENCH_VOLUME_PROFILE === "small" ? "small" : "dev";
 const expectedLabelIdsLen = profile === "small" ? 23320 : 16;
 const harnessRel = [
   "frontend/vite.config.ts",

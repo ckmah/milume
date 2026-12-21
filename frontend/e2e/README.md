@@ -74,8 +74,8 @@ E2E_SCREENSHOTS=1 npm run test:e2e:landmarks   # also compare snapshots (Linux)
 
 Harness: Vite per tier via `playwright.config.ts` `webServer` (`dev:landmarks` default;
 `E2E_HARNESS=landmarks-volume` for
-`landmarks-volume.spec.ts`, a Landmarks harness with a toy SpatialData that
-also has a 3D image, so its Inspect cube opens).
+`landmarks-volume.spec.ts`, a Landmarks harness with the unified 3D SpatialData
+so its Inspect cube opens).
 
 `npm run test:e2e:landmarks` already runs both: the `landmarks-volume` harness
 against `landmarks-volume.spec.ts`, then the default `dev:landmarks` harness

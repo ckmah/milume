@@ -10,7 +10,7 @@ const artifactDir = process.env.BENCH_ARTIFACT_DIR ?? "/opt/cursor/artifacts";
 const port = Number(process.env.BENCH_PORT ?? 5173);
 const profile = process.argv.includes("--profile")
   ? process.argv[process.argv.indexOf("--profile") + 1]
-  : process.env.MILUME_VOLUME_PROFILE ?? "toy";
+  : process.env.MILUME_VOLUME_PROFILE ?? "dev";
 const compareMain = process.argv.includes("--compare-main");
 
 mkdirSync(artifactDir, { recursive: true });

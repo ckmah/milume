@@ -8,8 +8,8 @@ test.describe("marimo kernel — color deprecation (#394)", () => {
     await page.goto("/", { waitUntil: "domcontentloaded", timeout: 120_000 });
     await waitForLandmarksWidget(page);
 
-    await expect.poll(() => getModel(page, "color")).toBe("0");
-    await expect(page.getByText(/color-deprecation-probe color='0' deprecation_n=1/)).toBeVisible({
+    await expect.poll(() => getModel(page, "color")).toBe("KRT8");
+    await expect(page.getByText(/color-deprecation-probe color='KRT8' deprecation_n=1/)).toBeVisible({
       timeout: onCi() ? 120_000 : 30_000,
     });
   });

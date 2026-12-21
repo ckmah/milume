@@ -8,8 +8,8 @@ import {
 } from "../helpers";
 
 const volumeHarness = process.env.E2E_HARNESS === "landmarks-volume";
-const issue122d = (process.env.E2E_VOLUME_PROFILE ?? "toy") === "issue122-2d";
-const colonProfile = (process.env.E2E_VOLUME_PROFILE ?? "toy") === "colon";
+const issue122d = (process.env.E2E_VOLUME_PROFILE ?? "dev") === "issue122-2d";
+const colonProfile = (process.env.E2E_VOLUME_PROFILE ?? "dev") === "colon";
 
 async function openLayersSection(page: import("@playwright/test").Page) {
   const left = page.locator(".landmarks__chrome-dock--left");

@@ -357,7 +357,7 @@ export async function bootLandmarksHarness(page: Page) {
 }
 
 /**
- * Landmarks over the toy SpatialData (`E2E_HARNESS=landmarks-volume`); the cube opens from Inspect.
+ * Landmarks over the unified 3D SpatialData (`E2E_HARNESS=landmarks-volume`); the cube opens from Inspect.
  * `query` sets harness-only options (`window=<µm>`, `budgets=<preview>,<dock>`); a warm page remounts with them
  * instead of reloading, and the next boot without a query puts the defaults back.
  */

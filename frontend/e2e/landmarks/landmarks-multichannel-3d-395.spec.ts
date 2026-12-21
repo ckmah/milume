@@ -39,7 +39,7 @@ import {
 } from "../helpers";
 
 const volumeHarness = process.env.E2E_HARNESS === "landmarks-volume";
-const issue395 = (process.env.E2E_VOLUME_PROFILE ?? "toy") === "issue395-3d";
+const unifiedDev = (process.env.E2E_VOLUME_PROFILE ?? "dev") === "dev";
 
 async function openImagePanelInInspect(page: import("@playwright/test").Page) {
   await openLayersPanelWithCubeOpen(page);
@@ -47,7 +47,7 @@ async function openImagePanelInInspect(page: import("@playwright/test").Page) {
 
 test.describe("multichannel 3D (#395) — landmarks-volume harness", () => {
   test.describe.configure({ mode: "serial", timeout: 240_000 });
-  test.skip(!volumeHarness || !issue395, "requires E2E_HARNESS=landmarks-volume and E2E_VOLUME_PROFILE=issue395-3d");
+  test.skip(!volumeHarness || !unifiedDev, "requires E2E_HARNESS=landmarks-volume on the unified dev fixture");
 
   test.beforeEach(async ({ page }) => {
     await bootIssue395LandmarksVolume(page);
@@ -237,18 +237,18 @@ test.describe("multichannel 3D (#395) — landmarks-volume harness", () => {
   test("cube reports GPU bytes per visible channel", async ({ page }) => {
     await openIssue395CubeAtInspectCentre(page);
     const cube = page.getByRole("dialog", { name: "Cube" });
-    await expect(cube.locator(".volume-cube__view")).toHaveAttribute("data-channels", "2");
-    await expect(cube.locator(".volume-cube__view")).toHaveAttribute("data-gpu-channel-bytes", /\d+,\d+/);
+    await expect(cube.locator(".volume-cube__view")).toHaveAttribute("data-channels", "3");
+    await expect(cube.locator(".volume-cube__view")).toHaveAttribute("data-gpu-channel-bytes", /\d+,\d+,\d+/);
     const bytes = await cube.locator(".volume-cube__view").getAttribute("data-gpu-channel-bytes");
     const parts = (bytes ?? "").split(",").map(Number);
-    expect(parts.length).toBe(2);
+    expect(parts.length).toBe(3);
     expect(parts.every((n) => n > 0)).toBeTruthy();
     await expect
       .poll(async () => cube.locator(".volume-cube__view").getAttribute("data-volume-sums"))
-      .toMatch(/^\d+,\d+$/);
+      .toMatch(/^\d+,\d+,\d+$/);
     const sums = (await cube.locator(".volume-cube__view").getAttribute("data-volume-sums"))!.split(",").map(Number);
-    expect(sums[0]).not.toBe(sums[1]);
-    expect(sums[0]).toBeGreaterThan(sums[1]);
+    expect(new Set(sums).size).toBe(3);
+    expect(sums.every((n) => n > 0)).toBeTruthy();
     await page.keyboard.press("Escape");
   });
 

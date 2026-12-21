@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write dev/harness-inspect-open.json: the traits ``w.inspect_open = True`` sends.
 
-Builds the widget on the landmarks-volume harness store (``toy.sdata.zarr``), opens
+Builds the widget on the landmarks-volume harness store (``dev.sdata.zarr``), opens
 the Inspect cube from Python with no window placed (so it opens at the volume
 centre) and keeps the traits the browser reads. The Inspect e2e applies them
 instead of clicking the map to open the cube (#215).
@@ -25,7 +25,7 @@ KEYS = ["inspect_cx", "inspect_cy", "inspect_open"]
 
 
 def main() -> None:
-    w = LandmarksWidget(sd.read_zarr(DEV / "landmarks-volume" / "public" / "toy.sdata.zarr"))
+    w = LandmarksWidget(sd.read_zarr(DEV / "landmarks-volume" / "public" / "dev.sdata.zarr"))
     w.inspect_open = True
     out = {k: getattr(w, k) for k in KEYS}
     (DEV / "harness-inspect-open.json").write_text(json.dumps(out) + "\n")

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Git bisect helper: fresh issue395-3d Vite + Oblique DAPI-only GL oracle (tissue >= 4000).
+# Git bisect helper: fresh unified 3D Vite + Oblique DAPI-only GL oracle (tissue >= 4000).
 set -euo pipefail
 ROOT="/workspace"
 FRONTEND="$ROOT/frontend"
@@ -19,10 +19,10 @@ else
 fi
 sleep 1
 
-rm -rf "$FRONTEND/node_modules/.vite/landmarks-volume-issue395-3d"
+rm -rf "$FRONTEND/node_modules/.vite/landmarks-volume-dev"
 
 cd "$FRONTEND"
-DEV_WIDGET=landmarks-volume MILUME_VOLUME_PROFILE=issue395-3d npx vite --host 127.0.0.1 --port "$PORT" --strictPort >"$LOG" 2>&1 &
+DEV_WIDGET=landmarks-volume npx vite --host 127.0.0.1 --port "$PORT" --strictPort >"$LOG" 2>&1 &
 VITE_PID=$!
 cleanup() { kill "$VITE_PID" 2>/dev/null || true; wait "$VITE_PID" 2>/dev/null || true; }
 trap cleanup EXIT

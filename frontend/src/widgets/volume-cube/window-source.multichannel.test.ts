@@ -20,13 +20,13 @@ import {
   windowBox,
 } from "./window-source.ts";
 
-const frontendRoot = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
+const frontendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const zarrRoot = path.join(frontendRoot, "dev/landmarks-volume/public");
-const ISSUE395_ZARR = "issue395-3d.sdata.zarr";
+const ISSUE395_ZARR = "dev.sdata.zarr";
 
 /** Issue #395 inspect centre (µm); matches e2e issue395-cube-flow. */
-const INSPECT_CX = 130.5;
-const INSPECT_CY = 170.5;
+const INSPECT_CX = 375;
+const INSPECT_CY = 375;
 const INSPECT_WINDOW_UM = 300;
 
 function sumData(data: ArrayLike<number>): number {
@@ -76,12 +76,14 @@ async function loadIssue395FinestLevel(baseUrl: string): Promise<ZarrSource> {
   const arr = (await zarr.open(store, { kind: "array" })) as unknown as zarr.Array<
     zarr.DataType,
     zarr.Readable
-  > & { chunkShape: number[] };
+  > & { chunkShape?: number[]; chunks?: number[] };
+  const chunks = arr.chunkShape ?? arr.chunks;
+  if (!chunks) throw new Error("opened mosaic array has no chunk shape");
   return {
     shape: [...arr.shape],
     labels: ["c", "z", "y", "x"],
     dtype: "uint8",
-    tileSize: arr.chunkShape[arr.chunkShape.length - 1]!,
+    tileSize: chunks[chunks.length - 1]!,
     _data: arr,
   };
 }
@@ -111,8 +113,8 @@ describe("fetchBox multichannel (#395)", () => {
       const sum0 = sumData((await fetchBox(source, box, { c: 0 })).data as ArrayLike<number>);
       const sum1 = sumData((await fetchBox(source, box, { c: 1 })).data as ArrayLike<number>);
       assert.notEqual(sum0, sum1);
-      assert.equal(sum0, 14839940);
-      assert.equal(sum1, 3582260);
+      assert.equal(sum0, 394638202);
+      assert.equal(sum1, 372213618);
 
       const { WindowPixelSource } = await import("./window-source.ts");
       const wps = new WindowPixelSource(source, box, [1, 1, 1], cache);
@@ -136,8 +138,8 @@ describe("fetchBox multichannel (#395)", () => {
       assert.notEqual(sumData(b0.data as ArrayLike<number>), sumData(b1.data as ArrayLike<number>));
 
       const pz = 24;
-      const py = 100;
-      const px = 200;
+      const py = 300;
+      const px = 500;
       if (
         pz >= box.z0 &&
         pz < box.z1 &&
@@ -173,7 +175,7 @@ describe("fetchBox multichannel (#395)", () => {
       const sum0 = sumData((await fetchBox(source, box, { c: 0 })).data as ArrayLike<number>);
       const sum1 = sumData((await fetchBox(source, box, { c: 1 })).data as ArrayLike<number>);
       assert.notEqual(sum0, sum1, "cached tiles must slice per channel, not reuse channel 0 bytes");
-      assert.equal(sum1, 3582260);
+      assert.equal(sum1, 372213618);
     } finally {
       await close();
     }

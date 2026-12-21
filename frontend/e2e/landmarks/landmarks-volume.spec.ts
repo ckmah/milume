@@ -16,20 +16,19 @@ import {
 } from "../helpers";
 
 /**
- * Landmarks over a toy SpatialData (`E2E_HARNESS=landmarks-volume`): Inspect
- * hovers a window square, a press places it (a drag moves it) and the release
- * opens the immersive cube, which covers the plot; Esc closes it. Inspect
- * controls live in the Inspect tab. Save keeps the window as a square landmark
- * (`size_um` and `cut`). Because the map is covered while the cube is open, tests
- * that move the window close the cube first (`moveWindow`). The cube's `data-*`
- * mirrors are read from its `.volume-cube__view` inside the Cube dialog.
+ * Landmarks over the unified 3D dev SpatialData (`E2E_HARNESS=landmarks-volume`):
+ * Inspect hovers a window square, a press places it (a drag moves it) and the
+ * release opens the immersive cube; Esc closes it. Inspect controls live in the
+ * Inspect tab. Save keeps the window as a square landmark (`size_um` and `cut`).
+ * Tests that move the window close the cube first (`moveWindow`). The cube's
+ * `data-*` mirrors are read from its `.volume-cube__view` inside the Cube dialog.
  *
- * The toy table has three cells (labels 1-3) at about (70, 80), (160, 150) and
- * (100, 190) µm, typed type1 / type0 / type1, in a 256 µm volume. The Inspect
- * window is a fixed 300 µm, so it holds the whole toy volume; tests that need
- * a window moving inside the volume boot with `?window=100` (harness only).
+ * The origin pocket keeps three cells (labels 1-3) at about (70, 80), (160, 150)
+ * and (100, 190) µm, typed type1 / type0 / type1. The volume spans 750 µm, so
+ * the default 300 µm Inspect window is a true subset. Tests that need a smaller
+ * moving window still boot with `?window=100` (harness only).
  */
-/** What `w.inspect_open = True` sends on the toy store with no window placed (dev/export-harness-inspect-open.py). */
+/** What `w.inspect_open = True` sends on the unified store with no window placed (dev/export-harness-inspect-open.py). */
 const inspectOpen = JSON.parse(
   readFileSync(fileURLToPath(new URL("../../dev/harness-inspect-open.json", import.meta.url)), "utf8"),
 ) as { inspect_cx: number; inspect_cy: number; inspect_open: true };
@@ -100,6 +99,19 @@ async function setShow(page: Page, layer: "image" | "labels", on: boolean) {
   const checked = await btn.getAttribute("aria-checked");
   if ((checked === "true") !== on) await btn.click();
   await expect(btn).toHaveAttribute("aria-checked", on ? "true" : "false");
+}
+
+async function hideTranscripts(page: Page) {
+  await page.getByRole("tab", { name: "Layers" }).click();
+  const layers = page.getByRole("tabpanel", { name: "Layers" });
+  if (await layers.getByRole("button", { name: "Expand Layers" }).count()) {
+    await layers.getByRole("button", { name: "Expand Layers" }).click();
+  }
+  const toggle = page.getByTestId("layer-toggle-transcripts");
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute("aria-checked")) === "true") await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await page.getByRole("tab", { name: "Inspect" }).click();
 }
 
 /** Pixels of a screenshot brighter than `min` (max of r, g, b). */
@@ -196,7 +208,7 @@ async function newCategoryPixels(page: Page, before: Buffer, after: Buffer, minS
 /**
  * Labels draw with a faint fill (default 0.15) and a full-strength contrasting outline. Top view
  * max-projects fill along Z (no stacking), so over a bright image a cell is a pale tint of its
- * category colour: measured (Linux SwiftShader) over the toy image, type0's orange lands near hue
+ * category colour: measured (Linux SwiftShader) over a grey image, type0's orange lands near hue
  * 13° and saturation ~0.08–0.21, type1's blue near 215° and ~0.05–0.13. These cutoffs keep the
  * grey image (saturation about 0.02) out and both tints in.
  */
@@ -721,7 +733,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect(view).toHaveAttribute("data-labels", "on");
     const reads = await page.evaluate(() => (window as { __volumeCommReads?: () => number }).__volumeCommReads?.() ?? 0);
     // Harness disables client metadata cache (see landmarks-volume/main.tsx) so each zarr
-    // metadata/key read is one comm round trip, like a remote kernel cold load (~35 for toy).
+    // metadata/key read is one comm round trip, like a remote kernel cold load.
     expect(reads).toBeGreaterThan(5);
     expect(loopbackVolume).toEqual([]);
   });
@@ -963,7 +975,7 @@ test.describe("Landmarks inspect cube", () => {
     await openCubeAtCentre(page);
     const chip = page.getByTestId("inspect-status");
     await expect(chip).toHaveAttribute("data-state", "ready");
-    // Python moves the window off the toy volume (0..256 µm).
+    // Python moves the window off the unified volume (0..750 µm).
     await setModel(page, { inspect_cx: 10000, inspect_cy: 10000 });
     await expect(cubeWindow(page).getByText("Inspect window is outside the volume")).toBeVisible();
     await expect(chip).toHaveAttribute("data-state", "error");
@@ -1127,7 +1139,7 @@ test.describe("Landmarks inspect cube", () => {
     expect(await inspectOf(page)).toEqual([]);
     // Python seeds a committed Z cut; the Save gesture is what is under test.
     const z1 = 40;
-    await setModel(page, { volume_cut: [0, 256, 0, 256, 0, z1] });
+    await setModel(page, { volume_cut: [0, 750, 0, 750, 0, z1] });
     await expect.poll(async () => (await cutOf(page))[5]).toBe(z1);
 
     expect(await save(page)).toBe(0);
@@ -1203,7 +1215,7 @@ test.describe("Landmarks inspect cube", () => {
     const cx0 = Number(await getModel(page, "inspect_cx"));
     const size = Number(await getModel(page, "inspect_size_um"));
     const trim = 10;
-    await setModel(page, { volume_cut: [0, cx0 + size / 2 - trim, 0, 256, 0, 64] });
+    await setModel(page, { volume_cut: [0, cx0 + size / 2 - trim, 0, 750, 0, 64] });
     // The cube has loaded and taken the cut (it is drawn) before the move.
     const view = cubeWindow(page).locator(".volume-cube__view");
     await expect(view).toHaveAttribute("data-refining", "false");
@@ -1441,7 +1453,7 @@ test.describe("Landmarks inspect cube", () => {
     const view = cubeWindow(page).locator(".volume-cube__view");
     await page.getByRole("radio", { name: "Top view" }).click();
     await page.getByRole("button", { name: "Move" }).click();
-    // Python seeds a window near the left edge of the toy volume (0..256 µm, origin 0).
+    // Python seeds a window near the left edge of the unified volume (0..750 µm, origin 0).
     await setModel(page, { inspect_cx: 20 });
     await expect(view).toHaveAttribute("data-refining", "false");
     // One drag right would carry the centre past x = 0: it stops at the clamp.
@@ -1449,7 +1461,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect.poll(async () => Number(await getModel(page, "inspect_cx"))).toBe(0);
     const cy = Number(await getModel(page, "inspect_cy"));
     expect(cy).toBeGreaterThanOrEqual(0);
-    expect(cy).toBeLessThanOrEqual(256);
+    expect(cy).toBeLessThanOrEqual(750);
   });
 
   test("the Inspect tab holds view options, layer switches, and inline settings", async ({ page }) => {
@@ -1522,7 +1534,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect(view).toHaveAttribute("data-outside", "open");
     // A committed Z cut, as Python writes it; the face drag itself is covered by
     // "dragging a volume face commits that cut and hides tissue outside the cut".
-    await setModel(page, { volume_cut: [0, 256, 0, 256, 0, 40] });
+    await setModel(page, { volume_cut: [0, 750, 0, 750, 0, 40] });
     await expect(view).toHaveAttribute("data-outside", "cut");
   });
 
@@ -1617,7 +1629,7 @@ test.describe("Landmarks inspect cube", () => {
     const panel = adjustPanel(page);
     await expect(panel).toHaveAttribute("aria-label", "Image");
     const initialImage = await imageValues();
-    expect(initialImage).toEqual([0, 48, 1, 0]);
+    expect(initialImage).toEqual([10, 240, 1, 0]);
     await expect(panel.getByRole("radio", { name: "Additive" })).toHaveAttribute("aria-checked", "true");
     await expect(view).toHaveAttribute("data-image-mode", "additive");
     const expectImagePaints = async () => {
@@ -1631,6 +1643,7 @@ test.describe("Landmarks inspect cube", () => {
       const hidden = await brightPixels(page, await view.screenshot());
       expect(painted, `image paint ${painted} vs hidden ${hidden}`).toBeGreaterThan(hidden * 4);
     };
+    await hideTranscripts(page);
     await setShow(page, "labels", false);
     await expectImagePaints();
     await setShow(page, "image", true);
@@ -1691,8 +1704,8 @@ test.describe("Landmarks inspect cube", () => {
     const cx0 = Number(await getModel(page, "inspect_cx"));
     const size = Number(await getModel(page, "inspect_size_um"));
     const trim = 10;
-    await setModel(page, { volume_cut: [0, cx0 + size / 2 - trim, 0, 256, 0, 64] });
-    expect(await cutOf(page)).toEqual([0, cx0 + size / 2 - trim, 0, 256, 0, 64].map((v) => expect.closeTo(v, 3)));
+    await setModel(page, { volume_cut: [0, cx0 + size / 2 - trim, 0, 750, 0, 64] });
+    expect(await cutOf(page)).toEqual([0, cx0 + size / 2 - trim, 0, 750, 0, 64].map((v) => expect.closeTo(v, 3)));
 
     const view = cubeWindow(page).locator(".volume-cube__view");
     // Close immediately after Python sets volume_cut (no wait for refining): Esc does not
@@ -1717,8 +1730,8 @@ test.describe("Landmarks inspect cube", () => {
     const cx0 = Number(await getModel(page, "inspect_cx"));
     const size = Number(await getModel(page, "inspect_size_um"));
     const trim = 10;
-    await setModel(page, { volume_cut: [0, cx0 + size / 2 - trim, 0, 256, 0, 64] });
-    expect(await cutOf(page)).toEqual([0, cx0 + size / 2 - trim, 0, 256, 0, 64].map((v) => expect.closeTo(v, 3)));
+    await setModel(page, { volume_cut: [0, cx0 + size / 2 - trim, 0, 750, 0, 64] });
+    expect(await cutOf(page)).toEqual([0, cx0 + size / 2 - trim, 0, 750, 0, 64].map((v) => expect.closeTo(v, 3)));
 
     const view = cubeWindow(page).locator(".volume-cube__view");
     await moveWindow(page, box, [0.5, 0.5], [0.55, 0.5]);
@@ -1730,15 +1743,15 @@ test.describe("Landmarks inspect cube", () => {
 
     const cy0 = Number(await getModel(page, "inspect_cy"));
     const yTrim = 10;
-    await setModel(page, { volume_cut: [0, cx1 + size / 2 - trim, cy0 - size / 2 + yTrim, 256, 0, 64] });
-    expect((await cutOf(page))[3]).toBe(256);
+    await setModel(page, { volume_cut: [0, cx1 + size / 2 - trim, cy0 - size / 2 + yTrim, 750, 0, 64] });
+    expect((await cutOf(page))[3]).toBe(750);
 
     await moveWindow(page, box, [0.5, 0.5], [0.5, 0.44]);
     await expect.poll(async () => Number(await getModel(page, "inspect_cy"))).not.toBeCloseTo(cy0, 1);
     const cy1 = Number(await getModel(page, "inspect_cy"));
     await expect(view).toHaveAttribute("data-refining", "false");
     await expect.poll(async () => (await cutOf(page))[2]).toBeCloseTo(cy1 - size / 2 + yTrim, 3);
-    expect((await cutOf(page))[3]).toBe(256);
+    expect((await cutOf(page))[3]).toBe(750);
   });
 
   test("Python's inspect and volume_cut writes are followed, never written back", async ({ page }) => {
@@ -1746,16 +1759,16 @@ test.describe("Landmarks inspect cube", () => {
     await openCubeAtCentre(page);
     const cx0 = Number(await getModel(page, "inspect_cx"));
     const size = Number(await getModel(page, "inspect_size_um"));
-    await setModel(page, { volume_cut: [0, cx0 + size / 2 - 10, 0, 256, 0, 64] });
+    await setModel(page, { volume_cut: [0, cx0 + size / 2 - 10, 0, 750, 0, 64] });
     const committed = await cutOf(page);
 
     await setModel(page, { inspect_cx: cx0 + 20 });
     await page.waitForTimeout(600);
     expect(await cutOf(page)).toEqual(committed);
 
-    await setModel(page, { volume_cut: [0, 256, 0, 256, 10, 40] });
+    await setModel(page, { volume_cut: [0, 750, 0, 750, 10, 40] });
     await page.waitForTimeout(600);
-    expect(await cutOf(page)).toEqual([0, 256, 0, 256, 10, 40]);
+    expect(await cutOf(page)).toEqual([0, 750, 0, 750, 10, 40]);
 
     // An empty cut means the whole window: the cube opens up, and the widget does
     // not write a full range back over Python's [].
@@ -1768,10 +1781,10 @@ test.describe("Landmarks inspect cube", () => {
   test("a Z-only cut leaves X and Y whole for any window, edge windows too", async ({ page }) => {
     await openCubeAtCentre(page);
     // Python seeds a Z-only cut, then an edge window.
-    await setModel(page, { volume_cut: [0, 256, 0, 256, 0, 40] });
+    await setModel(page, { volume_cut: [0, 750, 0, 750, 0, 40] });
     await expect.poll(async () => (await cutOf(page))[5]).toBe(40);
     const zOnly = await cutOf(page);
-    expect(zOnly.slice(0, 4)).toEqual([0, 256, 0, 256]);
+    expect(zOnly.slice(0, 4)).toEqual([0, 750, 0, 750]);
     await setModel(page, { inspect_cx: 20, inspect_cy: 128 });
     await expect(cubeWindow(page).locator(".volume-cube__view")).toHaveAttribute("data-refining", "false");
     await page.waitForTimeout(600); // past the cut's settle commit
@@ -1952,9 +1965,9 @@ test.describe("Landmarks inspect cube", () => {
 
     const genePicker = page.getByTestId("explore-color-controls").getByPlaceholder("Select genes");
     await genePicker.click();
-    await page.keyboard.type("0");
-    await page.getByRole("option", { name: "0", exact: true }).click();
-    await expect.poll(() => getModel(page, "active_genes")).toEqual(["0"]);
+    await page.keyboard.type("KRT8");
+    await page.getByRole("option", { name: "KRT8", exact: true }).click();
+    await expect.poll(() => getModel(page, "active_genes")).toEqual(["KRT8"]);
     await expect(cubeWindow(page)).toBeVisible();
     await expect(cubeWindow(page).locator(".volume-cube__view")).toHaveAttribute(
       "data-coloring",
@@ -2079,7 +2092,7 @@ test.describe("Landmarks inspect cube", () => {
     expect(whole.type1).toBeGreaterThan(50);
 
     // Keep x below 130 µm: all of cell 2 lies past the cut, most of cell 3 inside it.
-    await setModel(page, { volume_cut: [0, 130, 0, 256, 0, 64] });
+    await setModel(page, { volume_cut: [0, 130, 0, 750, 0, 64] });
     await expect(view).toHaveAttribute("data-outside", "cut");
     await expect
       .poll(async () => (await categoryPixels(page, await meshShot(view), TINT.minSaturation, TINT.hueTolerance)).type0)
@@ -2171,11 +2184,15 @@ test.describe("Landmarks inspect cube", () => {
   });
 
   test("top view with image on shows softer fill and stronger footprint rims", async ({ page }) => {
-    await openCubeAtCentre(page, { raster: true });
+    await openCubeAtCentre(page, { at: [130, 170], raster: true });
     const bar = page.getByTestId("context-inspect-toolbar");
     const view = cubeWindow(page).locator(".volume-cube__view");
     await bar.getByRole("radio", { name: "Top view" }).click();
     await expect(view).toHaveAttribute("data-refining", "false");
+    const channels = (await getModel(page, "_image_channels")) as { color?: string }[];
+    await setModel(page, {
+      _image_channels: channels.map((row) => ({ ...row, color: "#ffffff" })),
+    });
     await setShow(page, "image", true);
     await setShow(page, "labels", true);
     await expect(view).toHaveAttribute("data-refining", "false");
@@ -2228,7 +2245,7 @@ test.describe("Landmarks inspect cube", () => {
     const view = cubeWindow(page).locator(".volume-cube__view");
     await expect(view).toHaveAttribute("data-refining", "false");
     await setShow(page, "image", false);
-    await setModel(page, { volume_cut: [0, 256, 0, 256, 31, 33] });
+    await setModel(page, { volume_cut: [0, 750, 0, 750, 31, 33] });
     await expect(view).toHaveAttribute("data-refining", "false");
     await bar.getByRole("radio", { name: "Oblique view" }).click();
     await expect(view).toHaveAttribute("data-pitch", "35", { timeout: 15_000 });
@@ -2248,7 +2265,7 @@ test.describe("Landmarks inspect cube", () => {
         return setAttribute.call(this, name, value);
       };
     });
-    // Small budgets make the toy pyramid pick different levels (see main.tsx ?budgets).
+    // Small budgets make the unified pyramid pick different levels (see main.tsx ?budgets).
     await loadFresh(page, "budgets=20000,300000&window=100");
     await openCubeAtCentre(page);
     const view = cubeWindow(page).locator(".volume-cube__view");
@@ -2344,7 +2361,7 @@ test.describe("Landmarks inspect cube", () => {
 
   test("a camera preset chosen before the dock's first frame is kept", async ({ page }) => {
     // Hold the volume's requests, so the click lands before the dock has a camera.
-    await page.route("**/toy.sdata.zarr/images/**", async (route) => {
+    await page.route("**/dev.sdata.zarr/images/**", async (route) => {
       await new Promise((r) => setTimeout(r, 400));
       await route.continue();
     });
@@ -2420,24 +2437,24 @@ test.describe("Landmarks inspect cube", () => {
       color: "#00e5ff",
       ...extra,
     });
-    // Across the toy volume (the window clamps to it), and wholly outside it.
-    await setModel(page, { landmarks: [line("across", [[20, 128], [240, 140]])] });
+    // Across the default 300 µm window at the field centre, and wholly outside it.
+    await setModel(page, { landmarks: [line("across", [[250, 375], [520, 390]])] });
     const geometry = await page.evaluate(() => (window as any).__landmarksEngine.getLandmarkGeometry());
     expect(geometry).toEqual([
-      { kind: "path", coords: [[20, 128], [240, 140]], closed: false, color: [0, 229, 255, 255] },
+      { kind: "path", coords: [[250, 375], [520, 390]], closed: false, color: [0, 229, 255, 255] },
     ]);
     await openCubeAtCentre(page);
     const view = cubeWindow(page).locator(".volume-cube__view");
     await expect(view).toHaveAttribute("data-overlays", "1");
 
-    await setModel(page, { landmarks: [line("outside", [[300, 300], [420, 380]])] });
+    await setModel(page, { landmarks: [line("outside", [[20, 128], [80, 140]])] });
     await expect(view).toHaveAttribute("data-overlays", "0");
     // A hidden landmark is not drawn either.
-    await setModel(page, { landmarks: [line("hidden", [[20, 128], [240, 140]], { hidden: true })] });
+    await setModel(page, { landmarks: [line("hidden", [[250, 375], [520, 390]], { hidden: true })] });
     await expect(view).toHaveAttribute("data-overlays", "0");
 
     await setModel(page, {
-      landmarks: [line("across", [[20, 128], [240, 140]]), { id: "p", type: "point", vertices: [[128, 100]] }],
+      landmarks: [line("across", [[250, 375], [520, 390]]), { id: "p", type: "point", vertices: [[375, 375]] }],
     });
     await expect(view).toHaveAttribute("data-overlays", "2");
   });
@@ -2631,6 +2648,7 @@ test.describe("Landmarks inspect cube", () => {
     const view = cubeWindow(page).locator(".volume-cube__view");
     await page.getByRole("radio", { name: "Top view" }).click();
     await expect(view).toHaveAttribute("data-settled", "true", { timeout: 30_000 });
+    await hideTranscripts(page);
     const profile = async () => {
       const png = await view.screenshot();
       return page.evaluate(async (b64) => {
@@ -2705,7 +2723,7 @@ test.describe("Landmarks inspect cube", () => {
     await page.addInitScript(() => {
       (window as unknown as { __milumeHoldTilt?: string }).__milumeHoldTilt = "start";
     });
-    // The toy volume is 256 µm; a 100 µm square stays inside it, so the cube
+    // The unified volume is 750 µm; a 100 µm square stays inside it, so the cube
     // window and the placed square are the same box.
     await page.goto("/?window=100", { waitUntil: "networkidle" });
     await waitForEngine(page);

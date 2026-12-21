@@ -413,7 +413,7 @@ One element painted with a hard-stop `linear-gradient` (one stop pair per slice,
 
 ### Inspect placement
 
-Armed Inspect draws the placement square only. There is no hover preview card. Inspect never draws points.
+Armed Inspect draws the placement square only. There is no hover preview card. Inspect never draws cell scatter points. Transcript molecules draw in the Inspect cube when the SpatialData store has them.
 
 ### Narrow stack
 
@@ -492,5 +492,5 @@ Reduced motion is one rule. Height, `x`, `y`, scale, and rotate snap. Opacity ma
 - **Don't** invent a second float material. Floats use `--card` and `--radius` from `tokens.css`.
 - **Don't** move a control between containers when entering minimise mode.
 - **Don't** close one left-dock section because another opened.
-- **Don't** draw points in the Inspect cube.
+- **Don't** draw cell scatter points in the Inspect cube.
 - **Don't** use Unicode glyphs as icons. Carets, boxes, and the vertical ellipsis come from Lucide.

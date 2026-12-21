@@ -164,6 +164,8 @@ export type LandmarksState = {
   _image_channels: ImageChannelRow[];
   _image_visible: boolean;
   _image_alpha: number;
+  _transcripts_xyz: string;
+  _transcripts_visible: boolean;
   _map_camera: { target: [number, number]; zoom: number } | null;
   _shell_tab: string;
   _inspect_preset: string | null;
@@ -232,6 +234,8 @@ const MODEL_KEYS: (keyof LandmarksState)[] = [
   "_image_channels",
   "_image_visible",
   "_image_alpha",
+  "_transcripts_xyz",
+  "_transcripts_visible",
   "_map_camera",
   "_shell_tab",
   "_inspect_preset",
@@ -320,6 +324,7 @@ export type LandmarksModel = Omit<LandmarksState, "color"> & {
   setPointSize(size: number): void;
   setCellsVisible(visible: boolean): void;
   setCellsOpacity(opacity: number): void;
+  setTranscriptsVisible(visible: boolean): void;
   patchImageChannel(
     name: string,
     patch: Partial<Pick<ImageChannelRow, "visible" | "contrast_limits" | "alpha">> & {
@@ -583,6 +588,10 @@ export function useLandmarksModel(model: AnyModel): LandmarksModel {
     },
     setCellsOpacity(opacity) {
       model.set("_cells_opacity", Math.max(0, Math.min(1, opacity)));
+      model.save_changes();
+    },
+    setTranscriptsVisible(visible) {
+      model.set("_transcripts_visible", visible);
       model.save_changes();
     },
     patchImageChannel(name, patch) {
