@@ -27,6 +27,8 @@ the checks for your diff from [`.github/e2e-tiers.json`](.github/e2e-tiers.json)
 Wall-clock on cloud agents is often idle time waiting for the next follow-up, not tool work. When you have pushed and CI is running:
 
 - Before the first push on a UI change, run `cd frontend && npm run verify` locally (about 4 min for landmarks on GPU-less Linux, where it runs the cube smoke spec; about 8 min with `--full-volume`). Use CI for integration gaps, not as a retry loop for the same failing spec (cap local reruns of one grep to **3** attempts, then fix root cause).
+- Inner-loop UI and 3D visual checks use `w.snapshot("view.png")`. After a frontend edit, run `cd frontend && npm run build` or keep `npm run watch:landmarks` running, because snapshot reads `milume/static/bundled/`. Set the view with `w.state`. Pass `state=` for a one-shot render. That argument does not keep the temporary state. Snapshot uses installed Chrome or Chromium and includes the Inspect cube. Skip Vite and Playwright on each tweak.
+- Run full Playwright e2e and harness verification with `cd frontend && npm run verify` once at the end, before you push.
 - Pin scope up front: read the linked issue **Outcome / Acceptance** and any PM comment before coding. Confirm dataset identity (colon vs Pyxa `small`/`xsmall` are mouse brain — never join colon IDs onto them; see issue #97).
 
 ## Agent guardrails
