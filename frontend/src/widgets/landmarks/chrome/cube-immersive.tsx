@@ -10,7 +10,9 @@ import type { SliceState } from "@/widgets/volume-cube/slice-state";
 import type { MapAlign } from "@/widgets/volume-cube/use-inspect-tilt";
 import { PREVIEW_REGION_SCALE } from "@/widgets/volume-cube/window-source";
 
-import { decodeI32Base64 } from "../binary";
+import type { MapScatterPoint } from "@/widgets/volume-cube/cube-points";
+
+import { decodeF32Base64, decodeI32Base64 } from "../binary";
 import { INSPECT_WINDOW_UM } from "../engine";
 import type { CubeSettings, CubeSettingsPatch } from "../use-cube-settings";
 import { inspectWindowOf } from "../use-inspect-cube";
@@ -25,6 +27,28 @@ const VolumeCube = lazy(() =>
 
 const ORIGIN_ZYX: [number, number, number] = [0, 0, 0];
 const VOXEL_ZYX: [number, number, number] = [1, 1, 1];
+const TRANSCRIPT_COLORS: [number, number, number, number][] = [
+  [255, 214, 74, 235],
+  [92, 225, 255, 235],
+  [120, 230, 90, 235],
+];
+
+function decodeTranscriptPoints(b64: string | undefined): MapScatterPoint[] {
+  const raw = decodeF32Base64(b64 || "");
+  const n = Math.floor(raw.length / 4);
+  const points: MapScatterPoint[] = [];
+  for (let i = 0; i < n; i++) {
+    const gene = Math.max(0, Math.round(raw[i * 4 + 3] ?? 0));
+    points.push({
+      x: raw[i * 4]!,
+      y: raw[i * 4 + 1]!,
+      z: raw[i * 4 + 2],
+      color: TRANSCRIPT_COLORS[gene % TRANSCRIPT_COLORS.length]!,
+      radius: 1.6,
+    });
+  }
+  return points;
+}
 
 /** A new model object with the same cube inputs is not a new picture. */
 function sameCubeModel(a: LandmarksModel, b: LandmarksModel): boolean {
@@ -38,7 +62,9 @@ function sameCubeModel(a: LandmarksModel, b: LandmarksModel): boolean {
     a._inspect_camera === b._inspect_camera &&
     a.selected_kind === b.selected_kind &&
     a.selected_index === b.selected_index &&
-    a.selections === b.selections
+    a.selections === b.selections &&
+    a._transcripts_xyz === b._transcripts_xyz &&
+    a._transcripts_visible === b._transcripts_visible
   );
 }
 
@@ -207,6 +233,7 @@ export const CubeImmersive = memo(function CubeImmersive({
 
   const volume = lm.volume ?? {};
   const cellRows = useMemo(() => (lm.volume_cell_rows ? decodeI32Base64(lm.volume_cell_rows) : null), [lm.volume_cell_rows]);
+  const transcriptPoints = useMemo(() => decodeTranscriptPoints(lm._transcripts_xyz), [lm._transcripts_xyz]);
   const size = lm.inspect_size_um || INSPECT_WINDOW_UM;
   const renderSettings = useMemo(
     () => (labelAlpha == null ? settings.render : { ...settings.render, cellAlpha: labelAlpha }),
@@ -262,6 +289,8 @@ export const CubeImmersive = memo(function CubeImmersive({
           resetTick={settings.resetTick}
           showImage={settings.showImage}
           showLabels={settings.showLabels}
+          transcriptPoints={transcriptPoints}
+          showTranscripts={lm._transcripts_visible !== false && transcriptPoints.length > 0}
           coloring={coloring}
           render={renderSettings}
           meshLook={meshLook}

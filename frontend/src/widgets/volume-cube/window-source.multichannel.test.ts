@@ -113,8 +113,8 @@ describe("fetchBox multichannel (#395)", () => {
       const sum0 = sumData((await fetchBox(source, box, { c: 0 })).data as ArrayLike<number>);
       const sum1 = sumData((await fetchBox(source, box, { c: 1 })).data as ArrayLike<number>);
       assert.notEqual(sum0, sum1);
-      assert.equal(sum0, 283107286);
-      assert.equal(sum1, 259877114);
+      assert.equal(sum0, 394638202);
+      assert.equal(sum1, 372213618);
 
       const { WindowPixelSource } = await import("./window-source.ts");
       const wps = new WindowPixelSource(source, box, [1, 1, 1], cache);
@@ -175,7 +175,7 @@ describe("fetchBox multichannel (#395)", () => {
       const sum0 = sumData((await fetchBox(source, box, { c: 0 })).data as ArrayLike<number>);
       const sum1 = sumData((await fetchBox(source, box, { c: 1 })).data as ArrayLike<number>);
       assert.notEqual(sum0, sum1, "cached tiles must slice per channel, not reuse channel 0 bytes");
-      assert.equal(sum1, 259877114);
+      assert.equal(sum1, 372213618);
     } finally {
       await close();
     }

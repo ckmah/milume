@@ -204,6 +204,10 @@ export type VolumeCubeProps = {
   scatterPoints?: MapScatterPoint[] | null;
   /** Default false. True: draw `scatterPoints` in the cube (the 2D points layer). */
   showPoints?: boolean;
+  /** Transcript molecules (map µm) drawn inside the volume when `showTranscripts`. */
+  transcriptPoints?: MapScatterPoint[] | null;
+  /** Default false. True: draw `transcriptPoints` in the cube. */
+  showTranscripts?: boolean;
   /** Decoded chunks shared across the widget's cubes. */
   chunkCache?: ChunkCache | null;
   /** Comm-backed zarr reads when ``imageUrl`` is a store prefix (not HTTP). */
@@ -433,6 +437,8 @@ export function VolumeCube({
   overlays = null,
   scatterPoints = null,
   showPoints = false,
+  transcriptPoints = null,
+  showTranscripts = false,
   chunkCache = null,
   volumeComm = null,
   pausesPrefetch = false,
@@ -1321,6 +1327,27 @@ export function VolumeCube({
     if (!showPoints || !scatterInCut.length || !liveBox || !cubeFrame) return null;
     return placeScatterPoints(scatterInCut, toWorldXY, windowRect, scatterZAt, cubeFrame.umPerUnit);
   }, [showPoints, scatterInCut, liveBox, cubeFrame, toWorldXY, windowRect, scatterZAt]);
+  const transcriptsInCut = useMemo(() => {
+    if (!transcriptPoints?.length) return transcriptPoints ?? [];
+    if (!outsideCut) return transcriptPoints;
+    const [x0, x1, y0, y1, z0, z1] = shownCut;
+    return transcriptPoints.filter((p) => {
+      if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) return false;
+      const z = p.z;
+      if (z == null || !Number.isFinite(z)) return true;
+      return z >= z0 && z <= z1;
+    });
+  }, [transcriptPoints, outsideCut, shownCut]);
+  const placedTranscriptPoints = useMemo(() => {
+    if (!showTranscripts || !transcriptsInCut.length || !liveBox || !cubeFrame) return null;
+    return placeScatterPoints(transcriptsInCut, toWorldXY, windowRect, scatterZAt, cubeFrame.umPerUnit);
+  }, [showTranscripts, transcriptsInCut, liveBox, cubeFrame, toWorldXY, windowRect, scatterZAt]);
+  const drawnScatterPoints = useMemo(() => {
+    const cells = placedScatterPoints ?? [];
+    const transcripts = placedTranscriptPoints ?? [];
+    if (!cells.length && !transcripts.length) return null;
+    return cells.length ? [...cells, ...transcripts] : transcripts;
+  }, [placedScatterPoints, placedTranscriptPoints]);
 
   // Cells: the worker meshes the window's cells; the last window's meshes stay up
   // (placed by their own origin) until the new ones arrive.
@@ -1465,7 +1492,7 @@ export function VolumeCube({
               cubeShowFrame: showFrame,
               cubeClip,
               cubeOverlays: placedOverlays,
-              cubeScatterPoints: placedScatterPoints,
+              cubeScatterPoints: drawnScatterPoints,
               cubeCellMesh: placedCellMesh,
             },
           ]
@@ -1512,7 +1539,7 @@ export function VolumeCube({
       cubeClip.hard.join(","),
       cubeClip.planes.map((p) => p.join(",")).join(";"),
       placedOverlays,
-      placedScatterPoints,
+      drawnScatterPoints,
       placedCellMesh,
       volumeMatrix,
     ],
@@ -1983,6 +2010,7 @@ export function VolumeCube({
       data-align-dh={tilt.align.dh.toFixed(2)}
       data-overlays={placedOverlays?.count ?? 0}
       data-points={showPoints ? (placedScatterPoints?.length ?? 0) : 0}
+      data-transcripts={showTranscripts ? (placedTranscriptPoints?.length ?? 0) : 0}
       data-zoom={viewState ? viewState.zoom.toFixed(2) : ""}
       data-pitch={viewState ? Math.round(viewState.rotationX) : ""}
       data-orbit={viewState ? viewState.rotationOrbit.toFixed(1) : ""}

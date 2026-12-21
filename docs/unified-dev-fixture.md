@@ -8,6 +8,7 @@ Development, CI, and the default PR Widget harness share one synthetic SpatialDa
 | Harness JSON | `frontend/dev/landmarks-volume-fixture.json` |
 | Extent | 750 × 750 × 64 µm |
 | Voxel pitch | 1 µm |
+| Coordinate units | micrometres (`spatial_units`, `_um_per_unit` = 1) |
 | Pyramid | OME-Zarr `scale_factors=[2, 2]` |
 | Image chunks | `(3, 64, 128, 128)` |
 | Channels | `DAPI`, `PanCK`, `CD3` |
@@ -17,7 +18,7 @@ Development, CI, and the default PR Widget harness share one synthetic SpatialDa
 | Table | `cell_type`, `tissue_region`, gene columns `KRT8`, `CD3E`, `PTPRC` |
 | Inspect window | 300 µm (40% of the XY span) |
 
-The origin pocket keeps the three Inspect e2e cells. PanCK-only spheres sit near the field centre. Tissue outside the pocket fills the rest of the 750 µm field.
+The origin pocket keeps the three Inspect e2e cells. PanCK-only spheres sit near the field centre. Tissue outside the pocket fills the rest of the 750 µm field. The harness packs the `transcripts` points into the widget, and Inspect draws them in the 300 µm cube.
 
 Regenerate:
 

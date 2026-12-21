@@ -101,6 +101,19 @@ async function setShow(page: Page, layer: "image" | "labels", on: boolean) {
   await expect(btn).toHaveAttribute("aria-checked", on ? "true" : "false");
 }
 
+async function hideTranscripts(page: Page) {
+  await page.getByRole("tab", { name: "Layers" }).click();
+  const layers = page.getByRole("tabpanel", { name: "Layers" });
+  if (await layers.getByRole("button", { name: "Expand Layers" }).count()) {
+    await layers.getByRole("button", { name: "Expand Layers" }).click();
+  }
+  const toggle = page.getByTestId("layer-toggle-transcripts");
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute("aria-checked")) === "true") await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await page.getByRole("tab", { name: "Inspect" }).click();
+}
+
 /** Pixels of a screenshot brighter than `min` (max of r, g, b). */
 async function brightPixels(page: Page, png: Buffer, min = 60) {
   return page.evaluate(
@@ -1630,6 +1643,7 @@ test.describe("Landmarks inspect cube", () => {
       const hidden = await brightPixels(page, await view.screenshot());
       expect(painted, `image paint ${painted} vs hidden ${hidden}`).toBeGreaterThan(hidden * 4);
     };
+    await hideTranscripts(page);
     await setShow(page, "labels", false);
     await expectImagePaints();
     await setShow(page, "image", true);
@@ -2634,6 +2648,7 @@ test.describe("Landmarks inspect cube", () => {
     const view = cubeWindow(page).locator(".volume-cube__view");
     await page.getByRole("radio", { name: "Top view" }).click();
     await expect(view).toHaveAttribute("data-settled", "true", { timeout: 30_000 });
+    await hideTranscripts(page);
     const profile = async () => {
       const png = await view.screenshot();
       return page.evaluate(async (b64) => {

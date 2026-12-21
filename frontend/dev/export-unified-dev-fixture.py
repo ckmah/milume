@@ -113,12 +113,13 @@ def build_arrays() -> tuple[np.ndarray, np.ndarray, list[dict]]:
     tissue[:POCKET_Y1, :POCKET_X1] = False
     epithelium[:POCKET_Y1, :POCKET_X1] = False
     immune[:POCKET_Y1, :POCKET_X1] = False
+    stroma[:POCKET_Y1, :POCKET_X1] = False
 
-    dapi[:, tissue] = np.maximum(dapi[:, tissue], 48)
-    panck[:, epithelium] = np.maximum(panck[:, epithelium], 56)
-    cd3[:, immune] = np.maximum(cd3[:, immune], 50)
-    panck[:, stroma] = np.maximum(panck[:, stroma], 24)
-    cd3[:, stroma] = np.maximum(cd3[:, stroma], 18)
+    dapi[:, tissue] = np.maximum(dapi[:, tissue], 76)
+    panck[:, epithelium] = np.maximum(panck[:, epithelium], 90)
+    cd3[:, immune] = np.maximum(cd3[:, immune], 72)
+    panck[:, stroma] = np.maximum(panck[:, stroma], 46)
+    cd3[:, stroma] = np.maximum(cd3[:, stroma], 34)
     core = (xx2 - 376) ** 2 + (yy2 - 376) ** 2 <= 36**2
     dapi[:, core] = np.maximum(dapi[:, core], 220)
     panck[:, core & epithelium] = np.maximum(panck[:, core & epithelium], 70)
@@ -232,6 +233,7 @@ def write_store(dest: Path) -> sd.SpatialData:
     )
     table = ad.AnnData(expr, obs=obs, var=pd.DataFrame(index=list(GENES)))
     table.obsm["spatial"] = np.asarray(centroids, dtype=float)
+    table.uns["spatial_units"] = "µm"
 
     tx_n = 2400
     tx_x = rng.uniform(30, 720, size=tx_n)

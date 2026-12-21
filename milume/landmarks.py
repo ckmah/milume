@@ -98,6 +98,38 @@ def _encode_f32(arr: "np.ndarray") -> str:
     return base64.b64encode(np.asarray(arr, dtype=np.float32).tobytes()).decode("ascii")
 
 
+def _pack_transcripts(sdata: Any) -> str:
+    import numpy as np
+
+    points = getattr(sdata, "points", None)
+    if not points:
+        return ""
+    if "transcripts" in points:
+        frame = points["transcripts"]
+    elif len(points) == 1:
+        frame = next(iter(points.values()))
+    else:
+        return ""
+    if hasattr(frame, "compute"):
+        frame = frame.compute()
+    if frame is None or len(frame) == 0:
+        return ""
+    xyz = np.column_stack(
+        [
+            np.asarray(frame["x"], dtype=np.float32),
+            np.asarray(frame["y"], dtype=np.float32),
+            np.asarray(frame["z"], dtype=np.float32) if "z" in frame else np.full(len(frame), np.nan, dtype=np.float32),
+        ]
+    )
+    if "gene" in frame:
+        genes = [str(g) for g in frame["gene"].tolist()]
+        order = {name: i for i, name in enumerate(dict.fromkeys(genes))}
+        codes = np.asarray([order[g] for g in genes], dtype=np.float32)
+    else:
+        codes = np.zeros(len(frame), dtype=np.float32)
+    return _encode_f32(np.column_stack([xyz, codes]))
+
+
 def _encode_colors(
     color: Any,
     color_map: dict[str, str] | None,
@@ -551,6 +583,8 @@ class LandmarksWidget(AnyWidget):
     _image_channels = traitlets.List(traitlets.Dict(), default_value=[]).tag(sync=True)
     _image_visible = traitlets.Bool(True).tag(sync=True)
     _image_alpha = traitlets.Float(0.55).tag(sync=True)
+    _transcripts_xyz = traitlets.Unicode("").tag(sync=True)
+    _transcripts_visible = traitlets.Bool(True).tag(sync=True)
     # Headless / notebook view of fields the chrome used to keep only in the browser.
     _map_camera = traitlets.Dict(allow_none=True, default_value=None).tag(sync=True)
     _shell_tab = traitlets.Unicode("layers").tag(sync=True)
@@ -812,6 +846,8 @@ class LandmarksWidget(AnyWidget):
         self._volume_centre_xy: tuple[float, float] | None = None
         if volume_source is not None:
             self._attach_volume(volume_source, contrast_limits, channels=channels)
+        if source_sdata is not None:
+            self._transcripts_xyz = _pack_transcripts(source_sdata)
         self._init_z_band_defaults(z_arr)
         self._refresh_color_options()
         self.observe(self._on_annotations_changed, names=["landmarks", "neighborhoods", "pseudospace"])

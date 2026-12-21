@@ -41,6 +41,9 @@ def test_unified_dev_fixture_budget_and_components():
     assert payload["inspect_size_um"] == 300.0
     assert payload["volume"]["is_3d"] is True
     assert [c["name"] for c in payload["volume"]["channels"]] == ["DAPI", "PanCK", "CD3"]
+    assert payload["_um_per_unit"] == 1.0
+    assert payload["_transcripts_visible"] is True
+    assert len(payload["_transcripts_xyz"]) > 0
 
 
 def test_unified_dev_widget_three_channels():
@@ -54,3 +57,6 @@ def test_unified_dev_widget_three_channels():
     assert on == ["DAPI", "PanCK", "CD3"]
     assert w.volume["is_3d"] is True
     assert len(w.points_data) > 0
+    assert w._um_per_unit == 1.0
+    assert w._transcripts_visible is True
+    assert len(w._transcripts_xyz) > 0
