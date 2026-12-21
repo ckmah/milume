@@ -688,7 +688,7 @@ function reportCommentCalls(script, env) {
   return calls;
 }
 
-test("public-api does not re-add needs-clarence when a label is removed", () => {
+test("public-api does not re-add needs-approval when a label is removed", () => {
   const text = readFileSync(join(repoRoot, ".github/workflows/pr-policy.yml"), "utf8");
   const job = workflowJobs(text).find((item) => item.name === "public-api");
   assert.ok(job);
@@ -698,8 +698,8 @@ test("public-api does not re-add needs-clarence when a label is removed", () => 
 
   const steps = stepsOf(job);
   const check = steps.find((step) => step.includes("name: check:public-api"));
-  const label = steps.find((step) => step.includes("labels[]=needs-clarence"));
-  const comment = steps.find((step) => step.includes("body=@public-api-report.md") && !step.includes("labels[]=needs-clarence"));
+  const label = steps.find((step) => step.includes("labels[]=needs-approval"));
+  const comment = steps.find((step) => step.includes("body=@public-api-report.md") && !step.includes("labels[]=needs-approval"));
   const fail = steps.find((step) => step.includes("steps.api.outcome"));
   assert.ok(check && label && comment && fail);
 
@@ -731,7 +731,7 @@ test("public-api does not re-add needs-clarence when a label is removed", () => 
   const script = runBody(comment);
   const duplicate = reportCommentCalls(script, { EVENT_ACTION: "unlabeled", MOCK_COMMENT_ID: "42" });
   assert.deepEqual(duplicate.filter((line) => line.includes("public-api-report.md")), []);
-  assert.equal(duplicate.some((line) => line.includes("needs-clarence")), false);
+  assert.equal(duplicate.some((line) => line.includes("needs-approval")), false);
 
   const firstOnLabel = reportCommentCalls(script, { EVENT_ACTION: "labeled", MOCK_COMMENT_ID: "" });
   assert.equal(firstOnLabel.some((line) => line.includes("-F") && line.includes("public-api-report.md")), true);
