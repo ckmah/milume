@@ -2719,6 +2719,57 @@ test.describe("Landmarks inspect cube", () => {
     expect(cut.maxJump).toBeGreaterThan(rest.maxJump);
   });
 
+  test("viewport edges feather and data edges inside the viewport stay crisp", async ({ page }) => {
+    await openCubeAtCentre(page);
+    const view = cubeWindow(page).locator(".volume-cube__view");
+    await page.getByRole("radio", { name: "Top view" }).click();
+    await expect(view).toHaveAttribute("data-settled", "true", { timeout: 30_000 });
+    await hideTranscripts(page);
+    const box = (await view.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const z0 = Number(await view.getAttribute("data-zoom"));
+    for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 400);
+    await expect.poll(async () => Number(await view.getAttribute("data-zoom"))).toBeLessThan(z0);
+    await expect(view).toHaveAttribute("data-settled", "true", { timeout: 30_000 });
+    const png = await view.screenshot();
+    const profile = await page.evaluate(async (b64) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(bitmap, 0, 0);
+      const { data, width, height } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+      const lum = (x: number, y: number) => {
+        const i = (y * width + x) * 4;
+        return (data[i]! + data[i + 1]! + data[i + 2]!) / 3;
+      };
+      const y = Math.round(height * 0.5);
+      const row: number[] = [];
+      for (let x = 0; x < width; x++) row.push(lum(x, y));
+      const lit = 18;
+      let dataLo = 0;
+      while (dataLo < width && row[dataLo]! < lit) dataLo++;
+      let dataHi = width - 1;
+      while (dataHi > 0 && row[dataHi]! < lit) dataHi--;
+      const inset = Math.max(2, Math.round((dataHi - dataLo) * 0.04));
+      return {
+        width,
+        dataLo,
+        dataHi,
+        viewportEdge: row[Math.round(width * 0.02)]!,
+        viewportBand: row[Math.round(width * 0.12)]!,
+        dataEdge: row[Math.min(width - 1, dataLo + inset)]!,
+        interior: row[Math.round((dataLo + dataHi) / 2)]!,
+      };
+    }, png.toString("base64"));
+    expect(profile.dataHi - profile.dataLo).toBeGreaterThan(profile.width * 0.2);
+    expect(profile.dataLo).toBeGreaterThan(profile.width * 0.08);
+    expect(profile.interior).toBeGreaterThan(profile.viewportEdge + 20);
+    expect(profile.viewportBand).toBeGreaterThan(profile.viewportEdge + 8);
+    expect(profile.viewportBand).toBeLessThan(profile.interior);
+    expect(profile.dataEdge).toBeGreaterThan(profile.viewportEdge + 20);
+    expect(profile.dataEdge).toBeGreaterThan(profile.interior * 0.55);
+  });
+
   test("start frame lines up with the placed square within 2 CSS px", { tag: "@isolated" }, async ({ page }) => {
     await page.addInitScript(() => {
       (window as unknown as { __milumeHoldTilt?: string }).__milumeHoldTilt = "start";

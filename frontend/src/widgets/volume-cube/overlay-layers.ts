@@ -2,6 +2,8 @@ import { COORDINATE_SYSTEM } from "@deck.gl/core";
 import { PathLayer, ScatterplotLayer } from "@deck.gl/layers";
 import type { Matrix4 } from "@math.gl/core";
 
+import { ViewportEdgeFadeExtension } from "./viewport-edge-fade";
+
 /**
  * 2D map geometry (the user's landmarks) drawn on the cube's top face, for
  * context. Coordinates are map µm, the same frame as the Inspect window.
@@ -112,12 +114,14 @@ export function vivTag(viewId: string): string {
 }
 
 /** Deck layers for placed overlays: pixel widths, drawn over the volume (no depth test). */
-export function overlayLayers(placed: PlacedOverlays, modelMatrix: Matrix4, viewId = "3d") {
+export function overlayLayers(placed: PlacedOverlays, modelMatrix: Matrix4, viewId = "3d", fadeBand = 0) {
+  const fade = fadeBand > 0 ? [new ViewportEdgeFadeExtension({ band: fadeBand })] : [];
   const shared = {
     modelMatrix,
     coordinateSystem: COORDINATE_SYSTEM.CARTESIAN,
     pickable: false,
     parameters: { depthCompare: "always" as const, depthWriteEnabled: false },
+    extensions: fade,
   };
   const layers = [];
   if (placed.paths.length) {

@@ -210,8 +210,9 @@ export class FramedVolumeView extends VolumeView {
     const volumeMatrix = props.modelMatrix as Matrix4;
     const overlays = props.cubeOverlays as PlacedOverlays | null | undefined;
     const scatter = props.cubeScatterPoints as PlacedScatterPoint[] | null | undefined;
-    const extra = overlays ? overlayLayers(overlays, frameMatrix, id) : [];
-    const scatterLayers = scatter?.length ? scatterPointLayers(scatter, volumeMatrix, id) : [];
+    const fadeBand = (props.cubeClip as { vigBand?: number } | undefined)?.vigBand ?? 0;
+    const extra = overlays ? overlayLayers(overlays, frameMatrix, id, fadeBand) : [];
+    const scatterLayers = scatter?.length ? scatterPointLayers(scatter, volumeMatrix, id, fadeBand) : [];
     if (!frame) return [...layers, ...scatterLayers, ...extra];
     // Scatter points sit inside the volume; overlays go over the frame's lines.
     // The resting cube has no wireframe. An axis-aligned cut keeps the hard face

@@ -26,7 +26,7 @@ export type Range = [number, number];
 
 export type SliceBounds = { x: Range; y: Range; z: Range };
 
-/** Wide fade outside the full-opacity core, as a fraction of each axis. */
+/** Wide fade at the 3D viewport edges, as a fraction of each screen axis. */
 export const VIGNETTE_BAND = 0.32;
 
 export const EMPTY_SLICE: SliceState = {
@@ -173,6 +173,23 @@ export function mapPlane(state: SliceState, id: string, fn: (plane: ClipPlane) =
 
 const ZERO4: [number, number, number, number] = [0, 0, 0, 0];
 
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const span = edge1 - edge0 || 1;
+  const u = Math.min(1, Math.max(0, (x - edge0) / span));
+  return u * u * (3 - 2 * u);
+}
+
+/** `u`, `v` are 0..1 across the 3D viewport. */
+export function viewportEdgeFade(u: number, v: number, band = VIGNETTE_BAND): number {
+  if (band <= 0) return 1;
+  return (
+    smoothstep(0, band, u) *
+    smoothstep(0, band, 1 - u) *
+    smoothstep(0, band, v) *
+    smoothstep(0, band, 1 - v)
+  );
+}
+
 /**
  * Planes in the ray's 0–1 box. Y is flipped to match Viv's texture rows.
  * `dot(n, q) <= d` keeps the sample.
@@ -217,71 +234,3 @@ export function planesToMesh(
   return { count, packed };
 }
 
-/**
- * Shader-space hard flags (x0, x1, y0, y1, z0, z1). Y is flipped:
- * shader y0 is the high data-y face.
- */
-export function hardBoundaryFlags(
-  cut: readonly [number, number, number, number, number, number],
-  winX: Range,
-  winY: Range,
-  stackZ: Range,
-  eps = 0.5,
-): [number, number, number, number, number, number] {
-  const x0 = cut[0] > winX[0] + eps ? 1 : 0;
-  const x1 = cut[1] < winX[1] - eps ? 1 : 0;
-  const yLo = cut[2] > winY[0] + eps ? 1 : 0;
-  const yHi = cut[3] < winY[1] - eps ? 1 : 0;
-  const z0 = cut[4] > stackZ[0] + eps ? 1 : 0;
-  const z1 = cut[5] < stackZ[1] - eps ? 1 : 0;
-  return [x0, x1, yHi, yLo, z0, z1];
-}
-
-/** Data-space hard flags for meshes and landmarks (x0, x1, y0, y1, z0, z1). */
-export function hardBoundaryData(
-  cut: readonly [number, number, number, number, number, number],
-  winX: Range,
-  winY: Range,
-  stackZ: Range,
-  eps = 0.5,
-): [number, number, number, number, number, number] {
-  return [
-    cut[0] > winX[0] + eps ? 1 : 0,
-    cut[1] < winX[1] - eps ? 1 : 0,
-    cut[2] > winY[0] + eps ? 1 : 0,
-    cut[3] < winY[1] - eps ? 1 : 0,
-    cut[4] > stackZ[0] + eps ? 1 : 0,
-    cut[5] < stackZ[1] - eps ? 1 : 0,
-  ];
-}
-
-export function vignetteFactor(
-  t: number,
-  hardLo: number,
-  hardHi: number,
-  band = VIGNETTE_BAND,
-): number {
-  if (band <= 0) return 1;
-  const lo = hardLo > 0.5 ? 1 : smoothstep(0, band, t);
-  const hi = hardHi > 0.5 ? 1 : smoothstep(0, band, 1 - t);
-  return lo * hi;
-}
-
-function smoothstep(edge0: number, edge1: number, x: number): number {
-  const span = edge1 - edge0 || 1;
-  const u = Math.min(1, Math.max(0, (x - edge0) / span));
-  return u * u * (3 - 2 * u);
-}
-
-export function pointVignette(
-  x: number,
-  y: number,
-  winX: Range,
-  winY: Range,
-  hard: readonly [number, number, number, number, number, number],
-  band = VIGNETTE_BAND,
-): number {
-  const tx = (x - winX[0]) / (winX[1] - winX[0] || 1);
-  const ty = (y - winY[0]) / (winY[1] - winY[0] || 1);
-  return vignetteFactor(tx, hard[0], hard[1], band) * vignetteFactor(ty, hard[2], hard[3], band);
-}

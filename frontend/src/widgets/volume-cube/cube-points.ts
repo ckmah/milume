@@ -3,6 +3,7 @@ import { ScatterplotLayer } from "@deck.gl/layers";
 import type { Matrix4 } from "@math.gl/core";
 
 import { vivTag } from "./overlay-layers";
+import { ViewportEdgeFadeExtension } from "./viewport-edge-fade";
 
 /** One cell scatter point in map µm, coloured like the 2D layer. */
 export type MapScatterPoint = {
@@ -50,6 +51,7 @@ export function scatterPointLayers(
   points: PlacedScatterPoint[],
   modelMatrix: Matrix4,
   viewId = "3d",
+  fadeBand = 0,
 ) {
   if (!points.length) return [];
   return [
@@ -68,6 +70,7 @@ export function scatterPointLayers(
       billboard: true,
       pickable: false,
       parameters: { depthCompare: "less-equal" as const, depthWriteEnabled: true },
+      extensions: fadeBand > 0 ? [new ViewportEdgeFadeExtension({ band: fadeBand })] : [],
     }),
   ];
 }
