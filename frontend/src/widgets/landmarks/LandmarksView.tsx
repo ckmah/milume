@@ -24,7 +24,6 @@ import {
   ExploreTab,
   CanvasRulers,
   CubeImmersive,
-  InspectPreview,
   InspectTab,
   InspectNoVolume,
   PlotLoadIndicator,
@@ -420,6 +419,7 @@ export function LandmarksView({
         lm.show_rulers && "landmarks--rulers",
         // Docks and peek tabs float over the open cube (landmarks.css).
         cubeOpen && "landmarks--cube-open",
+        inspectCube.closing && "landmarks--cube-exiting",
         minimise && "landmarks--minimise",
         !pointsHaveZ && "landmarks--no-z",
         lm._image_visible !== false &&
@@ -512,10 +512,7 @@ export function LandmarksView({
                 settings={cube}
                 patch={patchCube}
                 labelsAvailable={Boolean(lm.volume?.cells)}
-                cut={inspectCube.cut}
                 cutRanges={inspectCube.cutRanges}
-                onCutLive={inspectCube.onCutLive}
-                onCutCommit={inspectCube.onCutCommit}
                 onContrastCommit={inspectCube.onContrastCommit}
                 onReset={inspectCube.resetAdjust}
                 open={cubeOpen}
@@ -624,23 +621,6 @@ export function LandmarksView({
             mapAlign={mapAlign}
             closing={inspectCube.closing}
             onTiltClosed={inspectCube.onTiltClosed}
-          />
-        ) : null}
-
-        {/* Kept mounted once there is a volume (hidden outside Inspect): no WebGL context churn. */}
-        {hasVolume ? (
-          <InspectPreview
-            active={inspecting && !cube.open}
-            lm={lm}
-            engine={engine}
-            rootEl={rootEl}
-            settings={cube}
-            coloring={coloring}
-            dark={dark}
-            cache={chunkCache}
-            volumeComm={volumeComm}
-            budgets={budgets}
-            overlays={landmarkGeometry}
           />
         ) : null}
 

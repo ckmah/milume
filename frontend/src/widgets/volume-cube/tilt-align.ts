@@ -1,7 +1,7 @@
 import { projectPreModelToViewPixel } from "./cut-faces";
 
-/** Opening Inspect eases from a top-down match of the placed square to this pitch. */
-export const TILT_PITCH = 38;
+/** Opening Inspect eases from a top-down match of the placed square to Iso pitch. */
+export const TILT_PITCH = 35;
 /** Same orbit as the Iso preset. */
 export const TILT_ORBIT = 45;
 export const TILT_MS = 700;

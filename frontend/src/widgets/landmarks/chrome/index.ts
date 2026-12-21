@@ -10,7 +10,6 @@ export { ViewCta } from "./view-cta";
 export { CanvasRulers } from "./canvas-rulers";
 export type { PanelSectionId } from "./sections";
 export { CubeImmersive } from "./cube-immersive";
-export { InspectPreview } from "./inspect-preview";
 export { InspectTab, InspectNoVolume, toInspectLoad } from "./inspect-tab";
 export type { InspectLoad } from "./inspect-tab";
 export { PanelCollapseButton, PanelPeekTab } from "./panel-peek";

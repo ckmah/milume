@@ -27,11 +27,8 @@ import { cn } from "@/lib/utils";
 
 import type { Range, ViewPreset } from "@/widgets/volume-cube/CubeControls";
 import { PALETTES, type PaletteName, paletteLut } from "@/widgets/volume-cube/palettes";
-import type { CubeCut } from "@/widgets/volume-cube/VolumeCube";
-
 import type { CubeSettings, CubeSettingsPatch } from "../use-cube-settings";
 import type { AdjustSection as Section } from "../use-inspect-cube";
-import { ChromeLoadIndicator } from "./load-indicator";
 import { formatSliderReadout } from "./slider-readout";
 import { SliderField } from "./slider-field";
 
@@ -109,7 +106,6 @@ function RangeSlider({
   max,
   step,
   value,
-  offset = 0,
   onLive,
   onCommit,
 }: {
@@ -119,7 +115,6 @@ function RangeSlider({
   max: number;
   step: number;
   value: Range;
-  offset?: number;
   onLive: (v: Range) => void;
   onCommit: (v: Range) => void;
 }) {
@@ -130,7 +125,7 @@ function RangeSlider({
       max={max}
       step={step}
       value={value}
-      formatValue={(v) => `${formatSliderReadout(v - offset, step)}${unit ? ` ${unit}` : ""}`}
+      formatValue={(v) => `${formatSliderReadout(v, step)}${unit ? ` ${unit}` : ""}`}
       onValueChange={(next) => {
         if (Array.isArray(next)) onLive([next[0]!, next[1]!]);
       }}
@@ -147,10 +142,14 @@ function StatusChip({ load }: { load: InspectLoad }) {
       data-testid="inspect-status"
       data-state={load.state}
       role="status"
-      className={cn(load.state === "ready" && "sr-only")}
+      className={cn(
+        "text-muted-foreground text-xs",
+        load.state === "ready" && "sr-only",
+        load.state === "error" && "text-destructive",
+      )}
       title={load.state === "error" ? load.message : undefined}
     >
-      {load.state === "refining" ? "Refining" : load.state === "error" ? load.message : null}
+      {load.state === "refining" ? "Refining…" : load.state === "error" ? load.message : "Ready"}
     </span>
   );
 }
@@ -159,10 +158,7 @@ export function InspectTab({
   settings,
   patch,
   labelsAvailable,
-  cut,
   cutRanges,
-  onCutLive,
-  onCutCommit,
   onContrastCommit,
   onReset,
   open,
@@ -178,10 +174,7 @@ export function InspectTab({
   settings: CubeSettings;
   patch: (p: CubeSettingsPatch) => void;
   labelsAvailable: boolean;
-  cut: CubeCut;
   cutRanges: { x: Range; y: Range; z: Range } | null;
-  onCutLive: (cut: CubeCut) => void;
-  onCutCommit: (cut: CubeCut) => void;
   onContrastCommit: (limits: Range) => void;
   onReset: (section: Section | "all") => void;
   open: boolean;
@@ -199,13 +192,6 @@ export function InspectTab({
   const contrastMax =
     heldContrastMax ?? bounds?.contrastMax ?? Math.max(255, Math.ceil(settings.contrast[1] * 4));
   const gammaLog2 = Math.log2(render.imageGamma);
-
-  const withAxis = (axis: 0 | 1 | 2, v: Range): CubeCut => {
-    const next = [...cut] as CubeCut;
-    next[axis * 2] = v[0];
-    next[axis * 2 + 1] = v[1];
-    return next;
-  };
 
   return (
     <div
@@ -403,55 +389,14 @@ export function InspectTab({
         />
       </section>
 
-      {cutRanges ? <InspectSlice slice={slice} bounds={cutRanges as SliceBounds} onChange={onSlice} /> : null}
-
-      <section aria-label="Cross-section" data-testid="context-cube-cross" className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-medium">Cross-section</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            aria-label="Reset cross-section"
-            data-testid="context-cross-toggle"
-            onClick={() => onReset("cuts")}
-          >
-            Reset
-          </Button>
-        </div>
-        <div data-testid="context-cube-cuts" className="flex flex-col gap-2">
-          {cutRanges ? (
-            <>
-              {(
-                [
-                  [0, "X cut", cutRanges.x, true],
-                  [1, "Y cut", cutRanges.y, true],
-                  [2, "Z cut", cutRanges.z, false],
-                ] as const
-              ).map(([axis, label, range, fromEdge]) => (
-                <RangeSlider
-                  key={label}
-                  label={label}
-                  unit="µm"
-                  min={range[0]}
-                  max={range[1]}
-                  step={1}
-                  value={[cut[axis * 2]!, cut[axis * 2 + 1]!]}
-                  offset={fromEdge ? range[0] : 0}
-                  onLive={(v) => onCutLive(withAxis(axis, v))}
-                  onCommit={(v) => onCutCommit(withAxis(axis, v))}
-                />
-              ))}
-            </>
-          ) : (
-            <ChromeLoadIndicator
-              testId="inspect-cross-load"
-              phase="loading"
-              message="Loading volume…"
-            />
-          )}
-        </div>
-      </section>
+      {cutRanges ? (
+        <InspectSlice
+          slice={slice}
+          bounds={cutRanges as SliceBounds}
+          onChange={onSlice}
+          onReset={() => onReset("cuts")}
+        />
+      ) : null}
     </div>
   );
 }

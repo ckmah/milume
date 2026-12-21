@@ -268,6 +268,7 @@
   min-height: 0;
   width: 100%;
   height: 100%;
+  transition: opacity 700ms var(--ease-out, ease-out);
 }
 
 .landmarks__plot {
@@ -1776,11 +1777,6 @@ body.landmarks-pseudospace-dragging * {
   pointer-events: auto;
 }
 
-/* Inspect preview: the dock's level (later in the DOM, so over it), under the top tools. */
-.landmarks__inspect-preview {
-  z-index: 21;
-}
-
 /* Inspect cube taking over the plot area: under the top tools (22), over the
    minimap (16). The docks and peek tabs are lifted over it while it is open
    (`.landmarks--cube-open`, below). Square like `.landmarks__body`. */
@@ -1791,7 +1787,11 @@ body.landmarks-pseudospace-dragging * {
 }
 
 .landmarks--cube-open .landmarks__plot-host {
-  opacity: 0.35;
+  opacity: 0;
+}
+
+.landmarks--cube-exiting .landmarks__plot-host {
+  opacity: 1;
 }
 
 .volume-cube__gizmo {
@@ -2943,4 +2943,5 @@ body.landmarks-pseudospace-dragging * {
 @keyframes landmarks-shell-tap { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .landmarks-shell :is(.landmarks-shell__rail, .landmarks-shell__slot) { transition: none; animation: none; }
+  .landmarks__plot-host { transition: none; }
 }

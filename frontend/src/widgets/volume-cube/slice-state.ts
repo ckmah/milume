@@ -20,7 +20,7 @@ export type SliceState = {
 
 export type InspectTilt = "closed" | "entering" | "open" | "exiting";
 
-export type SlicePreset = "single" | "slab" | "corner" | "wedge";
+export type SlicePreset = "single" | "slab" | "cutaway";
 
 export type Range = [number, number];
 
@@ -100,21 +100,11 @@ export function planesForPreset(
       ],
     };
   }
-  if (preset === "corner") {
-    return {
-      mode: "cutaway",
-      planes: [
-        { id: nextId(), n: [1, 0, 0], d: bounds.x[0] + span(bounds.x) * 0.62, visible: true },
-        { id: nextId(), n: [0, 1, 0], d: bounds.y[0] + span(bounds.y) * 0.62, visible: true },
-      ],
-    };
-  }
   return {
-    mode: "intersect",
+    mode: "cutaway",
     planes: [
-      { id: nextId(), n: [1, 0, 0], d: bounds.x[0] + span(bounds.x) * 0.72, visible: true },
-      { id: nextId(), n: [0, 1, 0], d: bounds.y[0] + span(bounds.y) * 0.72, visible: true },
-      { id: nextId(), n: [0, 0, 1], d: bounds.z[0] + span(bounds.z) * 0.72, visible: true },
+      { id: nextId(), n: [1, 0, 0], d: bounds.x[0] + span(bounds.x) * 0.62, visible: true },
+      { id: nextId(), n: [0, 1, 0], d: bounds.y[0] + span(bounds.y) * 0.62, visible: true },
     ],
   };
 }

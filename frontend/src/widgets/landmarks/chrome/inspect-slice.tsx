@@ -5,6 +5,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   addPlane,
   applyPreset,
+  EMPTY_SLICE,
   flipPlane,
   mapPlane,
   type SliceBounds,
@@ -15,112 +16,104 @@ import {
 const PRESETS: { id: SlicePreset; label: string }[] = [
   { id: "single", label: "Single" },
   { id: "slab", label: "Slab" },
-  { id: "corner", label: "Corner" },
-  { id: "wedge", label: "Wedge" },
+  { id: "cutaway", label: "Cutaway" },
 ];
 
 export function InspectSlice({
   slice,
   bounds,
   onChange,
+  onReset,
 }: {
   slice: SliceState;
   bounds: SliceBounds;
   onChange: (next: SliceState) => void;
+  onReset: () => void;
 }) {
   const selected = slice.planes.find((plane) => plane.id === slice.selectedId) ?? null;
+  const active = slice.planes.length > 0;
   return (
     <div className="flex flex-col gap-2" data-inspect-slice="">
       <Label>Slice</Label>
-      <ToggleGroup
-        size="sm"
-        spacing={1}
-        aria-label="Slice preset"
-        value={[]}
-        onValueChange={(next) => {
-          const value = next[0];
-          if (value === "single" || value === "slab" || value === "corner" || value === "wedge") {
-            onChange(applyPreset(slice, value, bounds));
-          }
-        }}
-      >
-        {PRESETS.map((preset) => (
-          <ToggleGroupItem key={preset.id} value={preset.id} role="radio" aria-label={preset.label}>
-            {preset.label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <ToggleGroup
-        size="sm"
-        spacing={1}
-        aria-label="Slice mode"
-        value={[slice.mode]}
-        onValueChange={(next) => {
-          const value = next[0];
-          if (value === "intersect" || value === "cutaway") onChange({ ...slice, mode: value });
-        }}
-      >
-        <ToggleGroupItem value="intersect" role="radio" aria-checked={slice.mode === "intersect"} aria-label="Intersect">
-          Intersect
-        </ToggleGroupItem>
-        <ToggleGroupItem value="cutaway" role="radio" aria-checked={slice.mode === "cutaway"} aria-label="Cutaway">
-          Cutaway
-        </ToggleGroupItem>
-      </ToggleGroup>
-      <div className="flex flex-wrap gap-1" data-slice-pills="">
-        {slice.planes.map((plane, index) => (
-          <Button
-            key={plane.id}
-            type="button"
-            size="sm"
-            variant={plane.id === slice.selectedId ? "default" : "outline"}
-            aria-pressed={plane.id === slice.selectedId}
-            onClick={() => onChange({ ...slice, selectedId: plane.id })}
-          >
-            Plane {index + 1}
-          </Button>
-        ))}
-        <Button
-          type="button"
+      <div className="flex flex-wrap items-center gap-1">
+        <ToggleGroup
           size="sm"
-          variant="outline"
-          disabled={slice.planes.length >= 6}
-          onClick={() => onChange(addPlane(slice, bounds))}
-        >
-          Add plane
-        </Button>
-      </div>
-      {selected ? (
-        <div className="flex flex-wrap gap-1">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => onChange(mapPlane(slice, selected.id, flipPlane))}
-          >
-            Flip
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              onChange(mapPlane(slice, selected.id, (plane) => ({ ...plane, visible: !plane.visible })))
+          spacing={1}
+          aria-label="Slice preset"
+          value={[]}
+          onValueChange={(next) => {
+            const value = next[0];
+            if (value === "single" || value === "slab" || value === "cutaway") {
+              onChange(applyPreset(slice, value, bounds));
             }
-          >
-            {selected.visible ? "Hide" : "Show"}
-          </Button>
+          }}
+        >
+          {PRESETS.map((preset) => (
+            <ToggleGroupItem key={preset.id} value={preset.id} role="radio" aria-label={preset.label}>
+              {preset.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        {active ? (
+          <>
+            <Button type="button" size="sm" variant="outline" onClick={() => onChange({ ...EMPTY_SLICE, snapAxes: slice.snapAxes })}>
+              Off
+            </Button>
+            <Button type="button" size="sm" variant="outline" aria-label="Reset slice" onClick={onReset}>
+              Reset
+            </Button>
+          </>
+        ) : null}
+      </div>
+      {active ? (
+        <div className="flex flex-wrap items-center gap-1" data-slice-pills="">
+          {slice.planes.map((plane, index) => (
+            <Button
+              key={plane.id}
+              type="button"
+              size="sm"
+              variant={plane.id === slice.selectedId ? "default" : "outline"}
+              aria-pressed={plane.id === slice.selectedId}
+              aria-label={`Plane ${index + 1}`}
+              onClick={() => onChange({ ...slice, selectedId: plane.id })}
+            >
+              {index + 1}
+            </Button>
+          ))}
           <Button
             type="button"
             size="sm"
             variant="outline"
-            onClick={() => {
-              const planes = slice.planes.filter((plane) => plane.id !== selected.id);
-              onChange({ ...slice, planes, selectedId: planes[0]?.id ?? null });
-            }}
+            aria-label="Add plane"
+            disabled={slice.planes.length >= 6}
+            onClick={() => onChange(addPlane(slice, bounds))}
           >
-            Delete
+            +
           </Button>
+          {selected ? (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => onChange(mapPlane(slice, selected.id, flipPlane))}
+              >
+                Flip
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                aria-label="Remove plane"
+                onClick={() => {
+                  const planes = slice.planes.filter((plane) => plane.id !== selected.id);
+                  onChange({ ...slice, planes, selectedId: planes[0]?.id ?? null });
+                }}
+              >
+                Remove
+              </Button>
+            </>
+          ) : null}
         </div>
       ) : null}
       <div className="flex items-center gap-2">
