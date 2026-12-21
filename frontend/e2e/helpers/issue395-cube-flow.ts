@@ -27,11 +27,11 @@ import {
   type CubeViewportInkMode,
 } from "./shader-and-pixels";
 
-export const ISSUE395_INSPECT_CX = 130.5;
-export const ISSUE395_INSPECT_CY = 170.5;
+export const ISSUE395_INSPECT_CX = 375;
+export const ISSUE395_INSPECT_CY = 375;
 
 /**
- * Uint8 multichannel cube value domain (issue395-3d, r8unorm):
+ * Uint8 multichannel cube value domain (unified 3D fixture, r8unorm):
  * - GPU sample `intensity`: 0–1 (unorm)
  * - inject `* imageScale`: 0–255 raw (imageScale = 255)
  * - `apply_contrast_limits(v, lim)`: 0–1 after window (DAPI lim 12–240, PanCK lim 12–220)
@@ -157,6 +157,7 @@ export async function prepareIssue395DapiOnlyObliqueView(page: Page) {
   await setCubePreset(page, "Oblique view");
   await openLayersPanelWithCubeOpen(page);
   await setPanckLayerVisible(page, false);
+  await setCd3LayerVisible(page, false);
   await waitIssue395CubeReadyForCapture(page, "DAPI-only Oblique", "dapi-only");
 }
 
@@ -165,6 +166,7 @@ export async function prepareIssue395DapiOnlyObliqueDirectOrder(page: Page) {
   await setCubeLabels(page, false);
   await openLayersPanelWithCubeOpen(page);
   await setPanckLayerVisible(page, false);
+  await setCd3LayerVisible(page, false);
   await setCubePreset(page, "Oblique view");
   await waitIssue395CubeReadyForCapture(page, "DAPI-only Oblique direct order", "dapi-only");
 }
@@ -225,6 +227,31 @@ export async function setPanckLayerVisible(page: Page, visible: boolean) {
   await expectPanckVisible(page, visible);
 }
 
+export async function setCd3LayerVisible(page: Page, visible: boolean) {
+  await page.evaluate((on) => {
+    const model = window.__landmarksModel;
+    const rows = model.get("_image_channels") as Array<{ name: string; visible: boolean }>;
+    const next = rows.map((r) => (r.name === "CD3" ? { ...r, visible: on } : r));
+    const vol = { ...(model.get("volume") as Record<string, unknown>) };
+    const volChannels = ((vol.channels as typeof rows) ?? []).map((r) =>
+      r.name === "CD3" ? { ...r, visible: on } : r,
+    );
+    model.set("_image_channels", next);
+    model.set("volume", { ...vol, channels: volChannels });
+    model.save_changes();
+  }, visible);
+  await expect
+    .poll(async () => {
+      const rows = (await page.evaluate(() => window.__landmarksModel.get("_image_channels"))) as Array<{
+        name: string;
+        visible: boolean;
+      }>;
+      return rows.find((c) => c.name === "CD3")?.visible;
+    })
+    .toBe(visible);
+  await waitCubeRefined(page);
+}
+
 export async function expectPanckVisible(page: Page, visible: boolean) {
   await expect
     .poll(async () => {
@@ -235,7 +262,7 @@ export async function expectPanckVisible(page: Page, visible: boolean) {
       return rows.find((c) => c.name === "PanCK")?.visible;
     })
     .toBe(visible);
-  const channels = visible ? "2" : "1";
+  const channels = visible ? "3" : "2";
   await expect(page.locator(CUBE_VIEW_SEL)).toHaveAttribute("data-channels", channels, { timeout: 30_000 });
   await waitCubeRefined(page);
   await page.waitForTimeout(visible ? 800 : 700);
@@ -284,7 +311,7 @@ export async function expectIssue395CubeViewportHealthy(
   const dapiOn = rows.find((c) => c.name === "DAPI")?.visible ?? true;
   const panckOn = rows.find((c) => c.name === "PanCK")?.visible ?? true;
   const mode =
-    channels === "2"
+    dapiOn && panckOn
       ? "dual"
       : panckOn && !dapiOn
         ? "panck-only"

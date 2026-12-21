@@ -386,12 +386,19 @@ export async function createMockModel(
     const viteFixture =
       typeof __MILUME_VOLUME_FIXTURE_FILE__ !== "undefined" ? __MILUME_VOLUME_FIXTURE_FILE__ : "";
     const name = viteFixture || fixtureUrl.split("/").pop() || "";
-    if (name.includes("xsmall")) return "/xsmall.sdata.zarr/";
-    if (name.includes("small")) return "/small.sdata.zarr/";
-    if (name.includes("issue395")) return "/issue395-3d.sdata.zarr/";
-    if (name.includes("issue122")) return "/issue122-2d.sdata.zarr/";
-    if (name.includes("colon")) return "/colon_a2.sdata.zarr/";
-    return "/toy.sdata.zarr/";
+    const pathOnly = (fixtureUrl.split("?")[0] || "/fixture.json").replace(/\\/g, "/");
+    const slash = pathOnly.lastIndexOf("/");
+    const base = slash >= 0 ? pathOnly.slice(0, slash + 1) : "/";
+    const store = name.includes("xsmall")
+      ? "xsmall.sdata.zarr"
+      : name.includes("small")
+        ? "small.sdata.zarr"
+        : name.includes("issue122")
+          ? "issue122-2d.sdata.zarr"
+          : name.includes("colon")
+            ? "colon_a2.sdata.zarr"
+            : "dev.sdata.zarr";
+    return `${base}${store}/`.replace(/([^:]\/)\/+/g, "$1");
   }
 
   const volumeStaticRoot =

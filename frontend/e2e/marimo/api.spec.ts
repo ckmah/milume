@@ -42,8 +42,8 @@ test.describe("marimo kernel — Python API", () => {
     // `w.inspect_open = True` ran before display: the cube is open at the volume centre.
     const cube = page.getByRole("dialog", { name: "Cube" });
     await expect(cube).toBeVisible({ timeout: onCi() ? 120_000 : 60_000 });
-    expect(await getModel(page, "inspect_cx")).toBe(128);
-    expect(await getModel(page, "inspect_cy")).toBe(128);
+    expect(await getModel(page, "inspect_cx")).toBe(375);
+    expect(await getModel(page, "inspect_cy")).toBe(375);
     // Its image and cell polygons arrive through the kernel's volume_get command (DataView buffers).
     const view = cube.locator(".volume-cube__view");
     await expect(view).toHaveAttribute("data-refining", "false", { timeout: onCi() ? 120_000 : 60_000 });
@@ -63,10 +63,12 @@ test.describe("marimo kernel — Python API", () => {
 
     // Names-only catalog at comm-open: nothing preloaded.
     expect(((await getModel(page, "_color_options")) as { genes: { name: string }[] }).genes).toEqual([
-      expect.objectContaining({ name: "0" }),
+      expect.objectContaining({ name: "KRT8" }),
+      expect.objectContaining({ name: "CD3E" }),
+      expect.objectContaining({ name: "PTPRC" }),
     ]);
     expect(await getModel(page, "_gene_csc_data")).toBe("");
-    await setModelFromBrowser(page, { color: "0" });
+    await setModelFromBrowser(page, { color: "KRT8" });
     const stats = () => page.evaluate(() => (window as any).__landmarksEngine.getGeneStats());
     await expect.poll(async () => (await stats()).fetchedGenes, { timeout: 60_000 }).toBe(1);
     const s = await stats();

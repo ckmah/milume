@@ -9,9 +9,8 @@ import { LandmarksView } from "@/widgets/landmarks/LandmarksView";
 import { loadFixtureModel } from "../mock-model";
 
 /**
- * Harness-only options, read from a query string. `budgets=<preview>,<dock>` (voxels) makes the toy
- * pyramid pick different levels; `window=<µm>` shrinks the Inspect window below the toy volume (256 µm),
- * so moved windows stay inside it.
+ * Harness-only options, read from a query string. `budgets=<preview>,<dock>` (voxels) makes the
+ * pyramid pick different levels; `window=<µm>` shrinks the Inspect window below the default 300 µm.
  */
 function optionsFrom(search: string) {
   const params = new URLSearchParams(search);
@@ -25,7 +24,7 @@ function optionsFrom(search: string) {
 }
 
 /**
- * Landmarks over a toy SpatialData (`public/toy.sdata.zarr`): a click in Inspect
+ * Landmarks over the unified 3D SpatialData (`public/dev.sdata.zarr`): a click in Inspect
  * opens the immersive cube over the plot area on release. The engine exposes `window.__landmarksEngine` / `__landmarksModel`.
  */
 function LandmarksVolumeHarness() {

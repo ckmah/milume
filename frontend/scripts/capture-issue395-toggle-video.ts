@@ -1,6 +1,6 @@
 /**
  * Records #395 channel-toggle webm using the same harness boot as e2e.
- * MILUME_VOLUME_PROFILE=issue395-3d dev server on :5173 (or playwright webServer).
+ * landmarks-volume dev server on :5173 (or playwright webServer).
  */
 import { chromium } from "@playwright/test";
 import { mkdir } from "node:fs/promises";

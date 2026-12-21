@@ -26,7 +26,7 @@ def _():
 
     from milume import peek
 
-    toy = Path(__file__).resolve().parents[3] / "dev/landmarks-volume/public/toy.sdata.zarr"
+    toy = Path(__file__).resolve().parents[3] / "dev/landmarks-volume/public/dev.sdata.zarr"
     store = Path(tempfile.gettempdir()) / "milume-marimo-e2e-toy-color-dep.sdata.zarr"
     if not store.exists():
         sd.read_zarr(toy).write(store)
@@ -51,7 +51,7 @@ def _(widget):
 def _(mo, w, warnings):
     with warnings.catch_warnings(record=True) as log:
         warnings.simplefilter("always")
-        w.active_genes = ["0"]
+        w.active_genes = ["KRT8"]
     dep = [x for x in log if issubclass(x.category, DeprecationWarning)]
     mo.md(f"color-deprecation-probe color={w.color!r} deprecation_n={len(dep)}")
     return

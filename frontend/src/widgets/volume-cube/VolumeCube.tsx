@@ -651,11 +651,17 @@ export function VolumeCube({
   const contrastHi = contrast[1];
   const shownLo = shownContrast[0];
   const shownHi = shownContrast[1];
+  const openedContrastRef = useRef<[number, number] | null>(null);
+  if (!openedContrastRef.current) openedContrastRef.current = [contrastLo, contrastHi];
+  const inspectContrastMoved =
+    contrastLo !== openedContrastRef.current[0] || contrastHi !== openedContrastRef.current[1];
   const activeImageChannels: CubeImageChannel[] = useMemo(() => {
     const rows = traitChannelRows;
     const pyramidBase = image?.[0] ?? null;
     if (rows.length > 0) {
-      return cubeImageChannels(rows, pyramidBase, [contrastLo, contrastHi]);
+      const channels = cubeImageChannels(rows, pyramidBase, [contrastLo, contrastHi]);
+      if (!inspectContrastMoved) return channels;
+      return channels.map((ch) => ({ ...ch, contrast: [contrastLo, contrastHi] }));
     }
     return [
       {
@@ -666,7 +672,7 @@ export function VolumeCube({
         tint: "#dcdce6",
       },
     ];
-  }, [traitChannelRows, image, contrastLo, contrastHi, shownLo, shownHi]);
+  }, [traitChannelRows, image, contrastLo, contrastHi, shownLo, shownHi, inspectContrastMoved]);
   const expectedVolumeChannels = activeImageChannels.length;
   const onViewportLoad = useMemo(
     () =>

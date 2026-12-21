@@ -1,6 +1,6 @@
 /**
  * Record #395 visual acceptance: full-widget PNGs (Top + Iso) and channel-toggle webm.
- * Run with dev or preview on MILUME_VOLUME_PROFILE=issue395-3d.
+ * Run with the default landmarks-volume harness or the PR preview.
  * CAPTURE_BASE=http://127.0.0.1:5173/
  */
 import { chromium } from "@playwright/test";

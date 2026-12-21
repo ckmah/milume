@@ -112,7 +112,7 @@ cd frontend && npm run watch:landmarks
 ANYWIDGET_HMR=1 uv run --group demo marimo edit demos/<demo>.py
 ```
 
-Landmarks-with-a-cube harness (Playwright / manual, toy SpatialData with a 3D image):
+Landmarks-with-a-cube harness (Playwright / manual, unified 3D SpatialData):
 `cd frontend && npm run dev:landmarks-volume`.
 
 Real Pyxa tissue for inspect work (HF `Stellaromics/demo` `xsmall/`, not used in CI):
@@ -124,7 +124,7 @@ cd frontend && npm run dev:landmarks-volume-xsmall
 
 ## PR previews
 
-A pull request that changes `frontend/` publishes an ephemeral static build on the `gh-pages` branch, which is what GitHub Pages serves. The default toy widget harness (no real volumes) is at `https://ckmah.github.io/milume/pr/<N>/`. One sticky PR comment lists the links that were built and the head SHA. Closing the PR deletes `/pr/<N>/`; a daily sweep deletes any `/pr/<N>/` whose PR is already closed.
+A pull request that changes `frontend/` publishes an ephemeral static build on the `gh-pages` branch, which is what GitHub Pages serves. The default Widget harness loads the unified 3D dev fixture (2D map and Inspect) at `https://ckmah.github.io/milume/pr/<N>/`. Fixture dimensions and the regeneration command are in [`docs/unified-dev-fixture.md`](unified-dev-fixture.md). One sticky PR comment lists the links that were built and the head SHA. Closing the PR deletes `/pr/<N>/`; a daily sweep deletes any `/pr/<N>/` whose PR is already closed.
 
 A same-repo pull request that runs Pages also publishes the assembled site at `/pr/<N>/docs/`. The sticky comment gains a Docs link. Closing the PR and the daily sweep still delete the whole `/pr/<N>/`. Harness publish leaves `docs/` in place, and docs publish leaves the harness files in place.
 

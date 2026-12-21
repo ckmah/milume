@@ -27,7 +27,7 @@ const gpuArgs = useGpu ? ["--use-angle=metal", "--use-gl=angle", "--ignore-gpu-b
 /** Canonical visual snapshots: Linux Chromium (CI). Screenshot asserts run only with E2E_SCREENSHOTS=1. */
 export default defineConfig({
   testDir: "./e2e",
-  // The inspect-cube spec needs the toy SpatialData served by its own harness.
+  // The inspect-cube spec needs the unified 3D SpatialData served by its own harness.
   testIgnore:
     harness === "landmarks-volume"
       ? process.env.E2E_SMOKE === "1"

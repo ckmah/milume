@@ -22,7 +22,7 @@ import {
 } from "../helpers/shader-and-pixels";
 
 const volumeHarness = process.env.E2E_HARNESS === "landmarks-volume";
-const issue395 = (process.env.E2E_VOLUME_PROFILE ?? "toy") === "issue395-3d";
+const unifiedDev = (process.env.E2E_VOLUME_PROFILE ?? "dev") === "dev";
 const cubeViewSel = '[role="dialog"][aria-label="Cube"] .volume-cube__view';
 
 async function captureIsoPanckRoIs(
@@ -51,7 +51,7 @@ async function captureIsoPanckRoIs(
 
 test.describe("multichannel 3D (#395) capture — landmarks-volume harness", () => {
   test.describe.configure({ mode: "serial", timeout: 600_000 });
-  test.skip(!volumeHarness || !issue395, "requires E2E_HARNESS=landmarks-volume and E2E_VOLUME_PROFILE=issue395-3d");
+  test.skip(!volumeHarness || !unifiedDev, "requires E2E_HARNESS=landmarks-volume on the unified dev fixture");
 
   test.beforeEach(async ({ page }) => {
     await bootIssue395LandmarksVolume(page);

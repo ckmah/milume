@@ -297,7 +297,7 @@ jobs:
           E2E_SMOKE: "1"
           E2E_RETRIES: "0"
       - name: Run issue395 multichannel e2e
-        run: npx cross-env E2E_VOLUME_PROFILE=issue395-3d playwright test e2e/landmarks/landmarks-multichannel-3d-395.spec.ts
+        run: npx playwright test e2e/landmarks/landmarks-multichannel-3d-395.spec.ts
         env:
           CI: true
           E2E_HARNESS: landmarks-volume

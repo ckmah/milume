@@ -1,6 +1,6 @@
 /**
  * Dual-channel cube diagnostic stills + RGB samples at projected PanCK site centres.
- * MILUME_VOLUME_PROFILE=issue395-3d dev server on :5173
+ * landmarks-volume dev server on :5173
  */
 import { chromium } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";

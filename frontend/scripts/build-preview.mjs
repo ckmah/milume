@@ -1,4 +1,4 @@
-// Static PR preview: default toy widget harness + design-system harness.
+// Static PR preview: unified 3D landmarks-volume harness + design-system harness.
 // Asset URLs are rooted at /<repo>/pr/<PR_NUMBER>/ so GitHub project Pages can serve them.
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -45,8 +45,13 @@ function assertAssets(indexPath, base) {
 }
 
 const harnessOut = out;
-viteBuild({ MILUME_PREVIEW_BASE: prefix, DEV_WIDGET: "" }, harnessOut);
-cpSync(path.join(frontend, "dev/fixture.json"), path.join(harnessOut, "fixture.json"));
+viteBuild({ MILUME_PREVIEW_BASE: prefix, DEV_WIDGET: "landmarks-volume" }, harnessOut);
+cpSync(path.join(frontend, "dev/landmarks-volume-fixture.json"), path.join(harnessOut, "fixture.json"));
+cpSync(
+  path.join(frontend, "dev/landmarks-volume/public/dev.sdata.zarr"),
+  path.join(harnessOut, "dev.sdata.zarr"),
+  { recursive: true },
+);
 assertAssets(path.join(harnessOut, "index.html"), prefix);
 
 const designRoot = path.join(frontend, "dev/design-system/index.html");

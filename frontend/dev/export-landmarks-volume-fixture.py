@@ -3,9 +3,10 @@
 
 Profiles:
 
-- ``toy`` (default): synthetic store for CI and Playwright (deterministic geometry).
 - ``xsmall``: Hugging Face ``Stellaromics/demo`` ``xsmall/`` Pyxa slice (~5 MB mosaic).
 - ``small``: Hugging Face ``Stellaromics/demo`` ``small/`` Pyxa slice (~200 MB mosaic).
+
+The unified synthetic store is ``export-unified-dev-fixture.py``.
 
 Each profile writes ``landmarks-volume/public/<profile>.sdata.zarr`` and a matching
 ``landmarks-volume-fixture[.xsmall].json``. Vite serves zarr from the public dir and
@@ -25,9 +26,7 @@ sys.path.insert(0, str(ROOT))
 
 from milume import LandmarksWidget
 from milume.fixture_export import FIXTURE_SYNC_KEYS, widget_fixture_snapshot  # noqa: E402
-from milume.volume_cube import TOY_CONTRAST_LIMITS  # noqa: E402
 from milume.volume_source import image_contrast_limits  # noqa: E402
-from tests.helpers import toy_spatialdata  # noqa: E402
 
 DEV = Path(__file__).resolve().parent
 PUBLIC = DEV / "landmarks-volume" / "public"
@@ -35,13 +34,6 @@ PUBLIC = DEV / "landmarks-volume" / "public"
 FIXTURE_KEYS = list(FIXTURE_SYNC_KEYS)
 
 VOLUME_KEYS = ["volume", "volume_cell_rows", "volume_cut", "inspect_size_um"]
-
-
-def _write_store_toy(store: Path):
-    if store.exists():
-        shutil.rmtree(store)
-    store.parent.mkdir(parents=True, exist_ok=True)
-    return toy_spatialdata(store)
 
 
 def _write_store_pyxa(store: Path, hf_profile: str):
@@ -73,31 +65,21 @@ def _write_store_pyxa(store: Path, hf_profile: str):
 
 
 def export_profile(profile: str, *, if_present: bool = False) -> None:
-    if profile == "toy":
-        store_name = "toy.sdata.zarr"
-        out = DEV / "landmarks-volume-fixture.json"
-        store = PUBLIC / store_name
-        if if_present and (store / "zarr.json").is_file() and out.is_file():
-            print(f"skip {profile}: {store} and {out} already present")
-            return
-        sdata = _write_store_toy(store)
-        widget = LandmarksWidget(sdata, color="cell_type", contrast_limits=TOY_CONTRAST_LIMITS)
-    elif profile in ("xsmall", "small"):
-        store_name = f"{profile}.sdata.zarr"
-        out = DEV / f"landmarks-volume-fixture.{profile}.json"
-        store = PUBLIC / store_name
-        if if_present and (store / "zarr.json").is_file() and out.is_file():
-            print(f"skip {profile}: {store} and {out} already present")
-            return
-        sdata = _write_store_pyxa(store, profile)
-        image_key = next(iter(sdata.images))
-        contrast = image_contrast_limits(sdata.images[image_key])
-        adata = sdata.tables[next(iter(sdata.tables.keys()))]
-        obs = adata.obs
-        color_key = next((k for k in ("ROI", "region", "cluster") if k in obs.columns), None)
-        widget = LandmarksWidget(sdata, color=color_key, contrast_limits=contrast)
-    else:
-        raise SystemExit(f"unknown profile {profile!r} (expected toy, xsmall, or small)")
+    if profile not in ("xsmall", "small"):
+        raise SystemExit(f"unknown profile {profile!r} (expected xsmall or small)")
+    store_name = f"{profile}.sdata.zarr"
+    out = DEV / f"landmarks-volume-fixture.{profile}.json"
+    store = PUBLIC / store_name
+    if if_present and (store / "zarr.json").is_file() and out.is_file():
+        print(f"skip {profile}: {store} and {out} already present")
+        return
+    sdata = _write_store_pyxa(store, profile)
+    image_key = next(iter(sdata.images))
+    contrast = image_contrast_limits(sdata.images[image_key])
+    adata = sdata.tables[next(iter(sdata.tables.keys()))]
+    obs = adata.obs
+    color_key = next((k for k in ("ROI", "region", "cluster") if k in obs.columns), None)
+    widget = LandmarksWidget(sdata, color=color_key, contrast_limits=contrast)
 
     widget.set_render_mode("points")
     payload = {key: getattr(widget, key) for key in FIXTURE_KEYS + VOLUME_KEYS}
@@ -110,9 +92,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--profile",
-        choices=("toy", "xsmall", "small"),
-        default="toy",
-        help="toy: synthetic CI fixture; xsmall/small: HF Stellaromics/demo (requires --group demo)",
+        choices=("xsmall", "small"),
+        default="xsmall",
+        help="xsmall/small: HF Stellaromics/demo (requires --group demo)",
     )
     parser.add_argument(
         "--if-present",

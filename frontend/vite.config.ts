@@ -39,7 +39,7 @@ function designSystemCacheName(argv: string[]): string {
   return port ? `design-system-${port}` : "design-system";
 }
 
-/** landmarks-volume harness data: toy (CI), xsmall/small (HF Pyxa), or colon A2 (local hero). */
+/** landmarks-volume harness data: unified dev (CI), xsmall/small (HF Pyxa), colon A2, or issue122-2d. */
 const volumeProfile =
   process.env.MILUME_VOLUME_PROFILE === "small"
     ? "small"
@@ -49,9 +49,7 @@ const volumeProfile =
         ? "colon"
         : process.env.MILUME_VOLUME_PROFILE === "issue122-2d"
           ? "issue122-2d"
-          : process.env.MILUME_VOLUME_PROFILE === "issue395-3d"
-            ? "issue395-3d"
-            : "toy";
+          : "dev";
 const volumeFixtureFile =
   volumeProfile === "small"
     ? "landmarks-volume-fixture.small.json"
@@ -61,9 +59,7 @@ const volumeFixtureFile =
         ? "landmarks-volume-fixture.colon.json"
         : volumeProfile === "issue122-2d"
           ? "landmarks-volume-fixture.issue122-2d.json"
-          : volumeProfile === "issue395-3d"
-            ? "landmarks-volume-fixture.issue395-3d.json"
-            : "landmarks-volume-fixture.json";
+          : "landmarks-volume-fixture.json";
 const harnessRoots: Record<string, string> = {
   "landmarks-volume": path.resolve(devDir, "landmarks-volume"),
   "design-system": path.resolve(devDir, "design-system"),

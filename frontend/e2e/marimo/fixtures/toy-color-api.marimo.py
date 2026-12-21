@@ -26,7 +26,7 @@ def _():
 
     from milume import peek
 
-    toy = Path(__file__).resolve().parents[3] / "dev/landmarks-volume/public/toy.sdata.zarr"
+    toy = Path(__file__).resolve().parents[3] / "dev/landmarks-volume/public/dev.sdata.zarr"
     store = Path(tempfile.gettempdir()) / "milume-marimo-e2e-toy-color.sdata.zarr"
     if not store.exists():
         sd.read_zarr(toy).write(store)

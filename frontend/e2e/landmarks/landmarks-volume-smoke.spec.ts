@@ -191,13 +191,13 @@ test.describe("Landmarks volume smoke", () => {
     expect(box).toBeTruthy();
     await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
     await page.mouse.down();
-    await page.mouse.move(box!.x - 48, box!.y + box!.height / 2, { steps: 8 });
+    await page.mouse.move(box!.x - 160, box!.y + box!.height / 2, { steps: 8 });
     await page.mouse.up();
     await expect.poll(async () => cubeGlChecksum(page), { timeout: 20_000 }).not.toBe(before);
     await expect
       .poll(async () => {
         const vol = (await getModel(page, "volume")) as { contrast_limits?: [number, number] };
-        return vol.contrast_limits?.[1] ?? 48;
+        return vol.contrast_limits?.[1] ?? 240;
       })
       .toBeLessThan(48);
     if (beforeMini != null) {
@@ -209,7 +209,7 @@ test.describe("Landmarks volume smoke", () => {
         const vol = (await getModel(page, "volume")) as { contrast_limits?: [number, number] };
         return vol.contrast_limits?.join(",");
       })
-      .toBe("0,48");
+      .toBe("10,240");
   });
 
   test("cube opens on inspect click", async ({ page }) => {

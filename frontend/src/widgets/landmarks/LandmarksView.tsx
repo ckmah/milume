@@ -81,7 +81,7 @@ export function LandmarksView({
   defaultHeight?: number;
   /** Harness only: voxel budgets for the cube's coarse step (`preview`) and fine level (`dock`). */
   cubeBudgets?: { preview: number; dock: number };
-  /** Harness only: the Inspect window's side (µm); the toy volume is smaller than the default 300. */
+  /** Harness only: the Inspect window's side (µm). Tests that need a moving window smaller than 300 use this. */
   inspectWindowUm?: number;
   /** Harness only: live mesh opacity. */
   labelAlpha?: number;

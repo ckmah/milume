@@ -10,8 +10,8 @@ import { chromium } from "@playwright/test";
 
 const outDir = process.env.CAPTURE_OUT ?? "/opt/cursor/artifacts";
 const storeDir = process.env.PR120_STORE ?? "/cursor/stores/self/pr120";
-const captureProfile = process.env.CAPTURE_PROFILE === "toy" ? "toy" : "small";
-const expectedLabelIdsLen = captureProfile === "toy" ? 16 : 23320;
+const captureProfile = process.env.CAPTURE_PROFILE === "dev" ? "dev" : "small";
+const expectedLabelIdsLen = captureProfile === "dev" ? 16 : 23320;
 const port = Number(process.env.CAPTURE_PORT ?? 5173);
 const base = `http://127.0.0.1:${port}`;
 const root = new URL("../..", import.meta.url).pathname;
