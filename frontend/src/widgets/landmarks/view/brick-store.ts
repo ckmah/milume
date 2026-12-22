@@ -1,6 +1,10 @@
 import { type BrickEntry, type BrickKey, IN_FLIGHT, brickBox, brickId } from "./bricks";
 import type { BrickTexels, VolumeSource } from "./volume-source";
 
+/** A failed brick is asked for again this many times in all, waiting longer each time. */
+export const MAX_ATTEMPTS = 3;
+export const RETRY_MS = 500;
+
 /**
  * The one stateful actor of the bricks: which are loading, ready, or failed,
  * and their texels. The engine only calls `want`; fetch completion is the
@@ -9,6 +13,7 @@ import type { BrickTexels, VolumeSource } from "./volume-source";
 export class BrickStore {
   private readonly map = new Map<string, BrickEntry>();
   private readonly texels = new Map<string, BrickTexels>();
+  private readonly failures = new Map<string, { count: number; after: number }>();
   private queue: BrickKey[] = [];
   private running = 0;
   private disposed = false;
@@ -30,7 +35,9 @@ export class BrickStore {
       const hit = this.map.get(id);
       if (hit) {
         hit.lastWanted = now;
-        continue;
+        const failure = hit.state === "failed" ? this.failures.get(id) : undefined;
+        if (!failure || failure.count >= MAX_ATTEMPTS || now < failure.after) continue;
+        this.map.delete(id);
       }
       this.queue.push(key);
     }
@@ -86,10 +93,16 @@ export class BrickStore {
           entry.state = "ready";
           entry.readyAt = performance.now();
           entry.bytes = texels.bytes;
+          this.failures.delete(id);
         },
         (err: unknown) => {
           if (this.disposed || this.map.get(id) !== entry) return;
           entry.state = "failed";
+          const count = (this.failures.get(id)?.count ?? 0) + 1;
+          const wait = RETRY_MS * count;
+          this.failures.set(id, { count, after: performance.now() + wait });
+          // Nothing else may rebuild a still view, so ask for that once the wait is over.
+          if (count < MAX_ATTEMPTS) setTimeout(() => !this.disposed && this.onChange(), wait + 10);
           console.warn(`brick ${id}:`, err);
         },
       ).finally(() => {

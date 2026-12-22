@@ -1,5 +1,6 @@
 import type { ChunkCache } from "@/widgets/volume-cube/chunk-cache";
 import { loadVolumePyramid } from "@/widgets/volume-cube/load-volume-pyramid";
+import { installWorkerZstd } from "@/widgets/volume-cube/zstd-codec";
 import type { VolumeCommClient } from "@/widgets/volume-cube/volume-comm";
 import { axisSize, type ZarrSource } from "@/widgets/volume-cube/window-source";
 
@@ -70,6 +71,7 @@ export async function openVolumeSource(
   comm: VolumeCommClient | null,
   cache: ChunkCache | null,
 ): Promise<VolumeSource> {
+  installWorkerZstd();
   const url = volume.image_url ?? "";
   const pyramid = await loadVolumePyramid(url, comm);
   pyramid.forEach((level, i) => cache?.attach(level._data, `${url}#${i}`));

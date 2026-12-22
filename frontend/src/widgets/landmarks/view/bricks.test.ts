@@ -16,6 +16,7 @@ import {
   levelFor,
   planesIn,
   retain,
+  ringFor,
 } from "./bricks";
 
 /** The harness fixture's `images/mosaic` pyramid: s0 750² x 64 at 1 µm, chunks of 128² x full z. */
@@ -178,4 +179,15 @@ test("planesIn: plane 0 is the brick's deepest, and a brick outside the range dr
   assert.deepEqual(planesIn(box, 0.5, 20, 30), [4, 24]);
   assert.deepEqual(planesIn(box, 0.5, 0, 100), [0, 32]);
   assert.equal(planesIn(box, 0.5, 40, 50), null);
+});
+
+test("ringFor: the bricks around the view, within what the budget leaves", () => {
+  const level: LevelGeom = { index: 0, shape: [16, 320, 320], chunk: [16, 64, 64], voxelUm: [1, 1, 1], originUm: [0, 0, 0], zTopUm: 16 };
+  const foot: Footprint = { x0: 130, x1: 180, y0: 130, y1: 180, depth0: 0, depth1: 16 };
+  const wanted = bricksFor(level, foot, [160, 160]);
+  const ring = ringFor(level, foot, [160, 160], wanted);
+  assert.equal(wanted.length, 1);
+  assert.equal(ring.length, 8);
+  assert.ok(!ring.map(brickId).includes(brickId(wanted[0]!)));
+  assert.equal(ringFor(level, foot, [160, 160], wanted, 3 * 16 * 64 * 64).length, 2);
 });

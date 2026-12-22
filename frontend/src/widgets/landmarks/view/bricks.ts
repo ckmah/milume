@@ -127,6 +127,28 @@ export function bricksFor(level: LevelGeom, foot: Footprint, focus: readonly [nu
 }
 
 /**
+ * Bricks one brick beyond the view in x and y, nearest first, as far as `budget` voxels
+ * allow after the wanted ones: what a small pan would need next.
+ */
+export function ringFor(
+  level: LevelGeom,
+  foot: Footprint,
+  focus: readonly [number, number],
+  wanted: readonly BrickKey[],
+  budget = VOXEL_BUDGET,
+): BrickKey[] {
+  const [Cz, Cy, Cx] = level.chunk;
+  const padX = Cx * level.voxelUm[2];
+  const padY = Cy * level.voxelUm[1];
+  const grown = { ...foot, x0: foot.x0 - padX, x1: foot.x1 + padX, y0: foot.y0 - padY, y1: foot.y1 + padY };
+  const have = new Set(wanted.map(brickId));
+  const room = Math.max(0, Math.floor(budget / (Cz * Cy * Cx)) - wanted.length);
+  return bricksFor(level, grown, focus)
+    .filter((k) => !have.has(brickId(k)))
+    .slice(0, room);
+}
+
+/**
  * The level to draw at `pxPerUm`: the finest whose voxels are at least
  * `minVoxelPx` on screen (finer is wasted), made coarser until the footprint's
  * bricks hold at most `budget` voxels. Null when even the coarsest holds more.

@@ -20,6 +20,7 @@ import {
   levelFor,
   planFading,
   retain,
+  ringFor,
 } from "./bricks";
 import {
   type Camera,
@@ -152,9 +153,16 @@ export function createUnifiedView({
       const foot = footprintOf(vp, size, band.far, band.near);
       const level = levelFor(source.levels, 2 ** c.zoom, foot);
       const wanted = level ? bricksFor(level, foot, [c.x, c.y]) : [];
-      store.want(wanted, now);
+      // The coarsest level first: a few small bricks that stand in while the sharp ones load.
+      const coarsest = source.levels[source.levels.length - 1]!;
+      const coarse = level && coarsest.index > level.index ? bricksFor(coarsest, foot, [c.x, c.y]) : [];
       const entries = store.entries();
-      store.evict(retain(entries, new Set(wanted.map(brickId))));
+      // Look around only once the view itself is complete, so it never waits behind the margin.
+      const complete = wanted.every((k) => entries.get(brickId(k))?.state === "ready");
+      const ring = level && complete ? ringFor(level, foot, [c.x, c.y], wanted) : [];
+      const asked = [...coarse, ...wanted, ...ring];
+      store.want(asked, now);
+      store.evict(retain(entries, new Set(asked.map(brickId))));
       const plan = drawPlan(wanted, entries, now, source.levels);
       if (planFading(plan)) requestAnimationFrame(onChange);
       const eye = vp.cameraPosition as [number, number, number];
