@@ -1,4 +1,4 @@
-export { Topbar } from "./topbar";
+export { FullscreenButton, Topbar, ZoomControls } from "./topbar";
 export { LayersPanel } from "./layers-panel";
 export { ExplorePanel } from "./explore-panel";
 export { ExploreTab } from "./explore-tab";

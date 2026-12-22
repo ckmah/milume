@@ -12,6 +12,8 @@ export type RenderSettings = {
   imageGamma: number;
   /** Peak opacity of the cell meshes (their silhouettes). */
   cellAlpha: number;
+  /** Depth cues for a tilted view, 0 (off) to 1. */
+  depthCue?: number;
 };
 
 export const DEFAULT_RENDER: RenderSettings = {

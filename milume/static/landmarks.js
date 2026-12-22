@@ -310,13 +310,16 @@ export const INSPECT_WINDOW_UM = 300;
 
 /**
  * `inspectWindowUm` overrides the Inspect window's side (harness only: the toy
- * volume is smaller than the product window).
+ * volume is smaller than the product window). `unifiedView` (harness only for
+ * now) draws the map through a perspective view that can tilt into the volume.
  */
 export function mountEngine({
   model,
   host,
   inspectWindowUm = INSPECT_WINDOW_UM,
   volumeComm = null,
+  chunkCache = null,
+  unifiedView = false,
 }) {
   if (!host) throw new Error("mountEngine: host element is required");
 
@@ -370,6 +373,99 @@ export function mountEngine({
       height: Math.max(1, webglCanvas.clientHeight || webglCanvas.height || 1),
     }),
   });
+  /**
+   * The map and the volume as one view (harness only for now): the camera is
+   * `currentViewState`'s target and zoom; the pose and the volume's bricks follow from it.
+   * Loaded in `initDeck` only when asked for, so the flat map never loads Viv.
+   */
+  let unified = null;
+  async function loadUnifiedView() {
+    if (!unifiedView || unified) return;
+    const { createUnifiedView } = await import("../../frontend/src/widgets/landmarks/view/unified-view.ts");
+    unified = createUnifiedView({ model, comm: volumeComm, cache: chunkCache, onChange: () => scheduleVolumeLayers(),
+      onPolicyChange: () => setViewState({}),
+    });
+  }
+  function viewSize() {
+    return {
+      width: Math.max(1, plotW || webglCanvas.clientWidth || 1),
+      height: Math.max(1, plotH || webglCanvas.clientHeight || 1),
+    };
+  }
+  function cameraOf(vs) {
+    const z = Array.isArray(vs.zoom) ? vs.zoom[0] : vs.zoom;
+    return { x: vs.target?.[0] ?? 0, y: vs.target?.[1] ?? 0, zoom: z ?? 0, orbit: 0 };
+  }
+  /** The old Inspect flow owns the volume while its mode is on: the map stays flat and brick-free. */
+  function unifiedActive() {
+    return currentMode !== "inspect";
+  }
+  /** The map's view state with the derived pose (a flat map unless the unified view tilts it). */
+  function withPose(vs) {
+    if (!unified || !vs) return vs;
+    scheduleVolumeLayers();
+    const { rotationX, rotationOrbit, minRotationX, maxRotationX } = unified.pose(
+      cameraOf(vs),
+      viewSize(),
+      unifiedActive(),
+    );
+    return { ...vs, rotationX, rotationOrbit, minRotationX, maxRotationX };
+  }
+  /** The camera's one animator: deck's interpolator would move target and zoom but jump the derived pitch. */
+  let cameraTween = 0;
+  function tweenCamera(next, duration) {
+    cancelAnimationFrame(cameraTween);
+    const from = cameraOf(currentViewState);
+    const to = cameraOf({ ...currentViewState, ...next });
+    const t0 = performance.now();
+    const step = () => {
+      const t = Math.min(1, (performance.now() - t0) / Math.max(1, duration));
+      const k = easeOutQuart(t);
+      setViewState({
+        ...next,
+        target: [from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, 0],
+        zoom: from.zoom + (to.zoom - from.zoom) * k,
+      });
+      cameraTween = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    cameraTween = requestAnimationFrame(step);
+  }
+  function volumeLayers() {
+    if (!unified || !currentViewState) return [];
+    return unified.layers(cameraOf(currentViewState), viewSize(), performance.now(), unifiedActive());
+  }
+  function placeCells(over) {
+    if (!unified || !currentViewState) return over;
+    return unified.placeCells(over, getPointsData, cameraOf(currentViewState), viewSize(), unifiedActive());
+  }
+  /** Call after `volumeLayers`: whether the projection fades depends on which bricks are in. */
+  function fadeUnder(under) {
+    if (!unified || !currentViewState) return under;
+    return unified.fadeUnder(under, cameraOf(currentViewState), viewSize(), unifiedActive());
+  }
+  function publishBrickStats() {
+    if (!unified) return;
+    const s = unified.stats();
+    host.dataset.bricksWanted = String(s.wanted);
+    host.dataset.bricksReady = String(s.ready);
+    host.dataset.bricksLevel = s.level == null ? "" : String(s.level);
+    const rx = currentViewState?.rotationX ?? -90;
+    host.dataset.cameraPitch = String(Math.round((-90 - rx) * 100) / 100);
+  }
+  /** The last full layer build around the volume, so a camera move or a landed brick redraws only the bricks. */
+  let layersAroundVolume = null;
+  let volumeRaf = 0;
+  function scheduleVolumeLayers() {
+    if (!unified || volumeRaf) return;
+    volumeRaf = requestAnimationFrame(() => {
+      volumeRaf = 0;
+      if (!deckgl || !layersAroundVolume || layerRaf) return;
+      const { under, over } = layersAroundVolume;
+      const bricks = volumeLayers();
+      publishDeckLayers([...fadeUnder(under), ...bricks, ...placeCells(over)]);
+      publishBrickStats();
+    });
+  }
   function syncImageLayerClass() {
     const vol = model.get("volume") || {};
     const on =
@@ -2802,7 +2898,13 @@ export function mountEngine({
     if (spacePan === on) return;
     spacePan = on;
     webglCanvas.style.cursor = defaultCursor();
-    if (deckgl) deckgl.setProps({ controller: controllerProps() });
+    applyController();
+  }
+
+  /** The unified view carries the controller in its view (see `deckView`); the flat map uses deck's prop. */
+  function applyController() {
+    if (!deckgl) return;
+    deckgl.setProps(unified ? { views: unified.deckView(controllerProps()) } : { controller: controllerProps() });
   }
 
   function controllerProps() {
@@ -2836,7 +2938,9 @@ export function mountEngine({
       pinnedProbeWorld = null;
     }
     webglCanvas.style.cursor = defaultCursor();
-    if (deckgl) deckgl.setProps({ controller: controllerProps() });
+    applyController();
+    // Entering or leaving the old Inspect flow flattens or re-tilts the map.
+    if (unified && currentViewState) setViewState({});
   }
 
   function plotLayoutPixels() {
@@ -3982,8 +4086,7 @@ export function mountEngine({
     // The Inspect cube is transparent. The map stays, dimmed by the widget, so
     // the region melts into the tissue around it.
     const backdropLayers = mapImageBackdrop.buildLayers(currentViewState);
-    const layers = [
-      ...backdropLayers,
+    const over = [
       ...buildRasterLayers(),
       ...buildProbeOutlineLayers(),
       ...buildNeighborhoodLayers(),
@@ -3992,6 +4095,10 @@ export function mountEngine({
       ...buildDraftLayers(),
       ...buildVolumeWindowLayers(),
     ].filter(Boolean);
+    layersAroundVolume = { under: backdropLayers, over };
+    const bricks = volumeLayers();
+    const layers = [...fadeUnder(backdropLayers), ...bricks, ...placeCells(over)];
+    publishBrickStats();
     lastDeckBuildProfile.buildLayersMs = performance.now() - tLay;
     return layers;
   }
@@ -4379,7 +4486,7 @@ export function mountEngine({
     const w = Math.max(1, webglCanvas.clientWidth || webglCanvas.width);
     const h = Math.max(1, webglCanvas.clientHeight || webglCanvas.height);
     if (w <= 1 || h <= 1) return;
-    currentViewState = computeDeckViewState(w, h);
+    currentViewState = withPose(computeDeckViewState(w, h));
     fitZoom = currentViewState.zoom;
     deckgl.setProps({
       viewState: currentViewState,
@@ -4415,11 +4522,15 @@ export function mountEngine({
    */
   function setViewState(next, { animate = false, duration = 200 } = {}) {
     if (!deckgl || !currentViewState) return;
-    const vs = {
+    if (unified && animate) {
+      tweenCamera(next, duration);
+      return;
+    }
+    const vs = withPose({
       ...currentViewState,
       ...next,
       transitionDuration: animate ? duration : 0,
-    };
+    });
     if (animate) {
       if (!zoomInterpolator && deckModules?.LinearInterpolator) {
         zoomInterpolator = new deckModules.LinearInterpolator({
@@ -4617,12 +4728,14 @@ export function mountEngine({
         ZoomWidget: ZoomWidgetCtor,
         ResetViewWidget: ResetViewWidgetCtor,
       } = await loadDeckModules();
+      await loadUnifiedView();
+      if (destroyed) return;
       const layers = buildDeckLayers();
       if (!layers.length) {
         console.warn("landmarks deck: no points_data yet");
         return;
       }
-      const vs = computeDeckViewState(w, h);
+      const vs = withPose(computeDeckViewState(w, h));
       currentViewState = vs;
       fitZoom = vs.zoom;
       const bg = resolvePlotBackground();
@@ -4645,8 +4758,8 @@ export function mountEngine({
         height: h,
         useDevicePixels: true,
         parent: host,
-        views: new OrthographicView(),
-        controller: controllerProps(),
+        views: unified ? unified.deckView(controllerProps()) : new OrthographicView(),
+        controller: unified ? null : controllerProps(),
         initialViewState: vs,
         widgets: [zoomWidget, resetWidget],
         parameters: { clearColor: cachedPlotClearColor },
@@ -4662,11 +4775,11 @@ export function mountEngine({
         },
         onViewStateChange: ({ viewState }) => {
           const fit = fitZoom ?? viewState.zoom ?? 0;
-          const vs = {
+          const vs = withPose({
             ...viewState,
             minZoom: viewState.minZoom ?? currentViewState?.minZoom ?? fit - 1,
             maxZoom: viewState.maxZoom ?? currentViewState?.maxZoom ?? fit + 6,
-          };
+          });
           currentViewState = vs;
           deckgl.setProps({ viewState: vs });
           inspectHoverOnView();
@@ -6674,6 +6787,14 @@ export function mountEngine({
       if (zoom === z0) return;
       // Keep the world point under the cursor fixed.
       const ptr = canvasPointerPixels(e);
+      if (unified) {
+        // The pitch changes with zoom too, so the anchor is solved against the next pose.
+        cancelAnimationFrame(cameraTween);
+        const cam = cameraOf(currentViewState);
+        const c = ptr ? unified.zoomAbout(cam, viewSize(), zoom, [ptr.px, ptr.py], unifiedActive()) : { ...cam, zoom };
+        setViewState({ target: [c.x, c.y, 0], zoom: c.zoom });
+        return;
+      }
       const vp = deckgl.getViewports()?.[0];
       const world = ptr && vp?.unproject([ptr.px, ptr.py]);
       const next = { zoom: Array.isArray(zRaw) ? [zoom, zoom] : zoom };
@@ -7151,6 +7272,9 @@ export function mountEngine({
   function destroy() {
     destroyed = true;
     mapImageBackdrop.dispose();
+    unified?.dispose();
+    if (volumeRaf) cancelAnimationFrame(volumeRaf);
+    cancelAnimationFrame(cameraTween);
     if (plotBootstrapTimer) clearTimeout(plotBootstrapTimer);
     plotBootstrapTimer = 0;
     plotBootstrapListeners = [];
@@ -7230,6 +7354,53 @@ export function mountEngine({
     getNodeInsertArmed: () => nodeInsertArmed,
     getActiveVertexIndex: () => activeVertexIndex,
     getViewState: () => (currentViewState ? { ...currentViewState } : null),
+    getBrickStats: () => unified?.stats() ?? null,
+    /** Probe: the map point (µm, depth 0) under a canvas pixel, as picking sees it. */
+    mapPointAt: (px, py) => {
+      const vp = deckgl?.isInitialized ? deckgl.getViewports()[0] : null;
+      return vp ? vp.unproject([px, py]).slice(0, 2) : null;
+    },
+    /** Probe: the canvas pixel of a map point (µm, depth 0). */
+    pixelOf: (x, y) => {
+      const vp = deckgl?.isInitialized ? deckgl.getViewports()[0] : null;
+      return vp ? vp.project([x, y, 0]).slice(0, 2) : null;
+    },
+    /** Probe: luma's live GPU resource counts by kind ("Textures Active": 12, ...). */
+    gpuResourceCounts: () => {
+      const out = {};
+      deckgl?.device?.statsManager?.getStats("Resource Counts")?.forEach((stat) => {
+        if (stat.name.endsWith("Active")) out[stat.name] = stat.count;
+      });
+      return out;
+    },
+    /**
+     * Render cost per frame (ms): `frames` synchronous redraws, each waited out
+     * with gl.finish(), so the number is CPU submit plus GPU work and not vsync.
+     */
+    frameStats: ({ frames = 60 } = {}) => {
+      const gl = deckgl?.device?.gl;
+      if (!deckgl?.isInitialized || !gl) return null;
+      deckgl.redraw("frame-stats warmup");
+      gl.finish();
+      const ms = [];
+      for (let i = 0; i < frames; i++) {
+        const t0 = performance.now();
+        deckgl.redraw("frame-stats");
+        gl.finish();
+        ms.push(performance.now() - t0);
+      }
+      ms.sort((a, b) => a - b);
+      const at = (q) => ms[Math.min(ms.length - 1, Math.floor(q * ms.length))];
+      return {
+        frames,
+        p50: at(0.5),
+        p95: at(0.95),
+        max: ms[ms.length - 1],
+        layers: publishedLayerIds.length,
+        bricks: publishedLayerIds.filter((id) => id.startsWith("brick-")).length,
+        canvas: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+      };
+    },
     getLayerIds: () => publishedLayerIds.slice(),
     setViewState: (partial, opts) => setViewState(partial, opts),
     subscribeViewState: (fn) => {

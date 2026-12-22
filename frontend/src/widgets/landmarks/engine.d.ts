@@ -43,6 +43,24 @@ export type EngineHandle = {
   getNodeInsertArmed(): boolean;
   getActiveVertexIndex(): number;
   getLayerIds(): string[];
+  /** Probe: the unified view's bricks last frame (null without the unified view). */
+  getBrickStats(): { level: number | null; wanted: number; ready: number; drawn: number; loading: number } | null;
+  /** Probe: the map point (µm, depth 0) under a canvas pixel. */
+  mapPointAt(px: number, py: number): [number, number] | null;
+  /** Probe: the canvas pixel of a map point. */
+  pixelOf(x: number, y: number): [number, number] | null;
+  /** Probe: live GPU resources by kind. */
+  gpuResourceCounts(): Record<string, number>;
+  /** Probe: render cost per frame over `frames` synchronous redraws (each waited out with gl.finish). */
+  frameStats(opts?: { frames?: number }): {
+    frames: number;
+    p50: number;
+    p95: number;
+    max: number;
+    layers: number;
+    bricks: number;
+    canvas: [number, number];
+  } | null;
   getViewState(): {
     target?: number[];
     zoom?: number;
@@ -211,4 +229,8 @@ export function mountEngine(opts: {
   /** Harness only: the Inspect window's side (µm), default 300. */
   inspectWindowUm?: number;
   volumeComm?: import("@/widgets/volume-cube/volume-comm").VolumeCommClient | null;
+  /** The widget's decoded-chunk cache, shared with the Inspect cube. */
+  chunkCache?: import("@/widgets/volume-cube/chunk-cache").ChunkCache | null;
+  /** Harness only for now: the map tilts into the volume as it zooms in. False: the flat orthographic map. */
+  unifiedView?: boolean;
 }): EngineHandle;

@@ -153,23 +153,7 @@ export class CubeXR3DLayer extends XR3DBase {
           `CubeXR3DLayer: expected ${numChannels} channel volume(s), got ${data.length}`,
         );
       }
-      if (numChannels >= 2) {
-        const sum = (vol: Volume) => {
-          let s = 0;
-          for (let i = 0; i < vol.length; i++) s += vol[i]!;
-          return s;
-        };
-        const s0 = sum(data[0]!);
-        const s1 = sum(data[1]!);
-        if (s0 === s1) {
-          throw new Error(`CubeXR3DLayer: channel 0 and 1 CPU volumes identical (sum=${s0})`);
-        }
-        const b0 = data[0]!.buffer;
-        const b1 = data[1]!.buffer;
-        if (b0 === b1) {
-          throw new Error("CubeXR3DLayer: channel 0 and 1 share one ArrayBuffer");
-        }
-      }
+      this.assertDistinctChannels(data);
       for (let i = 0; i < numChannels; i++) {
         textures[`volume${i}`] = this.dataToTexture(data[i]!, width, height, depth);
       }
@@ -192,6 +176,24 @@ export class CubeXR3DLayer extends XR3DBase {
       );
     } else {
       this._newTexturesFromLoadThisFrame = null;
+    }
+  }
+
+  /** The window reads each channel on its own: equal sums or one buffer mean a channel was dropped. */
+  protected assertDistinctChannels(data: Volume[]): void {
+    if (this.getNumChannels() < 2) return;
+    const sum = (vol: Volume) => {
+      let s = 0;
+      for (let i = 0; i < vol.length; i++) s += vol[i]!;
+      return s;
+    };
+    const s0 = sum(data[0]!);
+    const s1 = sum(data[1]!);
+    if (s0 === s1) {
+      throw new Error(`CubeXR3DLayer: channel 0 and 1 CPU volumes identical (sum=${s0})`);
+    }
+    if (data[0]!.buffer === data[1]!.buffer) {
+      throw new Error("CubeXR3DLayer: channel 0 and 1 share one ArrayBuffer");
     }
   }
 
@@ -226,8 +228,13 @@ export class CubeXR3DLayer extends XR3DBase {
       throw err;
     }
     imageTextures.set(texture, { format, scale });
-    releaseVivVolume(data);
+    this.releaseUploaded(data);
     return texture;
+  }
+
+  /** The window's volume is uploaded once, so its CPU copy can go. */
+  protected releaseUploaded(data: Volume): void {
+    releaseVivVolume(data);
   }
 
   draw(): void {

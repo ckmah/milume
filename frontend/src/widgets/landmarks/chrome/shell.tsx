@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Toolbar } from "@base-ui/react/toolbar";
 import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
 
@@ -18,15 +18,12 @@ const TAB_LABEL: Record<ShellTab, string> = {
   inspect: "Inspect",
 };
 
-const TAP_HIDE_MS = 4000;
-
 function isShellTab(value: string): value is ShellTab {
   return (SHELL_TABS as readonly string[]).includes(value);
 }
 
 /**
  * Docked shell: 40px rail, fixed-width collapsible panel, plot in the remaining column.
- * Opacity fade is CSS on `.landmarks-shell` (hover, focus, tap). No JS tween.
  */
 export function LandmarkShell({
   open,
@@ -58,30 +55,8 @@ export function LandmarkShell({
   plot: ReactNode;
   plotEdge: ReactNode;
 }) {
-  const shellRef = useRef<HTMLDivElement>(null);
-  const tapTimer = useRef(0);
-
-  useEffect(() => () => window.clearTimeout(tapTimer.current), []);
-
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === "mouse") return;
-    const node = shellRef.current;
-    if (!node) return;
-    node.dataset.tap = "";
-    window.clearTimeout(tapTimer.current);
-    tapTimer.current = window.setTimeout(() => {
-      delete node.dataset.tap;
-    }, TAP_HIDE_MS);
-  };
-
   return (
-    <div
-      ref={shellRef}
-      className="landmarks-shell"
-      data-testid="landmarks-shell"
-      tabIndex={-1}
-      onPointerDown={onPointerDown}
-    >
+    <div className="landmarks-shell" data-testid="landmarks-shell" tabIndex={-1}>
       <Toolbar.Root
         orientation="vertical"
         aria-label="Landmarks rail"

@@ -35,18 +35,11 @@ test.describe("docked shell", () => {
     await bootLandmarksHarness(page);
   });
 
-  test("rail is hidden at rest and shows on hover and keyboard focus", async ({ page }) => {
+  test("rail stays visible at rest and takes keyboard focus", async ({ page }) => {
     await rest(page);
-    await expect.poll(() => railOpacity(page)).toBe("0");
-
-    await page.locator(".landmarks-shell").hover({ position: { x: 80, y: 40 } });
     await expect.poll(() => railOpacity(page)).toBe("1");
-
-    await rest(page);
-    await expect.poll(() => railOpacity(page)).toBe("0");
     await page.locator(".landmarks-shell").focus();
     await page.keyboard.press("Tab");
-    await expect.poll(() => railOpacity(page)).toBe("1");
     const inside = await page.evaluate(() => {
       const rail = document.querySelector("[data-testid='landmarks-rail']");
       const active = document.activeElement;

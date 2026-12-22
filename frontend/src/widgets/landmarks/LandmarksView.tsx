@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import "./chrome/motion/skip-motion";
 
 import { useNotebookTheme } from "@/hooks/use-notebook-theme";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 import type { CellColoring } from "@/widgets/volume-cube/cell-lut-extension";
@@ -17,7 +18,9 @@ import {
   LayersPanel,
   MinimapPanel,
   SelectionToolbar,
+  FullscreenButton,
   Topbar,
+  ZoomControls,
   toInspectLoad,
   LandmarkCanvasMenu,
   ViewCta,
@@ -74,6 +77,7 @@ export function LandmarksView({
   inspectWindowUm,
   labelAlpha,
   meshLook,
+  unifiedView,
 }: {
   hostEl: HTMLElement;
   model: AnyModel;
@@ -87,6 +91,8 @@ export function LandmarksView({
   labelAlpha?: number;
   /** Harness only: the rest of the live mesh look. */
   meshLook?: Partial<MeshLook>;
+  /** Harness only for now: the map tilts into the volume as it zooms in (one view, no Inspect switch). */
+  unifiedView?: boolean;
 }) {
   const dark = useNotebookTheme(hostEl.parentElement);
   const facade = useMemo(() => wrapLandmarksModel(model), [model]);
@@ -365,7 +371,7 @@ export function LandmarksView({
   useEffect(() => {
     const host = plotHostRef.current;
     if (!host) return;
-    const engine = mountEngine({ model: facade, host, inspectWindowUm, volumeComm });
+    const engine = mountEngine({ model: facade, host, inspectWindowUm, volumeComm, chunkCache, unifiedView });
     engineRef.current = engine;
     setEngine(engine);
     return () => {
@@ -374,7 +380,7 @@ export function LandmarksView({
       setEngine(null);
     };
     // Remount when Vite HMR replaces mountEngine (landmarks.js changes).
-  }, [facade, mountEngine, inspectWindowUm, volumeComm]);
+  }, [facade, mountEngine, inspectWindowUm, volumeComm, chunkCache, unifiedView]);
 
   const onResizePointerDown = useCallback(
     (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -456,13 +462,6 @@ export function LandmarksView({
                     modes={ALL_MODES}
                     mode={lm.mode}
                     onMode={(mode) => lm.setMode(mode)}
-                    fullscreen={isFullscreen}
-                    onToggleFullscreen={() => {
-                      toggle();
-                    }}
-                    onZoomIn={() => engineRef.current?.zoomBy(1)}
-                    onZoomOut={() => engineRef.current?.zoomBy(-1)}
-                    onReset={() => engineRef.current?.resetZoom()}
                   />
                 </div>
               </div>
@@ -569,15 +568,33 @@ export function LandmarksView({
             </>
           }
           plotEdge={
-            pointsHaveZ ? (
-              <div
-                className="landmarks__chrome-depth-rail"
-                onMouseDown={(e) => e.stopPropagation()}
-                onWheel={(e) => e.stopPropagation()}
-              >
-                <DepthRail lm={lm} />
-              </div>
-            ) : null
+            <div
+              className="landmarks__chrome-map-controls"
+              data-testid="map-controls"
+              onMouseDown={(e) => e.stopPropagation()}
+              onWheel={(e) => e.stopPropagation()}
+            >
+              <TooltipProvider delay={80}>
+                <div
+                  className="landmarks__map-card landmarks__map-card--buttons"
+                  role="toolbar"
+                  aria-orientation="vertical"
+                  aria-label="View controls"
+                >
+                  <ZoomControls
+                    onZoomIn={() => engineRef.current?.zoomBy(1)}
+                    onZoomOut={() => engineRef.current?.zoomBy(-1)}
+                    onReset={() => engineRef.current?.resetZoom()}
+                  />
+                  <FullscreenButton fullscreen={isFullscreen} onToggle={toggle} />
+                </div>
+              </TooltipProvider>
+              {pointsHaveZ ? (
+                <div className="landmarks__map-card landmarks__chrome-depth-rail">
+                  <DepthRail lm={lm} />
+                </div>
+              ) : null}
+            </div>
           }
           plot={
             <>

@@ -28,20 +28,10 @@ export function Topbar({
   modes,
   mode,
   onMode,
-  fullscreen,
-  onToggleFullscreen,
-  onZoomIn,
-  onZoomOut,
-  onReset,
 }: {
   modes: string[];
   mode: string;
   onMode: (mode: string) => void;
-  fullscreen: boolean;
-  onToggleFullscreen: () => void;
-  onZoomIn: () => void;
-  onZoomOut: () => void;
-  onReset: () => void;
 }) {
   const interactionModes = INTERACTION_MODE_IDS.filter((id) =>
     modes.includes(id),
@@ -88,10 +78,6 @@ export function Topbar({
             defaultMode="spline"
           />
         ) : null}
-        <ToolbarDivider />
-        <ZoomControls onZoomIn={onZoomIn} onZoomOut={onZoomOut} onReset={onReset} />
-        <ToolbarDivider />
-        <FullscreenButton fullscreen={fullscreen} onToggle={onToggleFullscreen} />
       </div>
     </TooltipProvider>
   );

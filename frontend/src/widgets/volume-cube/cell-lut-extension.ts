@@ -83,6 +83,7 @@ export function applyCubeRenderShaderUniforms(layer: LayerLike): void {
     plane3: clip?.planes[3] ?? [0, 0, 0, 0],
     plane4: clip?.planes[4] ?? [0, 0, 0, 0],
     plane5: clip?.planes[5] ?? [0, 0, 0, 0],
+    fade: layer.props.cubeFade ?? 1,
   };
   const { viewport, device } = layer.context;
   uniforms.meshViewport = Array.from(device.gl.getParameter(device.gl.VIEWPORT) as Int32Array);
@@ -124,6 +125,8 @@ type CubeUniforms = Partial<RenderSettings> & {
   plane3?: [number, number, number, number];
   plane4?: [number, number, number, number];
   plane5?: [number, number, number, number];
+  fade?: number;
+  depthCue?: number;
 };
 
 /** Packed clip for the ray: viewport-edge fade and up to six planes. */
@@ -166,6 +169,8 @@ const CUBE_RENDER_UNIFORM_TYPES = {
     plane3: "vec4<f32>",
     plane4: "vec4<f32>",
     plane5: "vec4<f32>",
+    fade: "f32",
+    depthCue: "f32",
   } as const;
 
 const CUBE_RENDER_DEFAULT_UNIFORMS = {
@@ -197,6 +202,8 @@ const CUBE_RENDER_DEFAULT_UNIFORMS = {
     plane3: [0, 0, 0, 0],
     plane4: [0, 0, 0, 0],
     plane5: [0, 0, 0, 0],
+    fade: 1,
+    depthCue: 0,
   };
 
 function channelContrastFromProps(render: CubeUniforms, channel: 0 | 1 | 2 | 3): [number, number] {
@@ -243,6 +250,8 @@ function cubeRenderGetUniforms(render: CubeUniforms = {}) {
     plane3: render.plane3 ?? [0, 0, 0, 0],
     plane4: render.plane4 ?? [0, 0, 0, 0],
     plane5: render.plane5 ?? [0, 0, 0, 0],
+    fade: render.fade ?? 1,
+    depthCue: render.depthCue ?? 0,
   };
 }
 
@@ -278,6 +287,29 @@ bool cubePlaneKeep(vec3 q) {
     allKeep = allKeep && keep;
   }
   return cubeRender.clipMode > 0.5 ? anyKeep : allKeep;
+}
+`;
+
+const CUBE_DEPTH_GLSL = `\
+// Depth cues for a tilted view (depthCue 0 leaves every sample as it was). Without them the
+// faint background saturates the ray within a few voxels and the volume reads as a flat sheet:
+// background is cleared, the rest is thinned so nuclei behind show through, and the first
+// channel is lit from the upper left front.
+float cubeLight = 1.0;
+
+vec4 cubeDepthShade(vec4 s, float g) {
+  float k = cubeRender.depthCue;
+  if (k <= 0.0) return s;
+  s.a *= mix(1.0, 0.4 * smoothstep(0.15, 0.45, g), k);
+  s.rgb *= mix(1.0, 1.7 * cubeLight, k);
+  return s;
+}
+
+float cubeRelief(highp sampler3D vol, vec3 p, vec2 lim, float v) {
+  vec3 q = p - vec3(4.0, 4.0, 2.0) / vec3(textureSize(vol, 0));
+  if (any(lessThan(q, vec3(0.0)))) return 1.0;
+  float lit = clamp((float(texture(vol, q).r) * cubeRender.imageScale - lim.x) / max(lim.y - lim.x, 1e-4), 0.0, 1.0);
+  return clamp(1.0 + 2.0 * (v - lit) / max(v + lit, 0.05), 0.3, 1.7);
 }
 `;
 
@@ -320,9 +352,12 @@ uniform cubeRenderUniforms {
   vec4 plane3;
   vec4 plane4;
   vec4 plane5;
+  float fade;
+  float depthCue;
 } cubeRender;
 
 ${CUBE_CLIP_GLSL}
+${CUBE_DEPTH_GLSL}
 uniform highp sampler3D imagePalette;
 uniform highp sampler3D meshFrontColor;
 uniform highp sampler3D meshFrontDepth;
@@ -339,7 +374,7 @@ float cover(float a, float steps) {
 vec4 imageSample(float v) {
   float g = pow(clamp(v, 0.0, 1.0), cubeRender.imageGamma);
   vec3 c = srgbToLinear(texelFetch(imagePalette, ivec3(int(g * 255.0 + 0.5), 0, 0), 0).rgb);
-  return vec4(c, g * cubeRender.imageAlpha * cubeRender.imageOn * cubeVig);
+  return cubeDepthShade(vec4(c, g * cubeRender.imageAlpha * cubeRender.imageOn * cubeVig), g);
 }
 
 const float NO_MESH = 1e9;
@@ -415,9 +450,12 @@ uniform cubeRenderUniforms {
   vec4 plane3;
   vec4 plane4;
   vec4 plane5;
+  float fade;
+  float depthCue;
 } cubeRender;
 
 ${CUBE_CLIP_GLSL}
+${CUBE_DEPTH_GLSL}
 // A 3D texture one texel deep: luma.gl validates the program before it assigns
 // texture units, and a sampler2D beside Viv's sampler3Ds (all on unit 0 then)
 // fails that validation.
@@ -448,7 +486,7 @@ void addSample(inout vec4 acc, vec4 im, float steps) {
 vec4 tintedSample(float v, highp sampler3D palette, vec2 lim) {
   float g = pow(clamp(v, 0.0, 1.0), cubeRender.imageGamma);
   vec3 c = srgbToLinear(texelFetch(palette, ivec3(int(g * 255.0 + 0.5), 0, 0), 0).rgb);
-  return vec4(c, g * cubeRender.imageAlpha * cubeRender.imageOn * cubeVig);
+  return cubeDepthShade(vec4(c, g * cubeRender.imageAlpha * cubeRender.imageOn * cubeVig), g);
 }
 
 vec4 imageSample(float v) {
@@ -639,6 +677,9 @@ const RENDERING_SINGLE = {
   _RENDER: `
     ${IN_CUT}
     bool imageHere = inCut && inPlanes;
+    if (cubeRender.depthCue > 0.0 && imageHere) {
+      cubeLight = cubeRelief(volume0, p, channelIntensity3D.contrastLimits0, intensityValue0);
+    }
     float lo = meshHere ? dot(p - transformed_eye, ray_dir) - 0.5 * dt : 0.0;
     if (meshHere && cubeRender.imageMip < 0.5 && meshT0 < lo + dt) {
       vec4 im = imageHere ? imageSample(intensityValue0) : vec4(0.0);
@@ -687,7 +728,8 @@ const RENDERING_SINGLE = {
     }
     meshFlush(shown, acc, vec4(0.0));
     color = vec4(srgbToLinear(shown.rgb / max(shown.a, 1e-6)), shown.a);
-  }`,
+  }
+  color.a *= cubeRender.fade;`,
 };
 
 const RENDERING_MULTI = {
@@ -723,6 +765,9 @@ const RENDERING_MULTI = {
   _RENDER: `
     ${IN_CUT}
     bool imageHere = inCut && inPlanes;
+    if (cubeRender.depthCue > 0.0 && imageHere) {
+      cubeLight = cubeRelief(volume0, p, channelIntensity3D.contrastLimits0, intensityValue0);
+    }
     float lo = meshHere ? dot(p - transformed_eye, ray_dir) - 0.5 * dt : 0.0;
     if (meshHere && cubeRender.imageMip < 0.5 && meshT0 < lo + dt) {
       vec4 im = vec4(0.0);
@@ -840,7 +885,8 @@ const RENDERING_MULTI = {
     }
     meshFlush(shown, acc, vec4(0.0));
     color = vec4(srgbToLinear(shown.rgb / max(shown.a, 1e-6)), shown.a);
-  }`,
+  }
+  color.a *= cubeRender.fade;`,
 };
 
 const RENDERING_MULTI_BISECT_CH0 = {
@@ -905,7 +951,8 @@ export const RENDERING_MULTI_ACC_CH1_DEBUG = {
     }
     meshFlush(shown, acc, vec4(0.0));
     color = vec4(srgbToLinear(shown.rgb / max(shown.a, 1e-6)), shown.a);
-  }`,
+  }
+  color.a *= cubeRender.fade;`,
 };
 
 type Texture = { destroy(): void };
@@ -931,6 +978,8 @@ type LayerLike = {
     cubeMeshTarget?: MeshTarget | null;
     /** Viewport-edge fade and oblique planes. Omitted: no fade and no extra planes. */
     cubeClip?: CubeClipUniforms;
+    /** Multiplies the ray's final coverage (0..1): the map's bricks crossfade with it. Omitted: 1. */
+    cubeFade?: number;
     modelMatrix?: Matrix4 | null;
     resolutionMatrix?: Matrix4 | null;
   };
@@ -951,9 +1000,13 @@ type LayerLike = {
   setState(patch: Record<string, unknown>): void;
 };
 
-/** Only the cube's XR3DLayer (image-volume.ts) draws; its VolumeLayer parent shares the extension. */
+/**
+ * Only the cube's XR3DLayer (image-volume.ts) and the map's volume bricks
+ * (landmarks/view/brick-layers.ts) draw; the cube's VolumeLayer parent shares the extension.
+ */
 function isRaycaster(layer: LayerLike): boolean {
-  return layer.constructor.layerName === "CubeXR3DLayer";
+  const name = layer.constructor.layerName;
+  return name === "CubeXR3DLayer" || name === "BrickXR3DLayer";
 }
 
 const NEAREST = {
@@ -1078,7 +1131,7 @@ class CubeExtensionBase extends ColorPalette3DExtensions.BaseExtension {
     // Clear only after the uniforms read `drawn`. applyCubeRenderShaderUniforms
     // samples it; clearing first forces meshOn off and the raycast drops the cells.
     if (target) target.drawn = false;
-    if (typeof globalThis.window !== "undefined") {
+    if (typeof globalThis.window !== "undefined" && layer.constructor.layerName === "CubeXR3DLayer") {
       const tex = layer.state.textures as { volume0?: { id?: string }; volume1?: { id?: string } } | null;
       const vol0 = tex?.volume0;
       const vol1 = tex?.volume1;
