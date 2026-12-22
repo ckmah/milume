@@ -29,11 +29,13 @@ Notebook-native toolkit: best-in-class marimo/Jupyter widgets for spatial omics,
 
 - **Environment:** marimo (primary) and Jupyter notebooks; widgets render in the browser within notebook cells.
 - **Data model:** AnnData with coordinates in `obsm["spatial"]`, labels in `obs`, expression in `X`. Neighborhood expand runs client-side from coordinates (no required `obsp` graphs). Gene expression packs eagerly for view-only coloring. Interaction sync is landmarks and neighborhoods; other chrome state is client-local.
-- **Widget types:** React/shadcn widgets (bundled ahead of time) and vanilla JavaScript widgets (shipped as source). Canvas drawing for landmarks uses deck.gl orthographic layers via `mountEngine`.
+- **Widget types:** React/shadcn widgets (bundled ahead of time) and vanilla JavaScript widgets (shipped as source). Canvas drawing for landmarks uses deck.gl layers via `mountEngine`.
 - **Development:** Widget authors work in `frontend/` and rebuild bundles; widget consumers install the published package only.
 - **Demos:** `demos/landmarks.py` with a molab badge for remote execution.
 
 ## Capabilities and Constraints
+
+**Planned removal.** The separate Inspect 3D view will be replaced by one view in which the map tilts into the volume as you zoom. Inspect ships until then; do not extend it.
 
 **Shipped widgets**
 
@@ -95,7 +97,7 @@ Widget chrome (React/shadcn controls, labels, sliders, accordions) must meet WCA
 | ----- | ------ |
 | Tab / Shift+Tab | Move focus across toolbar, docks, sliders, and menus inside the widget |
 | Arrow keys on toolbar | Change interaction mode when focus is on the tool cluster |
-| `[` / `]` | Toggle collapse of the left / right dock (ignored while typing in an input) |
+| `[` or `]` | Collapse or show the side panel (ignored while typing in an input) |
 | Shift+`\` | Toggle minimise mode (panel bodies fold to headers) |
 | Escape | Close open context menus; exit transient overlays per focused control |
 | F | Exit widget fullscreen when fullscreen is active |

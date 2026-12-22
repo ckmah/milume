@@ -15,8 +15,8 @@ See also: [shadcn frontend](./shadcn-frontend.md).
 A **widget consumer** installs the package and embeds widgets in marimo or Jupyter.
 All React widget assets are already inside the wheel.
 
-A **widget author** edits `frontend/`, runs the build, and commits the output under
-`milume/static/bundled/`. CI verifies that committed bundles match source.
+A **widget author** edits `frontend/` and runs the build. The output under
+`milume/static/bundled/` is git-ignored; CI builds it.
 
 ## What ships in the wheel
 
@@ -55,7 +55,7 @@ cd frontend && npm install && npm run build
 uv run pytest
 ```
 
-Commit both source changes and updated files in `milume/static/bundled/`.
+Commit source changes only. `milume/static/bundled/` is git-ignored.
 
 ## CI
 

@@ -25,13 +25,9 @@ Refresh mock data after Python traitlet changes:
 cd frontend && npm run dev:fixture
 ```
 
-## Panel spacing feedback (no DOM vocabulary needed)
-
-Pick any row or section in the harness preview (or say “too tight on the right”, “black bars”, “text clipped”). Agents follow [`.cursor/rules/panel-grid-feedback.mdc`](../.cursor/rules/panel-grid-feedback.mdc): they map the pick or plain text to the panel-grid block in `landmarks.css`, not ad-hoc padding on the parent you clicked. Global inset tweaks: change `--lm-panel-pad` or `--lm-edge-end` on `.landmarks`.
-
 ## Widget UI design loop (impeccable)
 
-Authority: `frontend/PRODUCT.md`, `frontend/DESIGN.md`, and `frontend/.impeccable/surfaces/landmarks-chrome.md`. Visual direction is pending a redesign issue. Chrome rebuild work follows `.cursor/skills/base-ui/SKILL.md`.
+Product scope is in `frontend/PRODUCT.md` and design in `frontend/DESIGN.md`.
 
 ```bash
 cd frontend && npm run dev:landmarks
@@ -68,10 +64,9 @@ Uses real AnnData and kernel sync; not a substitute for the harness, but require
 
 ```bash
 cd frontend && npm run build
-git add milume/static/bundled/
 ```
 
-CI runs the same build; consumers never need Node.
+`milume/static/bundled/` is git-ignored; do not commit it. CI builds it before packaging, so consumers never need Node.
 
 ## Cheat sheet
 
@@ -94,14 +89,11 @@ CI runs the same build; consumers never need Node.
 frontend/dev/
 ├── index.html          live inject target
 ├── main.tsx            mounts HarnessShell (theme toggle + marimo preview)
-├── design-system/      UI kitchen sink (type, actions, sliders, panels)
 ├── HarnessShell.tsx    notebook context wrapper
 ├── mock-model.ts       fake traitlets model
 ├── fixture.json        generated mock state
 └── export-fixture.py   regenerate fixture.json
 ```
-
-Design authority: `frontend/DESIGN.md`, `frontend/PRODUCT.md`.
 
 ## Authoring against a real notebook
 

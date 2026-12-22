@@ -1,5 +1,7 @@
 # Landmarks hosts the volume cube
 
+> **Planned removal:** the separate Inspect view will be replaced by one view in which the map tilts into the volume. This describes what ships until then.
+
 ## Context
 
 Inspecting a 3D window of tissue under a Landmarks selection meant two

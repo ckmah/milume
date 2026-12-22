@@ -26,6 +26,8 @@ chrome state is client-local; hydrate payloads (points, genes, categories,
 embeddings) cross the wire at construct. Raster bin features and probe scores
 are built entirely in the browser.
 
+> **Planned removal:** the separate Inspect view will be replaced by one view in which the map tilts into the volume. This describes what ships until then.
+
 `LandmarksWidget(sdata)` also reads a SpatialData on disk: the table's labels
 element, a 3D image on the same grid, and their µm frame. **Inspect** opens a
 **cube** of the inspect window inside the widget; its rendering controls are

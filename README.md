@@ -156,8 +156,9 @@ w = milume.peek(sio.cosmx(path), spatial_key="global")
 ```
 
 - From a SpatialData, the widget finds the table, the per-slice cell polygons it annotates, a 3D image, and their µm frame (override with `table=`, `image=`, `shapes=`; `contrast_limits=` for the image).
-- Press **I** (Inspect): the top toolbar turns into a dashed Inspect pill, hovering shows a live coarse preview of the tissue under the cursor, and a click places a 300 µm window; on release a full-resolution cube of it takes over the plot area, cells drawn as 3D meshes colored like the map, with your landmarks on top. Shift+drag in the cube (or the **Move** tool) slides the window across the tissue; a plain drag orbits. The bottom bar holds the camera (Top, Iso, Side), Move, Reset view, Image, Labels, and Cross-section. There is no Points control. Esc (or ×) closes the cube and leaves Inspect in one press. The side panels' peek tabs stay over the cube, so you can focus a category or Selection to color it.
-- **Save window** on the Inspect pill adds the window as a square landmark (`size_um` and `cut`), listed under Landmarks (for example `landmark 1`). Click that row to reopen the window. Read the cells with `w.cells_in("landmark 1")`.
+- Press **I** (Inspect): hovering shows a square on the tissue, and a click places a 300 µm window. A full-resolution cube of it takes over the plot area, cells drawn as 3D meshes colored like the map, with your landmarks on top. Shift+drag in the cube (or the **Move** tool) slides the window; a plain drag orbits. The **Inspect** tab in the side panel holds the camera (Top, Iso, Side), Move, Reset view, Image, Labels, and Slice controls. Esc (or ×) closes the cube and leaves Inspect.
+- **Save window** on the Inspect tab adds the window as a square landmark (`size_um` and `cut`), listed under Landmarks (for example `landmark 1`). Click that row to reopen the window. Read the cells with `w.cells_in("landmark 1")`.
+- Inspect is planned to be replaced by one view in which the map tilts into the volume as you zoom.
 - Hold **Space** to pan in any tool.
 
 Read results back in Python:
