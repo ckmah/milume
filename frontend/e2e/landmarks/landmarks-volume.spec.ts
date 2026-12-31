@@ -763,7 +763,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect(cubeWindow(page)).toHaveCount(0);
   });
 
-  test("entering Inspect keeps the rail and opens the Inspect tab; Exit restores it", async ({ page }) => {
+  test("entering Inspect keeps the rail and opens the Inspect page; Exit restores it", async ({ page }) => {
     const tools = page.getByRole("toolbar", { name: "Drawing tools" });
     await expect(tools).toBeVisible();
     await page.getByRole("radio", { name: "Inspect", exact: true }).click();
@@ -771,7 +771,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect(pill).toBeVisible();
     await expect(pill).toHaveAttribute("data-state", "armed");
     await expect(tools).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Inspect" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("panel-title")).toHaveText("Inspect");
     await expect(pill.getByText("Click to place")).toBeVisible();
     await pill.getByRole("button", { name: "Exit Inspect" }).click();
     await expect(pill).toHaveCount(0);

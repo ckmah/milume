@@ -53,7 +53,8 @@ export default defineConfig({
   },
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: Number(process.env.E2E_RETRIES ?? 1),
+  // A retry doubles the cost of a real failure; only CI needs one.
+  retries: Number(process.env.E2E_RETRIES ?? (process.env.CI ? 1 : 0)),
   workers: Number(process.env.E2E_WORKERS ?? (volumeSmoke ? 1 : process.env.CI ? 2 : 4)),
   reporter: process.env.CI
     ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]]
@@ -65,6 +66,10 @@ export default defineConfig({
     channel: (process.env.PLAYWRIGHT_CHANNEL as "chrome" | undefined) || undefined,
     baseURL: devBase,
     headless: true,
+    // A click on a missing element fails here, not at the test timeout (240s on the volume harness).
+    actionTimeout: 3_000,
+    // Page loads would otherwise inherit the 3s above.
+    navigationTimeout: 30_000,
     trace: "on-first-retry",
     // Videos only on CI failure — avoids requiring ffmpeg locally.
     video: process.env.CI ? "retain-on-failure" : "off",
