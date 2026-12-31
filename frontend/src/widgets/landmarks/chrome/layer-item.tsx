@@ -55,6 +55,8 @@ export function LayerItem({
   hoverContent,
   testId,
   groupIndex,
+  meta,
+  title,
 }: {
   active: boolean;
   color?: string;
@@ -75,6 +77,9 @@ export function LayerItem({
   hoverContent?: ReactNode;
   testId?: string;
   groupIndex?: number;
+  /** Right-aligned figure, such as a share. A row with one lets its name wrap to two lines. */
+  meta?: ReactNode;
+  title?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(label);
@@ -166,7 +171,7 @@ export function LayerItem({
         ) : (
           <ItemTitle
             className="landmarks-layer-label"
-            title={label}
+            title={title ?? label}
             onDoubleClick={(event) => {
               if (!onRename) return;
               event.preventDefault();
@@ -179,10 +184,11 @@ export function LayerItem({
                 {groupIndex + 1}
               </span>
             ) : null}
-            <span className="truncate">{label}</span>
+            <span className={meta == null ? "truncate" : "line-clamp-2 wrap-anywhere"}>{label}</span>
           </ItemTitle>
         )}
       </ItemContent>
+      {meta != null ? <ItemActions className="tabular-nums text-muted-foreground">{meta}</ItemActions> : null}
       {hasMenu ? (
         <ItemActions>
           <DropdownMenu onOpenChange={setMenuOpen}>

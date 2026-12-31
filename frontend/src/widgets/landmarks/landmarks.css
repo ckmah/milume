@@ -2127,6 +2127,57 @@ body.landmarks-pseudospace-dragging * {
   height: 13.75rem;
 }
 
+/* Unified view controls: depth and 2D/3D at rest, zoom while the pointer is over the widget. */
+.landmarks__view-rest {
+  display: flex;
+  gap: 0.125rem;
+  padding: 0.125rem;
+}
+
+.landmarks__view-depth {
+  width: min(14rem, 100%);
+  padding: 0.5rem;
+  transform-origin: top right;
+  animation: landmarks-view-depth-in var(--duration-quick) var(--ease-smooth-out);
+}
+
+@keyframes landmarks-view-depth-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+.landmarks__view-zoom {
+  opacity: 0;
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.landmarks:hover .landmarks__view-zoom,
+.landmarks__view-zoom:focus-within {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .landmarks__view-zoom {
+    opacity: 1;
+  }
+}
+
+.landmarks-depth-rail.landmarks-depth-rail--horizontal {
+  width: 100%;
+  height: auto;
+  max-height: none;
+}
+
+.landmarks-depth-rail--horizontal [data-slot="slider"] {
+  height: auto;
+}
+
+.landmarks-depth-rail--horizontal [data-slot="slider-track"] {
+  background: color-mix(in oklab, var(--foreground) 20%, transparent);
+}
+
 .landmarks-depth-rail {
   display: flex;
   flex-direction: column;
@@ -2953,4 +3004,46 @@ body.landmarks-pseudospace-dragging * {
 }
 @media (prefers-reduced-motion: reduce) {
   .landmarks__plot-host { transition: none; }
+}
+
+/* Drawer shell (unified view): the plot keeps the width, the panel slides over it. */
+.landmarks-shell--drawer,
+.landmarks-shell--drawer:has(.landmarks-shell__slot[data-collapsed="true"]) { grid-template-columns: 40px minmax(0, 1fr); }
+.landmarks-shell--drawer .landmarks-shell__plot { grid-column: 2; }
+.landmarks-shell--drawer .landmarks-shell__slot.landmarks__chrome-dock {
+  position: absolute; z-index: 30; top: 0; bottom: 0; left: 40px; width: min(var(--lm-dock-width), calc(100% - 40px));
+  box-shadow: var(--shadow-lg);
+}
+.landmarks-shell--drawer .landmarks-shell__slot.landmarks__chrome-dock[data-collapsed="true"] { display: none; }
+.landmarks-shell__pages { display: flex; flex-direction: column; align-items: center; gap: var(--lm-row-gap); margin-top: auto; padding-bottom: var(--lm-row-gap); }
+/* An open page is not an active tool: it is tinted, not foreground-filled. */
+.milume-widget .landmarks-shell__pages .landmarks-hit[aria-pressed="true"], .milume-widget .landmarks-shell__pages .landmarks-hit[aria-pressed="true"]:hover { background: var(--accent); color: var(--accent-foreground); }
+.milume-widget .landmarks-shell__overview .landmarks__chrome-minimap { position: static; transform: none; inset: auto; margin: 0; width: 100%; }
+.landmarks-shell__pages .landmarks-shell__rule { width: 1.5rem; }
+/* One flat rail: the tool groups take no card of their own. */
+.milume-widget .landmarks-shell--drawer .landmarks-shell__rail :is(.landmarks-toolbar, .landmarks__chrome-context, .landmarks__chrome-tools, .landmarks__chrome-view) { background: transparent; border-color: transparent; box-shadow: none; }
+.landmarks-shell__header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--lm-row-gap); height: 2.5rem; padding-inline: 0.5rem 0.25rem; border-bottom: 1px solid var(--border); }
+.landmarks-shell__header h2 { margin: 0; font-size: 0.75rem; font-weight: 500; }
+.landmarks-shell__body { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem; }
+.landmarks-share-bar { display: flex; height: 0.5rem; overflow: hidden; border-radius: var(--radius); }
+.landmarks-share-bar__rest { flex: 1 1 0; background: color-mix(in srgb, var(--muted-foreground) 40%, transparent); }
+.milume-widget .landmarks-shell__topbar .landmarks-shell__object { align-self: center; max-width: 20rem; margin-right: var(--lm-row-gap); pointer-events: auto; }
+
+.landmarks-shell__overview { position: absolute; z-index: 21; left: var(--lm-chrome-inset); bottom: var(--lm-chrome-inset); width: 11rem; }
+.landmarks-shell__overview:empty { display: none; }
+@container (max-width: 520px) {
+  .landmarks-shell__overview { width: 7rem; }
+}
+
+/* Top bar: one row, centred over the plot. Flyouts open downward. */
+.landmarks-shell__topbar { position: absolute; z-index: 23; inset: var(--lm-chrome-inset) 0 auto; display: flex; justify-content: center; pointer-events: none; }
+.milume-widget .landmarks-shell__topbar .landmarks__chrome-context { position: static; transform: none; inset: auto; max-width: 100%; }
+.milume-widget .landmarks-shell__topbar .landmarks-toolbar { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; pointer-events: auto; }
+.milume-widget .landmarks-shell__topbar [data-slot="toggle-group"] { flex-direction: row; }
+.milume-widget .landmarks-shell__topbar [data-testid="context-l2-anchor"] { top: calc(100% + 0.375rem); bottom: auto; }
+.milume-widget .landmarks-shell__topbar .landmarks-toolbar--tool { gap: var(--lm-row-gap); }
+.milume-widget .landmarks-shell__topbar .landmarks-toolbar__field { width: 15rem; max-width: 100%; }
+/* The depth card sits top right: a narrow plot gives the bar a row of its own below it. */
+@container (max-width: 760px) {
+  .landmarks-shell__topbar { top: calc(var(--lm-chrome-inset) * 2 + var(--lm-hit-size) + 0.5rem); }
 }

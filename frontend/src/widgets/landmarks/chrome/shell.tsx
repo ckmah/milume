@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { Toolbar } from "@base-ui/react/toolbar";
-import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
+import { CompassIcon, LayersIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
+import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
@@ -18,12 +19,22 @@ const TAB_LABEL: Record<ShellTab, string> = {
   inspect: "Inspect",
 };
 
+/** The drawer's way in. Inspect has its own rail tool, which opens the drawer itself. */
+const DRAWER_PAGES = [
+  ["layers", LayersIcon],
+  ["explore", CompassIcon],
+] as const;
+
+/** The drawer has no tab strip: the rail picks the page and the header names it. Info is part of Cells. */
+const DRAWER_TITLE: Record<ShellTab, string> = { layers: "Layers", explore: "Cells", info: "Cells", inspect: "Inspect" };
+
 function isShellTab(value: string): value is ShellTab {
   return (SHELL_TABS as readonly string[]).includes(value);
 }
 
 /**
- * Docked shell: 40px rail, fixed-width collapsible panel, plot in the remaining column.
+ * 40px rail, panel, plot. Docked, the panel is a column of its own. As a drawer it
+ * slides over the plot from a rail button, and the overview and top bar sit on the plot.
  */
 export function LandmarkShell({
   open,
@@ -39,6 +50,8 @@ export function LandmarkShell({
   footer,
   plot,
   plotEdge,
+  drawer = false,
+  topBar,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -54,9 +67,25 @@ export function LandmarkShell({
   footer: ReactNode;
   plot: ReactNode;
   plotEdge: ReactNode;
+  drawer?: boolean;
+  /** Drawer only: options for the active tool or the selected object. */
+  topBar?: ReactNode;
 }) {
+  const page = drawer && tab === "info" ? "explore" : tab;
   return (
-    <div className="landmarks-shell" data-testid="landmarks-shell" tabIndex={-1}>
+    <div
+      className={cn("landmarks-shell", drawer && "landmarks-shell--drawer")}
+      data-testid="landmarks-shell"
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (!drawer || !open || event.key !== "Escape") return;
+        // Only from the panel or its buttons: a menu inside is portalled out, and keeps its own Escape.
+        const from = event.target as HTMLElement;
+        if (!from.closest("[data-owns-escape]")) return;
+        if (from instanceof HTMLInputElement && from.type !== "range" && from.value) return;
+        onOpenChange(false);
+      }}
+    >
       <Toolbar.Root
         orientation="vertical"
         aria-label="Landmarks rail"
@@ -64,24 +93,49 @@ export function LandmarkShell({
         data-testid="landmarks-rail"
       >
         {rail}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="landmarks-hit"
-          aria-label={open ? "Collapse left panel" : "Show left panel"}
-          data-testid="shell-panel-toggle"
-          onClick={(event) => {
-            event.stopPropagation();
-            onOpenChange(!open);
-          }}
-        >
-          {open ? (
-            <PanelLeftCloseIcon className="size-4" />
-          ) : (
-            <PanelLeftOpenIcon className="size-4" />
-          )}
-        </Button>
+        {drawer ? (
+          <div className="landmarks-shell__pages" data-owns-escape={open ? "" : undefined}>
+            <Separator className="landmarks-shell__rule" />
+            {DRAWER_PAGES.map(([id, Icon]) => {
+              const active = open && page === id;
+              return (
+                <Button
+                  key={id}
+                  type="button"
+                  variant={active ? "secondary" : "ghost"}
+                  size="icon-sm"
+                  className="landmarks-hit"
+                  aria-label={DRAWER_TITLE[id]}
+                  aria-pressed={active}
+                  title={DRAWER_TITLE[id]}
+                  data-testid={`drawer-${id}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onTabChange(id);
+                    onOpenChange(!active);
+                  }}
+                >
+                  <Icon className="size-4" />
+                </Button>
+              );
+            })}
+          </div>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="landmarks-hit"
+            aria-label={open ? "Collapse left panel" : "Show left panel"}
+            data-testid="shell-panel-toggle"
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenChange(!open);
+            }}
+          >
+            {open ? <PanelLeftCloseIcon className="size-4" /> : <PanelLeftOpenIcon className="size-4" />}
+          </Button>
+        )}
       </Toolbar.Root>
       <Collapsible
         open={open}
@@ -92,23 +146,33 @@ export function LandmarkShell({
         )}
         data-collapsed={open ? "false" : "true"}
         data-shell-panel=""
-        data-tab={tab}
+        data-owns-escape={drawer && open ? "" : undefined}
+        data-tab={page}
       >
         <CollapsibleContent className="landmarks-shell__panel">
           <Tabs
-            value={tab}
+            value={page}
             onValueChange={(value) => {
               if (isShellTab(value)) onTabChange(value);
             }}
             className="flex min-h-0 flex-1 flex-col gap-0"
           >
-            <TabsList aria-label="Panel" className="landmarks-shell__tabs">
-              {SHELL_TABS.map((id) => (
-                <TabsTrigger key={id} value={id}>
-                  {TAB_LABEL[id]}
-                </TabsTrigger>
-              ))}
-            </TabsList>
+            {drawer ? (
+              <header className="landmarks-shell__header">
+                <h2 data-testid="panel-title">{DRAWER_TITLE[page]}</h2>
+                <Button type="button" variant="ghost" size="icon" aria-label="Close panel" onClick={() => onOpenChange(false)}>
+                  <XIcon />
+                </Button>
+              </header>
+            ) : (
+              <TabsList aria-label="Panel" className="landmarks-shell__tabs">
+                {SHELL_TABS.map((id) => (
+                  <TabsTrigger key={id} value={id}>
+                    {TAB_LABEL[id]}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            )}
             <TabsContent value="layers" className="landmarks-shell__page">
               {layers}
             </TabsContent>
@@ -122,14 +186,26 @@ export function LandmarkShell({
               {inspect}
             </TabsContent>
           </Tabs>
-          <div className="landmarks-shell__footer" data-testid="panel-footer">
-            {footer}
-          </div>
+          {drawer ? null : (
+            <div className="landmarks-shell__footer" data-testid="panel-footer">
+              {footer}
+            </div>
+          )}
         </CollapsibleContent>
       </Collapsible>
       <div className="landmarks-shell__plot">
         {plot}
         {plotEdge}
+        {drawer ? (
+          <>
+            <div className="landmarks-shell__topbar" data-testid="top-bar">
+              {topBar}
+            </div>
+            <div className="landmarks-shell__overview" data-testid="plot-overview">
+              {footer}
+            </div>
+          </>
+        ) : null}
       </div>
     </div>
   );

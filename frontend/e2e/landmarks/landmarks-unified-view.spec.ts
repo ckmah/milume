@@ -140,4 +140,71 @@ test.describe("Unified map and volume view", () => {
     await expect(host(page)).toHaveAttribute("data-camera-pitch", "0");
     await expect(host(page)).toHaveAttribute("data-bricks-wanted", "0");
   });
+
+  test("the 2D/3D button tilts and flattens the view; depth opens on demand", async ({ page }) => {
+    await viewSpan(page, 900, 375, 375);
+    const toggle = page.getByTestId("tilt-toggle");
+    await toggle.click();
+    await expect(toggle).toHaveText("2D");
+    await expect(host(page)).not.toHaveAttribute("data-camera-pitch", "0");
+    await toggle.click();
+    await expect(toggle).toHaveText("3D");
+    await expect(host(page)).toHaveAttribute("data-camera-pitch", "0");
+
+    await expect(page.getByTestId("depth-rail")).toHaveCount(0);
+    await page.getByTestId("depth-chip").click();
+    await expect(page.getByRole("slider", { name: "Lower z bound" })).toBeVisible();
+    await page.getByRole("slider", { name: "Lower z bound" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("depth-rail")).toHaveCount(0);
+    await expect(page.getByTestId("depth-chip")).toBeFocused();
+  });
+
+  test("the panel rests closed and opens over the plot from the rail", async ({ page }) => {
+    const panel = page.locator("[data-shell-panel]");
+    const layers = page.getByTestId("drawer-layers");
+    await expect(panel).toHaveAttribute("data-collapsed", "true");
+    await expect(page.getByTestId("plot-overview")).toBeAttached();
+    const width = (await host(page).boundingBox())!.width;
+
+    await layers.click();
+    await expect(panel).toHaveAttribute("data-collapsed", "false");
+    await expect(layers).toHaveAttribute("aria-pressed", "true");
+    expect((await host(page).boundingBox())!.width).toBe(width);
+
+    await layers.focus();
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveAttribute("data-collapsed", "true");
+  });
+
+  test("the top bar offers the active tool's options", async ({ page }) => {
+    const bar = page.getByTestId("tool-bar");
+    await expect(bar).toHaveCount(0);
+
+    await page.getByRole("button", { name: /Lasso/ }).click();
+    await bar.getByRole("button", { name: "Circle" }).click();
+    await expect(page.getByRole("button", { name: /^Circle\./ })).toBeVisible();
+
+    await page.getByRole("radio", { name: "Probe", exact: true }).click();
+    const radius = bar.getByRole("slider", { name: "Probe radius" });
+    await radius.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(bar).toContainText("25 µm");
+  });
+
+  test("the Cells page lists each category once, with its share of the cells", async ({ page }) => {
+    await page.getByTestId("drawer-explore").click();
+    await expect(page.getByTestId("panel-title")).toHaveText("Cells");
+    await expect(page.getByRole("tab")).toHaveCount(0);
+
+    const rows = page.getByTestId("category-share-row");
+    await expect(rows.first()).toContainText("%");
+    const names = await rows.allInnerTexts();
+    expect(new Set(names).size).toBe(names.length);
+    await expect(page.getByTestId("info-context-row")).toHaveText(/^All [\d,]+ cells$/);
+    await expect(rows.first().locator("[title$=' cells']")).toHaveCount(1);
+
+    await page.getByRole("button", { name: "Close panel" }).click();
+    await expect(page.locator("[data-shell-panel]")).toHaveAttribute("data-collapsed", "true");
+  });
 });

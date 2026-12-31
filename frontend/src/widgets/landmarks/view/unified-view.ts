@@ -132,6 +132,19 @@ export function createUnifiedView({
       return { ...poseFor(c, size, policy(active)), minRotationX: -180, maxRotationX: 0 };
     },
 
+    /** How this camera shows the volume, or null when there is none to tilt into. */
+    tilt(c: Camera, size: Size, active: boolean): "2d" | "3d" | null {
+      const pol = policy(active);
+      if (!pol.length) return null;
+      return tiltFor(spanUm(c, size), pol).pitch > 1 ? "3d" : "2d";
+    },
+
+    /** The zoom where the view is just flat (the policy's widest row) or fully tilted (its closest). */
+    zoomForTilt(want: "2d" | "3d", size: Size): number {
+      const row = ZOOM_POLICY[want === "3d" ? ZOOM_POLICY.length - 1 : 0]!;
+      return Math.log2(Math.min(size.width, size.height) / row.spanUm);
+    },
+
     /** The camera at `zoom` that keeps the map point under `px` where it is. */
     zoomAbout(c: Camera, size: Size, zoom: number, px: [number, number], active: boolean): Camera {
       return zoomAbout(c, size, zoom, px, mapViewportFor, policy(active));

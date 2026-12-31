@@ -48,18 +48,9 @@ function formatMeasureUm(value: number, kind: "radius" | "area" | "length") {
   return `${rounded} µm`;
 }
 
-function InfoContextRow({
-  lm,
-  scopeCount,
-  compositionTotal,
-}: {
-  lm: LandmarksModel;
-  scopeCount: number;
-  compositionTotal: number;
-}) {
+/** The selected landmark or selection in words: its name, and its measurement or depth. */
+export function objectSummary(lm: LandmarksModel) {
   const { selected_kind, selected_index, selections, landmarks } = lm;
-  const cohortCount = compositionTotal || scopeCount;
-
   let primary = "";
   let detail = "";
   if (selected_kind === "landmark" && selected_index >= 0) {
@@ -84,6 +75,23 @@ function InfoContextRow({
     const name = selections[selected_index]?.id || "Selection";
     primary = `Selection: ${name}`;
   }
+  return { primary, detail };
+}
+
+function InfoContextRow({
+  lm,
+  scopeCount,
+  compositionTotal,
+  named,
+}: {
+  lm: LandmarksModel;
+  scopeCount: number;
+  compositionTotal: number;
+  named: boolean;
+}) {
+  const { selected_kind } = lm;
+  const cohortCount = compositionTotal || scopeCount;
+  const { primary, detail } = named ? objectSummary(lm) : { primary: "", detail: "" };
 
   const secondary =
     selected_kind === "selection"
@@ -141,51 +149,10 @@ function embedChannelCaption(labels: string[]): string {
   return labels.join(" · ");
 }
 
-export function InfoPanel({
-  lm,
-  engine = null,
-  embedded = false,
-  bare = false,
-}: {
-  lm: LandmarksModel;
-  engine?: EngineHandle | null;
-  embedded?: boolean;
-  /** Skip outer inset when nested in RightChromeStack. */
-  bare?: boolean;
-}) {
-  const {
-    selected_kind,
-    selected_index,
-    selected_type_indices,
-    selections,
-    points_data,
-    category_codes,
-    category_columns,
-    active_category,
-    active_genes,
-    gene_log1p,
-    gene_expression_logged,
-    mode,
-    x_bounds,
-    y_bounds,
-    color_vmin,
-    color_vmax,
-    color_diverging,
-    point_palette,
-    legend_title,
-  } = lm;
-
+/** The active category of the molecule under the pointer, or null. */
+export function useHoverTypeIndex(lm: LandmarksModel, engine: EngineHandle | null, n: number) {
+  const { category_codes, category_columns, active_category } = lm;
   const [hoverTypeIndex, setHoverTypeIndex] = useState<number | null>(null);
-
-  const n = useMemo(() => {
-    const b64 = points_data || "";
-    if (!b64) return 0;
-    try {
-      return Math.floor(atob(b64).length / 16);
-    } catch {
-      return 0;
-    }
-  }, [points_data]);
 
   useEffect(() => {
     if (!engine?.subscribeHover) return;
@@ -210,6 +177,58 @@ export function InfoPanel({
       }
     });
   }, [engine, category_codes, category_columns, active_category, n]);
+
+  return hoverTypeIndex;
+}
+
+export function InfoPanel({
+  lm,
+  engine = null,
+  embedded = false,
+  bare = false,
+  named = true,
+}: {
+  lm: LandmarksModel;
+  engine?: EngineHandle | null;
+  embedded?: boolean;
+  /** Skip outer inset when nested in RightChromeStack. */
+  bare?: boolean;
+  /** False where the top bar already names the selected object. */
+  named?: boolean;
+}) {
+  const {
+    selected_kind,
+    selected_index,
+    selected_type_indices,
+    selections,
+    points_data,
+    category_codes,
+    category_columns,
+    active_category,
+    active_genes,
+    gene_log1p,
+    gene_expression_logged,
+    mode,
+    x_bounds,
+    y_bounds,
+    color_vmin,
+    color_vmax,
+    color_diverging,
+    point_palette,
+    legend_title,
+  } = lm;
+
+  const n = useMemo(() => {
+    const b64 = points_data || "";
+    if (!b64) return 0;
+    try {
+      return Math.floor(atob(b64).length / 16);
+    } catch {
+      return 0;
+    }
+  }, [points_data]);
+
+  const hoverTypeIndex = useHoverTypeIndex(lm, engine, n);
 
   const genes = active_genes || [];
   const signal = colorSignal(lm);
@@ -522,6 +541,7 @@ export function InfoPanel({
         lm={lm}
         scopeCount={scopeCount}
         compositionTotal={compositionTotal}
+        named={named}
       />
       <InfoChartWell
         compact={showCategories || showNumeric || showGenes}

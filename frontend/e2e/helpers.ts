@@ -404,6 +404,11 @@ async function showPanel(page: Page) {
 
 /** Cube view, labels, and Save live on the Inspect tab. */
 export async function openInspectTab(page: Page) {
+  // The unified view's drawer has no tabs: entering Inspect opens it on the Inspect page.
+  if (await page.getByTestId("drawer-layers").count()) {
+    await expect(page.getByTestId("context-inspect-toolbar")).toBeVisible();
+    return;
+  }
   await showPanel(page);
   const tab = page.getByRole("tab", { name: "Inspect", exact: true });
   if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
@@ -412,10 +417,15 @@ export async function openInspectTab(page: Page) {
 
 /** Channel switches live on the Layers tab. */
 export async function openLayersTab(page: Page) {
-  await showPanel(page);
-  await page.getByRole("tab", { name: "Layers", exact: true }).click();
+  const drawer = page.getByTestId("drawer-layers");
+  if (await drawer.count()) {
+    if ((await drawer.getAttribute("aria-pressed")) !== "true") await drawer.click();
+  } else {
+    await showPanel(page);
+    await page.getByRole("tab", { name: "Layers", exact: true }).click();
+  }
   const layers = page.getByTestId("panel-section-layers");
-  if (await layers.getByRole("button", { name: "Expand Layers" }).count()) {
+  if (await layers.getByRole("button", { name: /^Expand (Layers|Display)$/ }).count()) {
     await layers.click({ force: true });
   }
   const row = page.getByTestId("layers-image-row");
@@ -474,4 +484,10 @@ export async function waitForCubeSettled(page: Page, { timeout = 120_000 } = {})
       stable = 0;
     }
   }
+}
+
+/** The unified view keeps depth behind a chip; the flat map shows the rail already. */
+export async function openDepth(page: Page) {
+  const chip = page.getByTestId("depth-chip");
+  if (await chip.count()) await chip.click();
 }

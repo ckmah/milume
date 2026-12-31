@@ -5,6 +5,7 @@ import { test } from "../fixtures";
 import {
   bootLandmarksVolumeHarness,
   getModel,
+  openDepth,
   setModel,
   shot,
   stabilizeUi,
@@ -20,11 +21,14 @@ const ILEUM_FIXTURE = "/e2e-galt-lasso-fixture.json";
 async function openLayersSection(page: import("@playwright/test").Page) {
   const left = page.locator(".landmarks__chrome-dock--left");
   if ((await left.getAttribute("data-collapsed")) === "true") {
-    await page.getByRole("button", { name: "Show left panel" }).click();
+    // The unified view's drawer opens from a page button; the docked panel from its toggle.
+    const drawer = page.getByTestId("drawer-layers");
+    if (await drawer.count()) await drawer.click();
+    else await page.getByRole("button", { name: "Show left panel" }).click();
   }
   const layers = page.getByTestId("panel-section-layers");
-  if (await layers.getByRole("button", { name: "Expand Layers" }).count()) {
-    await layers.getByRole("button", { name: "Expand Layers" }).click();
+  if (await layers.getByRole("button", { name: /^Expand (Layers|Display)$/ }).count()) {
+    await layers.getByRole("button", { name: /^Expand (Layers|Display)$/ }).click();
   }
 }
 
@@ -43,6 +47,7 @@ test.describe("depth backdrop (#122) — landmarks-volume harness", () => {
 
   test.beforeEach(async ({ page }) => {
     await bootLandmarksVolumeHarness(page);
+    await openDepth(page);
   });
 
   test("depth rail visible; dragging lower bound updates z_band_lo_um", async ({ page }) => {
@@ -62,7 +67,8 @@ test.describe("depth backdrop (#122) — landmarks-volume harness", () => {
 
     await page.mouse.move(cx, cy);
     await page.mouse.down();
-    await page.mouse.move(cx, cy + 24, { steps: 6 });
+    // Down-left lowers the bound on the vertical rail and the unified view's horizontal one.
+    await page.mouse.move(cx - 24, cy + 24, { steps: 6 });
     await page.mouse.up();
 
     await expect.poll(async () => (await getModel(page, "z_band_lo_um")) as number).not.toBe(loBefore);
@@ -252,6 +258,7 @@ test.describe("depth backdrop (#122) — colon 3D volume", () => {
 
   test.beforeEach(async ({ page }) => {
     await bootLandmarksVolumeHarness(page, "");
+    await openDepth(page);
   });
 
   test("Escape during lower bound drag reverts z_band_lo_um", async ({ page }) => {

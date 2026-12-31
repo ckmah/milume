@@ -87,7 +87,9 @@ function HistogramStrip({
   bandHi,
   extLo,
   extHi,
+  horizontal,
 }: {
+  horizontal: boolean;
   bins: number[];
   bandLo: number;
   bandHi: number;
@@ -113,6 +115,15 @@ function HistogramStrip({
     const bandTop = h - ((bandHi - extLo) / span) * h;
     const bandBot = h - ((bandLo - extLo) / span) * h;
     ctx.fillStyle = "rgba(127,127,127,0.35)";
+    if (horizontal) {
+      bins.forEach((count, i) => {
+        const barH = (count / peak) * h;
+        ctx.fillRect((i / bins.length) * w, h - barH, Math.max(1, w / bins.length), barH);
+      });
+      ctx.fillStyle = "rgba(127,127,127,0.45)";
+      ctx.fillRect(((bandLo - extLo) / span) * w, 0, Math.max(1, ((bandHi - bandLo) / span) * w), h);
+      return;
+    }
     bins.forEach((count, i) => {
       const y1 = h - ((i + 1) / bins.length) * h;
       const y0 = h - (i / bins.length) * h;
@@ -121,26 +132,22 @@ function HistogramStrip({
     });
     ctx.fillStyle = "rgba(127,127,127,0.45)";
     ctx.fillRect(0, bandTop, w, Math.max(1, bandBot - bandTop));
-  }, [bandHi, bandLo, bins, extHi, extLo]);
+  }, [bandHi, bandLo, bins, extHi, extLo, horizontal]);
   return (
     <canvas
       ref={canvasRef}
-      className="landmarks-depth-rail__hist h-full w-3"
+      className={horizontal ? "landmarks-depth-rail__hist h-4 w-full" : "landmarks-depth-rail__hist h-full w-3"}
       aria-hidden
       data-testid="depth-histogram"
     />
   );
 }
 
-export function DepthRail({ lm }: { lm: LandmarksModel }) {
+/** Give a fresh widget a thin band around the middle of the stack. */
+export function useZBandInit(lm: LandmarksModel) {
   const { hasZ, lo: extLo, hi: extHi } = usePointZExtent(lm.points_data);
-  const rangeHost = useRef<HTMLDivElement>(null);
-  const [dragging, setDragging] = useState(false);
-
   const bandLo = lm.z_band_lo_um;
   const bandHi = lm.z_band_hi_um;
-  const focus = lm.z_focus_um;
-
   useEffect(() => {
     if (!hasZ) return;
     if (bandHi > bandLo && Number.isFinite(bandLo) && Number.isFinite(bandHi)) return;
@@ -148,6 +155,18 @@ export function DepthRail({ lm }: { lm: LandmarksModel }) {
     const [lo, hi] = clampBand(midUm - 5, midUm + 5, extLo, extHi);
     lm.setZBand({ lo, hi, focus: midUm });
   }, [hasZ, extLo, extHi, bandLo, bandHi, lm]);
+}
+
+export function DepthRail({ lm, orientation = "vertical" }: { lm: LandmarksModel; orientation?: "vertical" | "horizontal" }) {
+  const horizontal = orientation === "horizontal";
+  const { hasZ, lo: extLo, hi: extHi } = usePointZExtent(lm.points_data);
+  useZBandInit(lm);
+  const rangeHost = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState(false);
+
+  const bandLo = lm.z_band_lo_um;
+  const bandHi = lm.z_band_hi_um;
+  const focus = lm.z_focus_um;
 
   const pushBand = useCallback(
     (next: { lo?: number; hi?: number; focus?: number; moveBand?: boolean }) => {
@@ -189,7 +208,11 @@ export function DepthRail({ lm }: { lm: LandmarksModel }) {
 
   return (
     <div
-      className="landmarks-depth-rail pointer-events-auto flex h-full min-h-40 flex-col gap-2"
+      className={
+        horizontal
+          ? "landmarks-depth-rail landmarks-depth-rail--horizontal pointer-events-auto flex flex-col gap-2"
+          : "landmarks-depth-rail pointer-events-auto flex h-full min-h-40 flex-col gap-2"
+      }
       data-testid="depth-rail"
       role="group"
       aria-label="Focus depth"
@@ -206,11 +229,11 @@ export function DepthRail({ lm }: { lm: LandmarksModel }) {
           {readout.subLo}–{readout.subHi} µm
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 items-stretch gap-1">
-        <HistogramStrip bins={bins} bandLo={bandLo} bandHi={bandHi} extLo={extLo} extHi={extHi} />
+      <div className={horizontal ? "flex flex-col gap-1" : "flex min-h-0 flex-1 items-stretch gap-1"}>
+        <HistogramStrip horizontal={horizontal} bins={bins} bandLo={bandLo} bandHi={bandHi} extLo={extLo} extHi={extHi} />
         <div
           ref={rangeHost}
-          className="flex h-full min-h-40"
+          className={horizontal ? "flex w-full" : "flex h-full min-h-40"}
           onPointerDown={() => setDragging(true)}
           onPointerUp={() => setDragging(false)}
           onPointerCancel={() => setDragging(false)}
@@ -226,7 +249,7 @@ export function DepthRail({ lm }: { lm: LandmarksModel }) {
           }}
         >
           <Slider
-            orientation="vertical"
+            orientation={orientation}
             aria-label="Depth band"
             min={extLo}
             max={extHi}

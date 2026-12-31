@@ -313,6 +313,7 @@ export type LandmarksModel = Omit<LandmarksState, "color"> & {
   setShowRulers(show: boolean): void;
   setRenderMode(mode: string): void;
   setRasterBinSize(size: number): void;
+  setRasterWindowRadius(radius: number): void;
   setRasterBasis(basis: string): void;
   setRasterEmbeddingKey(key: string): void;
   setRasterEmbeddingDims(dims: number[]): void;
@@ -545,6 +546,10 @@ export function useLandmarksModel(model: AnyModel): LandmarksModel {
     },
     setRenderMode(mode) {
       setRenderModeTrait(model, mode);
+    },
+    setRasterWindowRadius(radius) {
+      model.set("raster_window_radius", radius);
+      model.save_changes();
     },
     setRasterBinSize(size) {
       setRasterBinSizeTrait(model, size);

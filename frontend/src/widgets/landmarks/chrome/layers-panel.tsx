@@ -75,6 +75,7 @@ export function LayersPanel({
   pseudospaceOrder: orderProp,
   onPseudospaceOrderChange,
   onFocusEntry,
+  displayLabel = "Layers",
 }: {
   lm: LandmarksModel;
   engine?: EngineHandle | null;
@@ -87,6 +88,8 @@ export function LayersPanel({
   onGroupingChange?: (on: boolean) => void;
   pseudospaceOrder?: string[];
   onPseudospaceOrderChange?: (order: string[]) => void;
+  /** Name of the third section, which holds the layer display settings. */
+  displayLabel?: string;
 }) {
   const { neighborhoods, landmarks, selected_kind, selected_index } = lm;
   const [open, setOpen] = useState<string[]>(["landmarks"]);
@@ -255,9 +258,9 @@ export function LayersPanel({
           )}
         >
           <AccordionTrigger
-            aria-label={sectionOpen("layers") ? "Collapse Layers" : "Expand Layers"}
+            aria-label={`${sectionOpen("layers") ? "Collapse" : "Expand"} ${displayLabel}`}
           >
-            <span className="landmarks-panel-section-header__label">Layers</span>
+            <span className="landmarks-panel-section-header__label">{displayLabel}</span>
           </AccordionTrigger>
           <AccordionContent className="landmarks-panel-section__scroll overflow-y-auto">
             <LayersStackSection lm={lm} />

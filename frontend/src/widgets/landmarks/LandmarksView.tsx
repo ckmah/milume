@@ -31,6 +31,11 @@ import {
   InspectNoVolume,
   PlotLoadIndicator,
   DepthRail,
+  ViewControls,
+  ToolBar,
+  CellsPage,
+  ObjectSummary,
+  toolHasOptions,
 } from "./chrome";
 import { InfoPanel } from "./chrome/info-panel";
 import { LandmarkShell, type ShellTab } from "./chrome/shell";
@@ -112,7 +117,8 @@ export function LandmarksView({
   const [narrow, setNarrow] = useState(false);
   const [grouping, setGrouping] = useState(false);
   const [pseudospaceOrder, setPseudospaceOrder] = useState<string[]>([]);
-  const [panelOpen, setPanelOpen] = useState(true);
+  // The unified view gives the plot the width: its panel rests closed, as a drawer.
+  const [panelOpen, setPanelOpen] = useState(!unifiedView);
   const [shellTab, setShellTab] = useState<ShellTab>("layers");
   const tabBeforeInspect = useRef<ShellTab>("layers");
   const [minimise, setMinimise] = useState(false);
@@ -250,10 +256,13 @@ export function LandmarksView({
         if (current !== "inspect") tabBeforeInspect.current = current;
         return "inspect";
       });
+      // The Inspect tools live in the panel, so a closed drawer opens for them.
+      if (unifiedView) setPanelOpen(true);
       return;
     }
     setShellTab(tabBeforeInspect.current);
-  }, [inspecting]);
+    if (unifiedView) setPanelOpen(false);
+  }, [inspecting, unifiedView]);
 
   useEffect(() => {
     if (minimise) setRightCardExpanded(false);
@@ -440,6 +449,17 @@ export function LandmarksView({
         style={isFullscreen ? undefined : { height: shellHeight }}
       >
         <LandmarkShell
+          drawer={unifiedView}
+          topBar={
+            toolHasOptions(lm) ? (
+              <ToolBar lm={lm} />
+            ) : (
+              <>
+                <ObjectSummary lm={lm} />
+                <SelectionToolbar lm={lm} engine={engine} />
+              </>
+            )
+          }
           open={panelOpen}
           onOpenChange={setPanelOpen}
           tab={shellTab}
@@ -465,7 +485,7 @@ export function LandmarksView({
                   />
                 </div>
               </div>
-              <SelectionToolbar lm={lm} engine={engine} />
+              {unifiedView ? null : <SelectionToolbar lm={lm} engine={engine} />}
               <div
                 className="landmarks__chrome-view"
                 onMouseDown={(e) => e.stopPropagation()}
@@ -481,6 +501,7 @@ export function LandmarksView({
           }
           layers={
             <LayersPanel
+              displayLabel={unifiedView ? "Display" : undefined}
               lm={lm}
               engine={engine}
               snapshots={snapshots}
@@ -495,6 +516,7 @@ export function LandmarksView({
             />
           }
           explore={
+            unifiedView ? <CellsPage lm={lm} engine={engine} /> :
             <ExploreTab
               lm={lm}
               engine={engine}
@@ -574,26 +596,32 @@ export function LandmarksView({
               onMouseDown={(e) => e.stopPropagation()}
               onWheel={(e) => e.stopPropagation()}
             >
-              <TooltipProvider delay={80}>
-                <div
-                  className="landmarks__map-card landmarks__map-card--buttons"
-                  role="toolbar"
-                  aria-orientation="vertical"
-                  aria-label="View controls"
-                >
-                  <ZoomControls
-                    onZoomIn={() => engineRef.current?.zoomBy(1)}
-                    onZoomOut={() => engineRef.current?.zoomBy(-1)}
-                    onReset={() => engineRef.current?.resetZoom()}
-                  />
-                  <FullscreenButton fullscreen={isFullscreen} onToggle={toggle} />
-                </div>
-              </TooltipProvider>
-              {pointsHaveZ ? (
-                <div className="landmarks__map-card landmarks__chrome-depth-rail">
-                  <DepthRail lm={lm} />
-                </div>
-              ) : null}
+              {unifiedView ? (
+                <ViewControls lm={lm} engine={engine} fullscreen={isFullscreen} onToggleFullscreen={toggle} />
+              ) : (
+                <>
+                  <TooltipProvider delay={80}>
+                    <div
+                      className="landmarks__map-card landmarks__map-card--buttons"
+                      role="toolbar"
+                      aria-orientation="vertical"
+                      aria-label="View controls"
+                    >
+                      <ZoomControls
+                        onZoomIn={() => engineRef.current?.zoomBy(1)}
+                        onZoomOut={() => engineRef.current?.zoomBy(-1)}
+                        onReset={() => engineRef.current?.resetZoom()}
+                      />
+                      <FullscreenButton fullscreen={isFullscreen} onToggle={toggle} />
+                    </div>
+                  </TooltipProvider>
+                  {pointsHaveZ ? (
+                    <div className="landmarks__map-card landmarks__chrome-depth-rail">
+                      <DepthRail lm={lm} />
+                    </div>
+                  ) : null}
+                </>
+              )}
             </div>
           }
           plot={

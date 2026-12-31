@@ -6361,7 +6361,10 @@ export function mountEngine({
   function eventInMenu(event) {
     const path =
       typeof event.composedPath === "function" ? event.composedPath() : [event.target];
-    return path.some((node) => node instanceof Element && node.getAttribute("role") === "menu");
+    // Menus, and chrome that marks itself (the open drawer), close on their own Escape.
+    return path.some(
+      (node) => node instanceof Element && (node.getAttribute("role") === "menu" || node.hasAttribute("data-owns-escape")),
+    );
   }
 
   /** True if the event originated under this widget (works across shadow DOM). */
@@ -7354,6 +7357,14 @@ export function mountEngine({
     getNodeInsertArmed: () => nodeInsertArmed,
     getActiveVertexIndex: () => activeVertexIndex,
     getViewState: () => (currentViewState ? { ...currentViewState } : null),
+    /** "2d" or "3d" in the unified view; null when there is no volume to tilt into. */
+    getViewTilt: () =>
+      unified && currentViewState ? unified.tilt(cameraOf(currentViewState), viewSize(), unifiedActive()) : null,
+    /** Zoom to where the unified view is flat or tilted: the tilt follows zoom. */
+    setViewTilt: (want) => {
+      if (!unified || !currentViewState) return;
+      zoomBy(unified.zoomForTilt(want, viewSize()) - cameraOf(currentViewState).zoom);
+    },
     getBrickStats: () => unified?.stats() ?? null,
     /** Probe: the map point (µm, depth 0) under a canvas pixel, as picking sees it. */
     mapPointAt: (px, py) => {

@@ -36,6 +36,12 @@ The retired "Tactical" skin (gold accent, corner brackets, uppercase monospace l
 - Active toolbar buttons are foreground-filled (`--foreground` fill, `--background` glyph).
 - Focus uses the component's ring (`--ring`).
 
+## Type and rows
+
+- The panel has one text size, `text-xs`. A title differs by weight, a secondary line by `--muted-foreground`. `npm run check:chrome` rejects new one-off sizes.
+- Lists are stock rows. A name that may be long wraps to two lines, and its figure stays on one.
+- A choice among pages or signals appears once: no tab strip that repeats the rail.
+
 ## Layout
 
 The shell is a three-column grid (`chrome/shell.tsx`):
@@ -95,6 +101,29 @@ WCAG 2.1 AA for chrome. Drawing, pan and zoom on the plot are pointer-first; say
 
 - Hit size is `--lm-hit-size`: 32px, or 44px on coarse pointers.
 - Toolbars, tabs, switches, sliders, menus and pseudospace reorder handles work from the keyboard. The shortcut list is in `PRODUCT.md`.
+
+## Unified view controls
+
+In the unified view (`chrome/view-controls.tsx`), the top-right of the plot shows two controls at rest:
+
+- The depth range. It opens a panel with the histogram and a horizontal range slider. Escape closes it. It shows at every width.
+- The 2D/3D button, only when there is a volume to tilt into. Tilt follows zoom, so the button zooms between the flat and tilted spans in `view/camera.ts`.
+
+Zoom in, Zoom out, Reset view and Full screen show while the pointer is over the widget or one of them has focus, and always on coarse pointers.
+
+The flat map keeps the zoom card and the vertical depth rail.
+
+## Unified view panel and top bar
+
+In the unified view the plot keeps the width.
+
+- **Drawer.** The panel rests closed and slides over the plot from the rail. It has no tabs: the rail picks the page and a header names it, with a close button. The open page's rail button is tinted (`--accent`), never foreground-filled like an active tool. That button, the close button and Escape from the panel all close it. Entering Inspect opens it.
+- **Layers page.** `Neighborhoods`, `Landmarks` and `Display` (`Display` is the docked panel's `Layers` section).
+- **Cells page.** A `Color by` select, then what it colors. For categories this is one list, legend and summary together: swatch, name and share, with the cell count on hover, under a count line and a stacked bar of the first seven. With a selection the counts are the selected cells'.
+- **Overview.** The minimap sits on the plot, bottom left. The drawer covers it.
+- **Top bar.** One row, centred at the top of the plot. It shows the active tool's options (area shapes, landmark kinds, the Probe radius) and otherwise names the selected object, with its measurement, ahead of its options (`chrome/tool-bar.tsx`, `chrome/object-summary.tsx`, `chrome/selection-toolbar.tsx`). With neither, there is no bar. On a narrow plot it drops below the depth control.
+
+The flat map keeps the docked panel and the toolbar on the rail.
 
 ## Inspect (to be removed)
 

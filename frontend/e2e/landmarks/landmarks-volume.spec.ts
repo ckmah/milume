@@ -104,8 +104,8 @@ async function setShow(page: Page, layer: "image" | "labels", on: boolean) {
 async function hideTranscripts(page: Page) {
   await page.getByRole("tab", { name: "Layers" }).click();
   const layers = page.getByRole("tabpanel", { name: "Layers" });
-  if (await layers.getByRole("button", { name: "Expand Layers" }).count()) {
-    await layers.getByRole("button", { name: "Expand Layers" }).click();
+  if (await layers.getByRole("button", { name: /^Expand (Layers|Display)$/ }).count()) {
+    await layers.getByRole("button", { name: /^Expand (Layers|Display)$/ }).click();
   }
   const toggle = page.getByTestId("layer-toggle-transcripts");
   await expect(toggle).toBeVisible();

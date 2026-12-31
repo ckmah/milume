@@ -61,6 +61,10 @@ export type EngineHandle = {
     bricks: number;
     canvas: [number, number];
   } | null;
+  /** "2d" or "3d" in the unified view; null when there is no volume to tilt into. */
+  getViewTilt(): "2d" | "3d" | null;
+  /** Zoom to where the unified view is flat or tilted: the tilt follows zoom. */
+  setViewTilt(want: "2d" | "3d"): void;
   getViewState(): {
     target?: number[];
     zoom?: number;
