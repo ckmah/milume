@@ -461,6 +461,7 @@ export function LandmarksView({
             )
           }
           open={panelOpen}
+          pinned={inspecting}
           onOpenChange={setPanelOpen}
           tab={shellTab}
           onTabChange={(next) => {
@@ -481,7 +482,14 @@ export function LandmarksView({
                   <Topbar
                     modes={ALL_MODES}
                     mode={lm.mode}
-                    onMode={(mode) => lm.setMode(mode)}
+                    onMode={(mode) => {
+                      if (mode !== lm.mode) return lm.setMode(mode);
+                      // The drawer has no tabs: the Inspect tool is the way back to its page.
+                      if (unifiedView && mode === "inspect") {
+                        setShellTab("inspect");
+                        setPanelOpen(true);
+                      }
+                    }}
                   />
                 </div>
               </div>

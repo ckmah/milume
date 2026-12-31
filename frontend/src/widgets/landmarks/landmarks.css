@@ -3015,6 +3015,14 @@ body.landmarks-pseudospace-dragging * {
   box-shadow: var(--shadow-lg);
 }
 .landmarks-shell--drawer .landmarks-shell__slot.landmarks__chrome-dock[data-collapsed="true"] { display: none; }
+/* Inspect: the open panel takes its own column, so the cube stays whole. */
+.landmarks-shell--pinned:has(.landmarks-shell__slot[data-collapsed="false"]) { grid-template-columns: 40px var(--lm-dock-width) minmax(0, 1fr); }
+.landmarks-shell--pinned:has(.landmarks-shell__slot[data-collapsed="false"]) .landmarks-shell__plot { grid-column: 3; }
+.landmarks-shell--pinned .landmarks-shell__slot.landmarks__chrome-dock[data-collapsed="false"] { position: relative; grid-column: 2; left: auto; width: var(--lm-dock-width); box-shadow: none; }
+@container (max-width: 520px) {
+  .landmarks-shell--pinned:has(.landmarks-shell__slot[data-collapsed="false"]) { grid-template-columns: 40px min(var(--lm-dock-width), 42cqw) minmax(0, 1fr); }
+  .landmarks-shell--pinned .landmarks-shell__slot.landmarks__chrome-dock[data-collapsed="false"] { width: min(var(--lm-dock-width), 42cqw); }
+}
 .landmarks-shell__pages { display: flex; flex-direction: column; align-items: center; gap: var(--lm-row-gap); margin-top: auto; padding-bottom: var(--lm-row-gap); }
 /* An open page is not an active tool: it is tinted, not foreground-filled. */
 .milume-widget .landmarks-shell__pages .landmarks-hit[aria-pressed="true"], .milume-widget .landmarks-shell__pages .landmarks-hit[aria-pressed="true"]:hover { background: var(--accent); color: var(--accent-foreground); }

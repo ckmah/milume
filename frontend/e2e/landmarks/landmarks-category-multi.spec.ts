@@ -67,14 +67,14 @@ test.describe("Landmarks category multi-select", () => {
     await rowA.click();
     await expect.poll(() => getModel(page, "selected_type_indices")).toEqual([0]);
 
-    await rowB.click({ modifiers: ["Control"] });
+    await rowB.click({ modifiers: ["ControlOrMeta"] });
     await expect.poll(() => getModel(page, "selected_type_indices")).toEqual([0, 1]);
     await expect.poll(seedCount).toBeGreaterThan(seedsA);
 
-    await rowA.click({ modifiers: ["Control"] });
+    await rowA.click({ modifiers: ["ControlOrMeta"] });
     await expect.poll(() => getModel(page, "selected_type_indices")).toEqual([1]);
 
-    await rowB.click({ modifiers: ["Control"] });
+    await rowB.click({ modifiers: ["ControlOrMeta"] });
     await expect.poll(() => getModel(page, "selected_kind")).toBe("");
     await expect.poll(() => getModel(page, "selected_type_indices")).toEqual([]);
     await expect.poll(seedCount).toBe(0);

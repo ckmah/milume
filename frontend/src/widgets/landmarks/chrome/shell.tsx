@@ -51,6 +51,7 @@ export function LandmarkShell({
   plot,
   plotEdge,
   drawer = false,
+  pinned = false,
   topBar,
 }: {
   open: boolean;
@@ -68,13 +69,15 @@ export function LandmarkShell({
   plot: ReactNode;
   plotEdge: ReactNode;
   drawer?: boolean;
+  /** Drawer only: take a column instead of sliding over the plot, so it cannot cover the cube. */
+  pinned?: boolean;
   /** Drawer only: options for the active tool or the selected object. */
   topBar?: ReactNode;
 }) {
   const page = drawer && tab === "info" ? "explore" : tab;
   return (
     <div
-      className={cn("landmarks-shell", drawer && "landmarks-shell--drawer")}
+      className={cn("landmarks-shell", drawer && "landmarks-shell--drawer", drawer && pinned && "landmarks-shell--pinned")}
       data-testid="landmarks-shell"
       tabIndex={-1}
       onKeyDown={(event) => {
@@ -186,7 +189,7 @@ export function LandmarkShell({
               {inspect}
             </TabsContent>
           </Tabs>
-          {drawer ? null : (
+          {drawer && !pinned ? null : (
             <div className="landmarks-shell__footer" data-testid="panel-footer">
               {footer}
             </div>
@@ -201,9 +204,12 @@ export function LandmarkShell({
             <div className="landmarks-shell__topbar" data-testid="top-bar">
               {topBar}
             </div>
-            <div className="landmarks-shell__overview" data-testid="plot-overview">
-              {footer}
-            </div>
+            {/* Pinned, the minimap goes to the panel foot: on the plot it would cover the cube. */}
+            {pinned ? null : (
+              <div className="landmarks-shell__overview" data-testid="plot-overview">
+                {footer}
+              </div>
+            )}
           </>
         ) : null}
       </div>

@@ -54,14 +54,19 @@ const inspectOf = async (page: Page) => {
 const inspectTab = (page: Page) => page.getByTestId("context-inspect-toolbar");
 
 const saveButton = (page: Page) => inspectTab(page).getByRole("button", { name: "Save window" });
-/** Inspect keeps the panel. Switch to Layers to reach saved rows. */
+/** Inspect keeps the panel. The drawer's Layers page holds the saved rows. */
 async function openSelectionsDock(page: Page) {
-  const left = page.locator(".landmarks__chrome-dock--left");
-  if ((await left.getAttribute("data-collapsed")) === "true") {
-    await page.getByRole("button", { name: "Show left panel" }).click();
-  }
-  await page.getByRole("tab", { name: "Layers", exact: true }).click();
-  await expect(left).toHaveAttribute("data-collapsed", "false");
+  await openDrawerPage(page, "layers");
+}
+async function openDrawerPage(page: Page, id: "layers" | "explore") {
+  const button = page.getByTestId(`drawer-${id}`);
+  if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
+  await expect(page.locator("[data-shell-panel]")).toHaveAttribute("data-collapsed", "false");
+}
+/** Back to the Inspect page: the active Inspect tool reopens it. */
+async function openInspectPage(page: Page) {
+  await page.getByRole("radio", { name: "Inspect", exact: true }).click();
+  await expect(inspectTab(page)).toBeVisible();
 }
 /** The Landmarks panel's row for landmark `index`. */
 const selectionRow = (page: Page, index: number) => page.getByTestId("landmark-row").nth(index);
@@ -102,8 +107,8 @@ async function setShow(page: Page, layer: "image" | "labels", on: boolean) {
 }
 
 async function hideTranscripts(page: Page) {
-  await page.getByRole("tab", { name: "Layers" }).click();
-  const layers = page.getByRole("tabpanel", { name: "Layers" });
+  await openDrawerPage(page, "layers");
+  const layers = page.getByTestId("panel-section-layers");
   if (await layers.getByRole("button", { name: /^Expand (Layers|Display)$/ }).count()) {
     await layers.getByRole("button", { name: /^Expand (Layers|Display)$/ }).click();
   }
@@ -111,7 +116,7 @@ async function hideTranscripts(page: Page) {
   await expect(toggle).toBeVisible();
   if ((await toggle.getAttribute("aria-checked")) === "true") await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
-  await page.getByRole("tab", { name: "Inspect" }).click();
+  await openInspectPage(page);
 }
 
 /** Pixels of a screenshot brighter than `min` (max of r, g, b). */
@@ -1185,7 +1190,7 @@ test.describe("Landmarks inspect cube", () => {
     await expect.poll(async () => (await inspectOf(page)).length).toBe(1);
     await openSelectionsDock(page);
     await expect(rows).toHaveCount(1);
-    await page.getByRole("tab", { name: "Inspect", exact: true }).click();
+    await openInspectPage(page);
     await expect(saveButton(page)).toHaveText("Saved");
     await expect(saveButton(page)).toBeDisabled();
     await expect(saveButton(page)).toHaveAttribute("data-saved", "true");
@@ -1200,11 +1205,11 @@ test.describe("Landmarks inspect cube", () => {
 
     // A row restores its window, which is saved.
     await setModel(page, { inspect_cx: cx0 + 40 });
-    await page.getByRole("tab", { name: "Inspect", exact: true }).click();
+    await openInspectPage(page);
     await expect(saveButton(page)).toBeEnabled();
     await openSelectionsDock(page);
     await selectionRow(page, 0).click();
-    await page.getByRole("tab", { name: "Inspect", exact: true }).click();
+    await openInspectPage(page);
     await expect(saveButton(page)).toHaveText("Saved");
     expect(await inspectOf(page)).toHaveLength(2);
   });
@@ -1835,31 +1840,29 @@ test.describe("Landmarks inspect cube", () => {
     await expect(inspectTab(page)).toHaveCount(0);
   });
 
-  test("Inspect keeps the pinned panel and selects the Inspect tab", async ({ page }) => {
+  test("Inspect opens the drawer on its page; the Inspect tool brings it back", async ({ page }) => {
     const panel = page.locator("[data-shell-panel]");
-    await expect(panel).toHaveAttribute("data-collapsed", "false");
-    await expect(panel).toHaveAttribute("data-tab", "layers");
+    const tool = page.getByRole("radio", { name: "Inspect", exact: true });
+    await expect(panel).toHaveAttribute("data-collapsed", "true");
 
-    await page.getByRole("radio", { name: "Inspect", exact: true }).click();
+    await tool.click();
     await expect(panel).toHaveAttribute("data-collapsed", "false");
     await expect(panel).toHaveAttribute("data-tab", "inspect");
-    await expect(page.getByRole("button", { name: "Show left panel" })).toHaveCount(0);
+
+    await panel.getByRole("button", { name: "Close panel" }).click();
+    await expect(panel).toHaveAttribute("data-collapsed", "true");
+    await tool.click();
+    await expect(panel).toHaveAttribute("data-collapsed", "false");
+    await expect(panel).toHaveAttribute("data-tab", "inspect");
+
+    await openDrawerPage(page, "layers");
+    await expect(panel).toHaveAttribute("data-tab", "layers");
+    await openInspectPage(page);
+    await expect(panel).toHaveAttribute("data-tab", "inspect");
 
     await inspectTab(page).getByRole("button", { name: "Exit Inspect" }).click();
-    await expect(panel).toHaveAttribute("data-tab", "layers");
-    await expect(panel).toHaveAttribute("data-collapsed", "false");
-
-    await page.getByTestId("shell-panel-toggle").click();
     await expect(panel).toHaveAttribute("data-collapsed", "true");
-    await page.getByRole("radio", { name: "Inspect", exact: true }).click();
-    await expect(panel).toHaveAttribute("data-collapsed", "true");
-    await page.getByRole("button", { name: "Show left panel" }).click();
-    await expect(panel).toHaveAttribute("data-collapsed", "false");
-    await page.keyboard.press("Escape");
-    await expect(inspectTab(page)).toHaveCount(0);
-    await page.getByRole("radio", { name: "Move", exact: true }).click();
-    await expect.poll(() => getModel(page, "mode")).toBe("move");
-    await expect(panel).toHaveAttribute("data-collapsed", "false");
+    await expect.poll(() => getModel(page, "mode")).not.toBe("inspect");
   });
 
   test("peek tabs and docks float over the open cube; focusing a category there recolours it", async ({ page }) => {
@@ -1906,17 +1909,16 @@ test.describe("Landmarks inspect cube", () => {
     await receivesClick(actions[1]!);
     await expect(cubeWindow(page)).toBeVisible();
 
-    await page.getByRole("tab", { name: "Explore", exact: true }).click();
+    await openDrawerPage(page, "explore");
     await expect(panel).toHaveAttribute("data-tab", "explore");
     await expect(cubeWindow(page)).toBeVisible();
-    // Focus a category on Explore (points mode UI): raster mode shows the highlight in the cube.
-    await panel.getByRole("button", { name: "Expand cell_type" }).click();
-    await panel.getByRole("listitem").filter({ hasText: "type1" }).click();
+    // Focus a category on Cells (points mode UI): raster mode shows the highlight in the cube.
+    await panel.getByTestId("category-share-row").filter({ hasText: "type1" }).click();
     await expect.poll(() => getModel(page, "selected_kind")).toBe("type");
     await expect.poll(() => getModel(page, "selected_index")).toBe(0);
     await setModel(page, { render_mode: "raster" });
     await expect(view).toHaveAttribute("data-highlight", "1");
-    await page.getByRole("tab", { name: "Inspect", exact: true }).click();
+    await openInspectPage(page);
     await receivesClick(actions[0]!);
     await receivesClick(actions[1]!);
   });
@@ -1951,15 +1953,13 @@ test.describe("Landmarks inspect cube", () => {
     await openCubeAtCentre(page, { at: [130, 170], raster: true });
     const view = cubeWindow(page).locator(".volume-cube__view");
     const panel = page.locator("[data-shell-panel]");
-    if ((await panel.getAttribute("data-collapsed")) === "true") {
-      await page.getByRole("button", { name: "Show left panel" }).click();
-    }
-    await page.getByRole("tab", { name: "Explore", exact: true }).click();
-    await expect(panel).toHaveAttribute("data-collapsed", "false");
-    await panel.getByRole("tab", { name: "genes" }).click();
-    await page.getByRole("tab", { name: "Info", exact: true }).click();
+    const colorBy = async (kind: "Genes" | "Category") => {
+      await panel.getByRole("combobox", { name: "Color by" }).click();
+      await page.getByRole("option", { name: kind, exact: true }).click();
+    };
+    await openDrawerPage(page, "explore");
+    await colorBy("Genes");
     await expect(panel.getByTestId("info-chart-well")).toContainText("Pick a gene to color cells");
-    await page.getByRole("tab", { name: "Explore", exact: true }).click();
     // Genes with nothing picked clear color (#404), so cells are instances until a gene is chosen.
     await expect(view).toHaveAttribute("data-coloring", "instances");
 
@@ -1973,7 +1973,6 @@ test.describe("Landmarks inspect cube", () => {
       "data-coloring",
       "expression",
     );
-    await page.getByRole("tab", { name: "Info", exact: true }).click();
     const legend = panel.getByTestId("genes-channel-legend");
     await expect(legend).toBeVisible();
     await expect(legend.getByRole("img", { name: "Expression scale" })).toBeVisible();
@@ -1999,10 +1998,8 @@ test.describe("Landmarks inspect cube", () => {
     expect(parity.coloring).toBe("expression");
     expect(parity.spread).toBeGreaterThan(40);
 
-    await page.getByRole("tab", { name: "Explore", exact: true }).click();
-    await panel.getByRole("tab", { name: "cat" }).click();
+    await colorBy("Category");
     await expect(cubeWindow(page).locator(".volume-cube__view")).toHaveAttribute("data-coloring", "groups");
-    await page.getByRole("tab", { name: "Info", exact: true }).click();
     await expect(panel.getByTestId("genes-channel-legend")).toHaveCount(0);
   });
 

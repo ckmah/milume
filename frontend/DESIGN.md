@@ -117,7 +117,7 @@ The flat map keeps the zoom card and the vertical depth rail.
 
 In the unified view the plot keeps the width.
 
-- **Drawer.** The panel rests closed and slides over the plot from the rail. It has no tabs: the rail picks the page and a header names it, with a close button. The open page's rail button is tinted (`--accent`), never foreground-filled like an active tool. That button, the close button and Escape from the panel all close it. Entering Inspect opens it.
+- **Drawer.** The panel rests closed and slides over the plot from the rail. It has no tabs: the rail picks the page and a header names it, with a close button. The open page's rail button is tinted (`--accent`), never foreground-filled like an active tool. That button, the close button and Escape from the panel all close it. Entering Inspect opens it, and the Inspect tool reopens it. During Inspect the open panel takes its own column instead of sliding over the plot, and the minimap moves to its foot, so neither covers the cube.
 - **Layers page.** `Neighborhoods`, `Landmarks` and `Display` (`Display` is the docked panel's `Layers` section).
 - **Cells page.** A `Color by` select, then what it colors. For categories this is one list, legend and summary together: swatch, name and share, with the cell count on hover, under a count line and a stacked bar of the first seven. With a selection the counts are the selected cells'.
 - **Overview.** The minimap sits on the plot, bottom left. The drawer covers it.

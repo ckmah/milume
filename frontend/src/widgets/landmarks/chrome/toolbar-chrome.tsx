@@ -169,7 +169,8 @@ export function ModeToggle({
       value={value ? [value] : []}
       className="landmarks-mode-toggle gap-1"
       onValueChange={(next) => {
-        const picked = next[0];
+        // Pressing the active tool again reports it too: empty means it was re-clicked.
+        const picked = next[0] ?? value;
         if (picked) onChange(picked);
       }}
     >
