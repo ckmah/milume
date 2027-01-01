@@ -1,7 +1,6 @@
 import {
   BoxIcon,
   CircleIcon,
-  HandIcon,
   LassoIcon,
   LocateIcon,
   MousePointer2Icon,
@@ -9,8 +8,6 @@ import {
   PentagonIcon,
   ShapesIcon,
   SplineIcon,
-  SplinePointerIcon,
-  SquareIcon,
   type LucideProps,
 } from "lucide-react";
 import type { ComponentType, ReactElement } from "react";
@@ -32,15 +29,9 @@ function FilledCircleIcon(props: LucideProps) {
 
 const MODE_ICONS: Record<string, ComponentType<LucideProps>> = {
   select: MousePointer2Icon,
-  node: SplinePointerIcon,
-  move: HandIcon,
   probe: LocateIcon,
   inspect: BoxIcon,
   selection: LassoIcon,
-  lasso: LassoIcon,
-  polygon: PentagonIcon,
-  rectangle: SquareIcon,
-  ellipse: CircleIcon,
   point: FilledCircleIcon,
   line: MoveUpRightIcon,
   spline: SplineIcon,
@@ -169,7 +160,8 @@ export function ModeToggle({
       value={value ? [value] : []}
       className="landmarks-mode-toggle gap-1"
       onValueChange={(next) => {
-        const picked = next[0];
+        // Pressing the active tool again reports it too: empty means it was re-clicked.
+        const picked = next[0] ?? value;
         if (picked) onChange(picked);
       }}
     >

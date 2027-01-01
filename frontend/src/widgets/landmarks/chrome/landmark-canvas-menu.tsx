@@ -90,13 +90,10 @@ export function LandmarkCanvasMenu({
     close();
   };
 
-  const inNodeMode = menu?.mode === "node";
   const nodeEditable = item ? NODE_EDITABLE.includes(String(item.type || "")) : false;
-  const showDeleteNode =
-    Boolean(menu) && inNodeMode && nodeEditable && menu?.hit === "vertex";
+  const showDeleteNode = Boolean(menu) && nodeEditable && menu?.hit === "vertex";
   const showInsertNode =
     Boolean(menu) &&
-    inNodeMode &&
     nodeEditable &&
     menu?.hit === "edge" &&
     menu.afterIndex != null &&
@@ -139,7 +136,7 @@ export function LandmarkCanvasMenu({
                 }
               >
                 <WaypointsIcon className="size-3.5" />
-                Insert node
+                Insert point
               </ContextMenuItem>
             ) : null}
             {showDeleteNode ? (
@@ -152,7 +149,7 @@ export function LandmarkCanvasMenu({
                 }
               >
                 <CircleMinusIcon className="size-3.5" />
-                Delete node
+                Delete point
                 <ContextMenuShortcut>⌫</ContextMenuShortcut>
               </ContextMenuItem>
             ) : null}
@@ -179,16 +176,14 @@ export function LandmarkCanvasMenu({
               <CopyPlusIcon className="size-3.5" />
               Duplicate
             </ContextMenuItem>
-            {!inNodeMode ? (
-              <ContextMenuItem
-                variant="destructive"
-                onClick={() => run(() => lm.deleteLandmark(menu.index))}
-              >
-                <Trash2Icon className="size-3.5" />
-                Delete
-                <ContextMenuShortcut>⌫</ContextMenuShortcut>
-              </ContextMenuItem>
-            ) : null}
+            <ContextMenuItem
+              variant="destructive"
+              onClick={() => run(() => lm.deleteLandmark(menu.index))}
+            >
+              <Trash2Icon className="size-3.5" />
+              Delete
+              {showDeleteNode ? null : <ContextMenuShortcut>⌫</ContextMenuShortcut>}
+            </ContextMenuItem>
           </ContextMenuContent>
         ) : null}
       </ContextMenu>

@@ -11,7 +11,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 import {
   INTERACTION_MODE_IDS,
-  GEOMETRY_MODE_IDS,
   LANDMARK_MODE_IDS,
   interactionFromMode,
 } from "../helpers";
@@ -28,26 +27,15 @@ export function Topbar({
   modes,
   mode,
   onMode,
-  fullscreen,
-  onToggleFullscreen,
-  onZoomIn,
-  onZoomOut,
-  onReset,
 }: {
   modes: string[];
   mode: string;
   onMode: (mode: string) => void;
-  fullscreen: boolean;
-  onToggleFullscreen: () => void;
-  onZoomIn: () => void;
-  onZoomOut: () => void;
-  onReset: () => void;
 }) {
   const interactionModes = INTERACTION_MODE_IDS.filter((id) =>
     modes.includes(id),
   );
   const landmarkModes = modes.filter((m) => LANDMARK_MODE_IDS.includes(m));
-  const geometryModes = GEOMETRY_MODE_IDS.filter((m) => modes.includes(m));
   const interactionValue = interactionFromMode(mode);
 
   return (
@@ -66,17 +54,8 @@ export function Topbar({
             onChange={onMode}
           />
         ) : null}
-        {geometryModes.length || landmarkModes.length ? (
+        {landmarkModes.length ? (
           <ToolbarDivider />
-        ) : null}
-        {geometryModes.length ? (
-          <ModeDropdown
-            modes={geometryModes}
-            mode={mode}
-            onMode={onMode}
-            fallbackLabel="Lasso"
-            menuNoun="shape"
-          />
         ) : null}
         {landmarkModes.length ? (
           <ModeDropdown
@@ -88,10 +67,6 @@ export function Topbar({
             defaultMode="spline"
           />
         ) : null}
-        <ToolbarDivider />
-        <ZoomControls onZoomIn={onZoomIn} onZoomOut={onZoomOut} onReset={onReset} />
-        <ToolbarDivider />
-        <FullscreenButton fullscreen={fullscreen} onToggle={onToggleFullscreen} />
       </div>
     </TooltipProvider>
   );

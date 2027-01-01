@@ -21,7 +21,7 @@ checks the tool used before Inspect.
 - **Landmark ▾** (`chrome/mode-dropdown.tsx`, shared with the lasso dropdown): left click arms the last-used landmark type (point/line/spline/shape), right click or the chevron opens the menu to pick one
 - The dropdown remembers the last-used mode per group across renders (arming Spline, switching to Select, then clicking the dropdown again re-arms Spline)
 - Active lasso (or landmark) dropdown button keeps `bg-foreground`/`text-background` on hover in dark mode — it does not fall back to the ghost variant's darker hover
-- Every toolbar (main, View CTA, Inspect tab L1) shares the stock Toolbar, Button, ToggleGroup, Slider, and Switch from `src/components/ui`. See DESIGN.md "Inspect chrome". The hover-colour spec above proves the shared on state.
+- Every toolbar (main, View CTA, Inspect tab L1) shares the stock Toolbar, Button, ToggleGroup, Slider, and Switch from `src/components/ui`. The hover-colour spec above proves the shared on state.
 - On narrow widths (container under 640px), the main toolbar and View CTA stack so their bounding boxes do not intersect (spec `"at 600px width…"` compares `getBoundingClientRect()` for `[role="toolbar"][aria-label="Drawing tools"]` and `[data-testid="view-cta"]`)
 
 ## How to get to it (user POV)

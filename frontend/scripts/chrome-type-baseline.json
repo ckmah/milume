@@ -1,0 +1,11 @@
+{
+  "src/styles/preflight-scoped.css": 4,
+  "src/widgets/landmarks/chrome/genes-legend.tsx": 4,
+  "src/widgets/landmarks/chrome/minimise-color-chip.tsx": 1,
+  "src/widgets/landmarks/chrome/mode-dropdown.tsx": 1,
+  "src/widgets/landmarks/chrome/raster-section.tsx": 2,
+  "src/widgets/landmarks/chrome/sections.ts": 8,
+  "src/widgets/landmarks/chrome/selection-card.tsx": 3,
+  "src/widgets/landmarks/chrome/selection-toolbar.tsx": 1,
+  "src/widgets/landmarks/landmarks.css": 25
+}

@@ -1,20 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  formatDepthRailDragReadout,
-  formatDepthRailUmWhole,
-} from "./depth-rail-format.ts";
+import { formatRange } from "./depth-rail-format.ts";
 
-test("formatDepthRailUmWhole rounds to integer µm labels", () => {
-  assert.equal(formatDepthRailUmWhole(67.04), "67");
-  assert.equal(formatDepthRailUmWhole(10.2), "10");
-  assert.equal(formatDepthRailUmWhole(51.7), "52");
-});
-
-test("formatDepthRailDragReadout uses whole µm for asymmetric band during drag", () => {
-  const line = formatDepthRailDragReadout(67.04, 51.7, 72.0);
-  assert.equal(line.main, "67 ± 10");
-  assert.equal(line.subLo, "52");
-  assert.equal(line.subHi, "72");
+test("formatRange rounds to whole µm and spells out negative ranges", () => {
+  assert.equal(formatRange(51.7, 72.04), "52–72 µm");
+  assert.equal(formatRange(-5414.2, -4965), "-5414 to -4965 µm");
 });

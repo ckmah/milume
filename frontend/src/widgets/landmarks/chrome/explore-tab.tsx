@@ -23,7 +23,6 @@ import {
 } from "./explore-panel";
 import { GenesCombobox } from "./genes-legend";
 import { InfoPanel } from "./info-panel";
-import { MinimiseColorChip } from "./minimise-color-chip";
 import { RasterSection } from "./raster-section";
 import { EMBEDDED_PANEL, STACK_GAP_SM } from "./sections";
 
@@ -31,16 +30,10 @@ import { EMBEDDED_PANEL, STACK_GAP_SM } from "./sections";
 export function ExploreTab({
   lm,
   engine = null,
-  minimise = false,
-  rightCardExpanded = true,
-  onExpandRightCard,
   showInfo = true,
 }: {
   lm: LandmarksModel;
   engine?: EngineHandle | null;
-  minimise?: boolean;
-  rightCardExpanded?: boolean;
-  onExpandRightCard?: () => void;
   showInfo?: boolean;
 }) {
   const modelSignal = colorSignal(lm);
@@ -67,7 +60,6 @@ export function ExploreTab({
   };
 
   const detail = colorSignalDetail(lm, colorBy);
-  const chipMode = minimise && !rightCardExpanded;
 
   return (
     <div
@@ -77,10 +69,6 @@ export function ExploreTab({
       )}
       data-testid="info-explore-stack"
     >
-      {chipMode ? (
-        <MinimiseColorChip lm={lm} onExpand={() => onExpandRightCard?.()} />
-      ) : null}
-      {chipMode ? null : (
       <div className="landmarks__chrome-stack-body flex min-h-0 flex-1 flex-col">
         <Tabs
           value={colorBy}
@@ -133,7 +121,6 @@ export function ExploreTab({
           </ScrollArea>
         </Tabs>
       </div>
-      )}
     </div>
   );
 }

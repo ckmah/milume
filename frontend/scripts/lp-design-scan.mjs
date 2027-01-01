@@ -48,21 +48,6 @@ async function setModel(page, patch) {
 
 const FRAMES = [
   {
-    tag: "minimise-landmark",
-    file: "minimise-landmark.png",
-    async prep(page) {
-      await setModel(page, { selected_kind: "landmark", selected_index: 0 });
-      await page.getByTestId("toggle-minimise-panels").click();
-    },
-  },
-  {
-    tag: "minimise-chip",
-    file: "minimise-chip.png",
-    async prep(page) {
-      await page.getByTestId("toggle-minimise-panels").click();
-    },
-  },
-  {
     tag: "cat-selection",
     file: "cat-selection.png",
     async prep(page) {

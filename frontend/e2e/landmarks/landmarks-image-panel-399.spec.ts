@@ -3,6 +3,7 @@ import { expect } from "@playwright/test";
 import { test } from "../fixtures";
 import {
   bootLandmarksVolumeHarness,
+  openDepth,
   setModel,
   waitForEngine,
 } from "../helpers";
@@ -419,6 +420,7 @@ test.describe("image panel polish (#399) — colon depth rail", () => {
   });
 
   test("rail readout stays 11px while dragging lower bound", async ({ page }) => {
+    await openDepth(page);
     await expect(page.getByTestId("depth-rail")).toBeVisible();
     const loThumb = page.getByRole("slider", { name: "Lower z bound" });
     const box = await loThumb.boundingBox();

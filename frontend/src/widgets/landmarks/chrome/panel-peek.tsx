@@ -8,7 +8,7 @@ import { Hint, chromeHitClass } from "./toolbar-chrome";
 type DockSide = "left" | "right";
 
 /**
- * Caret outside the dock's inner top corner (option 1). Stays visible in minimise mode.
+ * Caret outside the dock's inner top corner (option 1).
  */
 export function PanelCollapseButton({
   side,

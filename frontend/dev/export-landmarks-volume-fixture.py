@@ -36,10 +36,37 @@ FIXTURE_KEYS = list(FIXTURE_SYNC_KEYS)
 VOLUME_KEYS = ["volume", "volume_cell_rows", "volume_cut", "inspect_size_um"]
 
 
+def _repair_with_linework_fallback() -> None:
+    """GEOS 3.13's ``make_valid(method="structure")`` raises a TopologyException on some
+    scaled Pyxa polygons in ``small`` instead of repairing them. Retry those one by one
+    with the ``linework`` method; polygons the reader can repair are unchanged."""
+    import numpy as np
+    import shapely
+    from spatialdata_io.readers import pyxa as pyxa_reader
+
+    structure = pyxa_reader._make_polygonal_valid
+
+    def repair(geometries: np.ndarray) -> np.ndarray:
+        try:
+            return structure(geometries)
+        except shapely.errors.GEOSException:
+            out = geometries.copy()
+            for i in np.flatnonzero(~shapely.is_valid(out)):
+                try:
+                    out[i : i + 1] = structure(out[i : i + 1])
+                except shapely.errors.GEOSException:
+                    out[i] = pyxa_reader._polygonal_part(shapely.make_valid(out[i], method="linework"))
+            return out
+
+    pyxa_reader._make_polygonal_valid = repair
+
+
 def _write_store_pyxa(store: Path, hf_profile: str):
     import spatialdata as sd
     from huggingface_hub import snapshot_download
     from spatialdata_io.experimental import pyxa
+
+    _repair_with_linework_fallback()
 
     if store.exists():
         shutil.rmtree(store)

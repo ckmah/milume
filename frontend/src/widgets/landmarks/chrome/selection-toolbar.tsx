@@ -304,7 +304,6 @@ export function SelectionToolbar({
   const usesNodes = !!selectedLm && NODE_EDITABLE.includes(lmType);
   const isPoint = lmType === "point";
   const isLineLike = lmType === "line" || lmType === "spline";
-  const isNodeMode = lm.mode === "node";
   const showLandmarkBar = isLandmark && !!selectedLm;
   const showHoodBar = isHood && !!hood;
 
@@ -314,13 +313,7 @@ export function SelectionToolbar({
 
   useEffect(() => {
     setLmL2(null);
-  }, [kind, index, isNodeMode]);
-
-  // Node mode keeps ghost-insert armed; no dedicated Add/Delete L1 bar.
-  useEffect(() => {
-    if (!isNodeMode) return;
-    engine?.setNodeInsertArmed?.(true);
-  }, [isNodeMode, engine, index]);
+  }, [kind, index]);
 
   if (!showLandmarkBar && !showHoodBar) return null;
 

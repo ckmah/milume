@@ -1,10 +1,9 @@
 /**
- * Depth-band falloff for scatter and overlays (#122).
- * Clarence has not finalised hard vs soft fade; tune here only.
+ * Depth band for scatter and overlays (#122): points outside it are hidden.
  */
 
-/** Absolute alpha multiplier for points outside the focus band (0–1). */
-export const Z_BAND_ALPHA_FLOOR = 0.12;
+/** Absolute alpha multiplier for points outside the focus band (0–1): 0 hides them. */
+export const Z_BAND_ALPHA_FLOOR = 0;
 
 /**
  * @param {number} alphaByte 0–255

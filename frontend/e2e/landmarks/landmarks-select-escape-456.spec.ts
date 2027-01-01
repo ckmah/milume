@@ -11,7 +11,7 @@ test.describe("Select mode Escape", () => {
   });
 
   test("closes an open menu and leaves the canvas selection", async ({ page }) => {
-    await page.getByRole("button", { name: /Right-click for shape menu/ }).click({ button: "right" });
+    await page.getByRole("button", { name: /Right-click for landmark menu/ }).click({ button: "right" });
     await expect(page.getByRole("menu")).toBeVisible();
 
     await page.keyboard.press("Escape");

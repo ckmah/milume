@@ -39,10 +39,40 @@ export type EngineHandle = {
     afterIndex: number,
     xy: [number, number] | number[],
   ): boolean;
-  setNodeInsertArmed(armed: boolean): void;
-  getNodeInsertArmed(): boolean;
   getActiveVertexIndex(): number;
   getLayerIds(): string[];
+  /** Probe: the unified view's bricks last frame (null without the unified view). */
+  getBrickStats(): { level: number | null; wanted: number; ready: number; drawn: number; loading: number } | null;
+  /** Probe: the map point (µm, depth 0) under a canvas pixel. */
+  mapPointAt(px: number, py: number): [number, number] | null;
+  /** Probe: the canvas pixel of a map point. */
+  pixelOf(x: number, y: number): [number, number] | null;
+  /** Probe: live GPU resources by kind. */
+  gpuResourceCounts(): Record<string, number>;
+  /** Probe: render cost per frame over `frames` synchronous redraws (each waited out with gl.finish). */
+  frameStats(opts?: { frames?: number }): {
+    frames: number;
+    p50: number;
+    p95: number;
+    max: number;
+    layers: number;
+    bricks: number;
+    canvas: [number, number];
+  } | null;
+  /** "2d" or "3d" in the unified view; null when there is no volume to tilt into. */
+  getViewTilt(): "2d" | "3d" | null;
+  /** Zoom to where the unified view is flat or tilted: the tilt follows zoom. */
+  setViewTilt(want: "2d" | "3d"): void;
+  /** Turn and pitch the tilted view (degrees); `{}` goes back to the zoom's own angle. */
+  setViewAngle(angle?: { orbit?: number; pitch?: number }): void;
+  /** Cut cell shapes whole, by their centre, instead of slicing them at the ranges. */
+  setCentroidCut(on: boolean): void;
+  /** The volume's x/y extent in µm; null before it opens. */
+  getVolumeExtent(): { x: [number, number]; y: [number, number] } | null;
+  /** Loading or failed, for the view's status line; null otherwise. */
+  getVolumeStatus(): { state: "loading" } | { state: "error"; message: string } | null;
+  /** The plot's size in CSS px. */
+  getPlotSurfaceSize(): { plotW: number; plotH: number };
   getViewState(): {
     target?: number[];
     zoom?: number;
@@ -211,4 +241,8 @@ export function mountEngine(opts: {
   /** Harness only: the Inspect window's side (µm), default 300. */
   inspectWindowUm?: number;
   volumeComm?: import("@/widgets/volume-cube/volume-comm").VolumeCommClient | null;
+  /** The widget's decoded-chunk cache, shared with the Inspect cube. */
+  chunkCache?: import("@/widgets/volume-cube/chunk-cache").ChunkCache | null;
+  /** Harness only for now: the map tilts into the volume as it zooms in. False: the flat orthographic map. */
+  unifiedView?: boolean;
 }): EngineHandle;

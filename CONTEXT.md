@@ -26,6 +26,8 @@ chrome state is client-local; hydrate payloads (points, genes, categories,
 embeddings) cross the wire at construct. Raster bin features and probe scores
 are built entirely in the browser.
 
+> **Planned removal:** the separate Inspect view will be replaced by one view in which the map tilts into the volume. This describes what ships until then.
+
 `LandmarksWidget(sdata)` also reads a SpatialData on disk: the table's labels
 element, a 3D image on the same grid, and their µm frame. **Inspect** opens a
 **cube** of the inspect window inside the widget; its rendering controls are
@@ -78,8 +80,8 @@ _Avoid_: developer, maintainer
 
 **Landmark**:
 A user-placed geometric annotation on tissue coordinates (point, line, spline,
-or shape), with an optional buffer. Lasso, polygon, rectangle, ellipse and the
-inspect square are shape landmarks. The widget writes them into the SpatialData
+or shape), with an optional buffer. A drawn region and the inspect square are
+shape landmarks. The widget writes them into the SpatialData
 it was given. See `docs/landmarks-spatialdata-contract.md`.
 _Avoid_: a second annotation type for drawn regions; storing membership as index lists
 

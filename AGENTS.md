@@ -10,7 +10,7 @@ the checks for your diff from [`.github/e2e-tiers.json`](.github/e2e-tiers.json)
 | UI PRs into main link the issue they close (`Closes #N` / `Fixes #N` in the body, including drafts); PRs into a `feat/*` base say `Part of #N` | `npm run check:pr-policy` / [`pr-policy.yml`](.github/workflows/pr-policy.yml) |
 | Ready UI PRs (UI paths or the `ui-evidence` label) have a `## Visual acceptance` section: one entry per linked-issue item, in order, each with an image/video or `N/A: <reason>`; one agent pass on ready-for-review checks the shots | `npm run check:pr-policy` / [`pr-policy.yml`](.github/workflows/pr-policy.yml) `ui-pr-policy`; [`verify-visual-acceptance`](.cursor/skills/verify-visual-acceptance/SKILL.md) |
 | Playwright runs on UI changes; artifact pointers posted on PRs | [`frontend-e2e.yml`](.github/workflows/frontend-e2e.yml) `post-ui-evidence-comment` |
-| Widget chrome uses shadcn primitives, scoped CSS, and the Motion section of [`frontend/DESIGN.md`](frontend/DESIGN.md) (`Rise`, `GroupBody`, `GroupChevron` in `src/components/ui`). Dock rows share the panel grid in [`frontend/DESIGN.md`](frontend/DESIGN.md) (`Panel grid`); Tailwind padding classes in `chrome/` may not grow | `npm run check:chrome` |
+| Widget chrome uses shadcn primitives and CSS motion as described in [`frontend/DESIGN.md`](frontend/DESIGN.md). Raw form elements and Tailwind padding classes in `chrome/` may not grow | `npm run check:chrome` |
 | Simulated-molab specs always run in `e2e-landmarks (default)` for gesture/DOM paths; marimo e2e has no UI gestures | `npm run check:e2e-scope` + [`frontend/e2e/e2e-scope.json`](frontend/e2e/e2e-scope.json) / [`pr-policy.yml`](.github/workflows/pr-policy.yml) `e2e-scope` |
 | Public API changes (`milume.__all__`, `_PUBLIC_TRAITS`, their signatures) update `.github/public-api.json` and stop for Clarence when the change deviates from [`docs/public-api-pattern.md`](docs/public-api-pattern.md) | `npm run check:public-api` / [`pr-policy.yml`](.github/workflows/pr-policy.yml) `public-api` (labels `public-api` + `needs-approval`) |
 | Ready PRs are unstacked (base `main` or `feat/*`, no commits from another open PR) and not duplicates (another open PR closes the same issue and touches the same files); a shared file or `Part of #N` alone gets a warning comment | `npm run check:pr-stack` / `npm run check:pr-overlap -- --branch <name>` ([`pr-policy.yml`](.github/workflows/pr-policy.yml) `pr-hygiene`) |
@@ -45,7 +45,7 @@ Wall-clock on cloud agents is often idle time waiting for the next follow-up, no
 - Never poll for an hour on local export logs; prefetch once, then `--if-present` export.
 
 - Domain language: [`CONTEXT.md`](CONTEXT.md). Architecture decisions: [`docs/adr/`](docs/adr/). Roadmap: [`ROADMAP.md`](ROADMAP.md).
-- Product and design authority: [`frontend/PRODUCT.md`](frontend/PRODUCT.md), [`frontend/DESIGN.md`](frontend/DESIGN.md).
+- Product scope: [`frontend/PRODUCT.md`](frontend/PRODUCT.md). Visual design, layout, motion and sizes: [`frontend/DESIGN.md`](frontend/DESIGN.md). State each rule in one file and link to it from the others.
 - Widget UI dev loop and gotchas: [`docs/widget-ui-dev.md`](docs/widget-ui-dev.md). Packaging: [`docs/widget-packaging.md`](docs/widget-packaging.md). E2E tiers: [`frontend/e2e/README.md`](frontend/e2e/README.md). Docs recipes: [`docs/writing-a-recipe.md`](docs/writing-a-recipe.md).
 
 ## Skills
@@ -53,8 +53,8 @@ Wall-clock on cloud agents is often idle time waiting for the next follow-up, no
 One copy lives in [`.cursor/skills/`](.cursor/skills/). [`.agents/skills`](.agents/skills) is a symlink to that directory.
 
 - Landmarks changes: [`.cursor/skills/verify-landmarks/`](.cursor/skills/verify-landmarks/); update its feature map when adding coverage.
-- Widget chrome that is shipped: [`shadcn-anywidget`](.cursor/skills/shadcn-anywidget/SKILL.md), then [`shadcn`](.cursor/skills/shadcn/SKILL.md). Motion follows the Motion section of [`frontend/DESIGN.md`](frontend/DESIGN.md) and the wrappers `Rise`, `GroupBody`, and `GroupChevron` in `src/components/ui`.
-- Widget chrome rebuild: [`base-ui`](.cursor/skills/base-ui/SKILL.md). Visual direction is pending a redesign issue.
+- Widget chrome that is shipped: [`shadcn-anywidget`](.cursor/skills/shadcn-anywidget/SKILL.md), then [`shadcn`](.cursor/skills/shadcn/SKILL.md). Design, layout and motion come from [`frontend/DESIGN.md`](frontend/DESIGN.md).
+- Base UI composition and portals: [`base-ui`](.cursor/skills/base-ui/SKILL.md).
 - Workflow: develop milume with [`/poteto-mode`](.cursor/skills/poteto-mode/SKILL.md) and fan out parallel work with [`/swarm`](.cursor/skills/swarm/SKILL.md). The [pstack](https://github.com/cursor/plugins/tree/main/pstack) skills (`poteto-mode`, its `playbooks/` and `references/`, `swarm`, `principle-*`, and the rest) are vendored in `.cursor/skills/` through [`skills-lock.json`](skills-lock.json) (MIT, [`.cursor/skills/pstack-LICENSE`](.cursor/skills/pstack-LICENSE), SHA in [`.cursor/skills/PSTACK_VERSION`](.cursor/skills/PSTACK_VERSION)). Model routing reads [`.cursor/rules/pstack-models.mdc`](.cursor/rules/pstack-models.mdc). `poteto-mode`, `arena`, and `swarm` point at that file. Reapply those lines after an upstream refresh. Refresh with `npx skills add https://github.com/cursor/plugins/tree/main/pstack --skill '*' -a cursor --copy -y`.
 
 ## Merging your own PR

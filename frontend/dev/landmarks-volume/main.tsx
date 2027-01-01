@@ -20,6 +20,8 @@ function optionsFrom(search: string) {
     cubeBudgets: preview && dock ? { preview, dock } : undefined,
     inspectWindowUm: Number(params.get("window")) || undefined,
     meshOpacity: Number.isFinite(meshOpacity) && meshOpacity > 0 ? meshOpacity : undefined,
+    // On by default here; `view=ortho` (or VITE_MILUME_VIEW=ortho for a whole e2e run) is the flat map.
+    unifiedView: (params.get("view") ?? import.meta.env.VITE_MILUME_VIEW) !== "ortho",
   };
 }
 
@@ -83,6 +85,7 @@ function LandmarksVolumeHarness() {
             cubeBudgets={options.cubeBudgets}
             inspectWindowUm={options.inspectWindowUm}
             labelAlpha={options.meshOpacity}
+            unifiedView={options.unifiedView}
           />
         ) : (
           <p className="p-4 text-sm text-muted-foreground">Loading fixture…</p>

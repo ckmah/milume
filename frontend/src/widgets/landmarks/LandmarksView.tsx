@@ -1,7 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Separator } from "@/components/ui/separator";
 import "./chrome/motion/skip-motion";
 
 import { useNotebookTheme } from "@/hooks/use-notebook-theme";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 import type { CellColoring } from "@/widgets/volume-cube/cell-lut-extension";
@@ -17,7 +19,9 @@ import {
   LayersPanel,
   MinimapPanel,
   SelectionToolbar,
+  FullscreenButton,
   Topbar,
+  ZoomControls,
   toInspectLoad,
   LandmarkCanvasMenu,
   ViewCta,
@@ -28,6 +32,11 @@ import {
   InspectNoVolume,
   PlotLoadIndicator,
   DepthRail,
+  ViewControls,
+  ToolBar,
+  CellsPage,
+  ObjectSummary,
+  toolHasOptions,
 } from "./chrome";
 import { InfoPanel } from "./chrome/info-panel";
 import { LandmarkShell, type ShellTab } from "./chrome/shell";
@@ -36,7 +45,6 @@ import { WidgetPortalContext } from "./chrome/widget-portal-context";
 import { cubeCellColoring } from "./cube-highlight";
 import { INSPECT_WINDOW_UM, mountEngine, type EngineHandle } from "./engine";
 import {
-  GEOMETRY_MODE_IDS,
   INTERACTION_MODE_IDS,
   LANDMARK_MODE_IDS,
   type AnyModel,
@@ -62,7 +70,6 @@ const InspectMinimapPanel = lazy(() =>
 
 const ALL_MODES = [
   ...INTERACTION_MODE_IDS,
-  ...GEOMETRY_MODE_IDS,
   ...LANDMARK_MODE_IDS,
 ];
 
@@ -74,6 +81,7 @@ export function LandmarksView({
   inspectWindowUm,
   labelAlpha,
   meshLook,
+  unifiedView,
 }: {
   hostEl: HTMLElement;
   model: AnyModel;
@@ -87,6 +95,8 @@ export function LandmarksView({
   labelAlpha?: number;
   /** Harness only: the rest of the live mesh look. */
   meshLook?: Partial<MeshLook>;
+  /** Harness only for now: the map tilts into the volume as it zooms in (one view, no Inspect switch). */
+  unifiedView?: boolean;
 }) {
   const dark = useNotebookTheme(hostEl.parentElement);
   const facade = useMemo(() => wrapLandmarksModel(model), [model]);
@@ -106,11 +116,10 @@ export function LandmarksView({
   const [narrow, setNarrow] = useState(false);
   const [grouping, setGrouping] = useState(false);
   const [pseudospaceOrder, setPseudospaceOrder] = useState<string[]>([]);
-  const [panelOpen, setPanelOpen] = useState(true);
+  // The unified view gives the plot the width: its panel rests closed, as a drawer.
+  const [panelOpen, setPanelOpen] = useState(!unifiedView);
   const [shellTab, setShellTab] = useState<ShellTab>("layers");
   const tabBeforeInspect = useRef<ShellTab>("layers");
-  const [minimise, setMinimise] = useState(false);
-  const [rightCardExpanded, setRightCardExpanded] = useState(false);
   const savedHeightRef = useRef<number | null>(null);
   const wasFullscreenRef = useRef(false);
 
@@ -244,14 +253,13 @@ export function LandmarksView({
         if (current !== "inspect") tabBeforeInspect.current = current;
         return "inspect";
       });
+      // The Inspect tools live in the panel, so a closed drawer opens for them.
+      if (unifiedView) setPanelOpen(true);
       return;
     }
     setShellTab(tabBeforeInspect.current);
-  }, [inspecting]);
-
-  useEffect(() => {
-    if (minimise) setRightCardExpanded(false);
-  }, [minimise]);
+    if (unifiedView) setPanelOpen(false);
+  }, [inspecting, unifiedView]);
 
   const toolPillRef = useRef<HTMLDivElement>(null);
   const wasInspectingRef = useRef(inspecting);
@@ -329,11 +337,6 @@ export function LandmarksView({
         Boolean(target?.closest?.("[contenteditable]"));
       if (editable) return;
 
-      if ((e.key === "\\" || e.code === "Backslash") && e.shiftKey) {
-        e.preventDefault();
-        setMinimise((m) => !m);
-        return;
-      }
 
       if (e.key !== "[" && e.key !== "]") return;
       e.preventDefault();
@@ -341,7 +344,7 @@ export function LandmarksView({
     };
     el.addEventListener("keydown", onKeyDown);
     return () => el.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [unifiedView]);
 
   useEffect(() => {
     if (isFullscreen && !wasFullscreenRef.current) {
@@ -365,7 +368,7 @@ export function LandmarksView({
   useEffect(() => {
     const host = plotHostRef.current;
     if (!host) return;
-    const engine = mountEngine({ model: facade, host, inspectWindowUm, volumeComm });
+    const engine = mountEngine({ model: facade, host, inspectWindowUm, volumeComm, chunkCache, unifiedView });
     engineRef.current = engine;
     setEngine(engine);
     return () => {
@@ -374,7 +377,7 @@ export function LandmarksView({
       setEngine(null);
     };
     // Remount when Vite HMR replaces mountEngine (landmarks.js changes).
-  }, [facade, mountEngine, inspectWindowUm, volumeComm]);
+  }, [facade, mountEngine, inspectWindowUm, volumeComm, chunkCache, unifiedView]);
 
   const onResizePointerDown = useCallback(
     (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -420,7 +423,6 @@ export function LandmarksView({
         // Docks and peek tabs float over the open cube (landmarks.css).
         cubeOpen && "landmarks--cube-open",
         inspectCube.closing && "landmarks--cube-exiting",
-        minimise && "landmarks--minimise",
         !pointsHaveZ && "landmarks--no-z",
         lm._image_visible !== false &&
           Boolean(lm.volume?.image_url) &&
@@ -434,7 +436,19 @@ export function LandmarksView({
         style={isFullscreen ? undefined : { height: shellHeight }}
       >
         <LandmarkShell
+          drawer={unifiedView}
+          topBar={
+            toolHasOptions(lm) ? (
+              <ToolBar lm={lm} />
+            ) : (
+              <>
+                <ObjectSummary lm={lm} />
+                <SelectionToolbar lm={lm} engine={engine} />
+              </>
+            )
+          }
           open={panelOpen}
+          pinned={inspecting}
           onOpenChange={setPanelOpen}
           tab={shellTab}
           onTabChange={(next) => {
@@ -443,7 +457,6 @@ export function LandmarksView({
             }
             setShellTab(next);
           }}
-          minimiseChip={minimise && !rightCardExpanded}
           rail={
             <>
               <div
@@ -455,40 +468,38 @@ export function LandmarksView({
                   <Topbar
                     modes={ALL_MODES}
                     mode={lm.mode}
-                    onMode={(mode) => lm.setMode(mode)}
-                    fullscreen={isFullscreen}
-                    onToggleFullscreen={() => {
-                      toggle();
+                    onMode={(mode) => {
+                      if (mode !== lm.mode) return lm.setMode(mode);
+                      // The drawer has no tabs: the Inspect tool is the way back to its page.
+                      if (unifiedView && mode === "inspect") {
+                        setShellTab("inspect");
+                        setPanelOpen(true);
+                      }
                     }}
-                    onZoomIn={() => engineRef.current?.zoomBy(1)}
-                    onZoomOut={() => engineRef.current?.zoomBy(-1)}
-                    onReset={() => engineRef.current?.resetZoom()}
                   />
                 </div>
               </div>
-              <SelectionToolbar lm={lm} engine={engine} />
+              {unifiedView ? null : <SelectionToolbar lm={lm} engine={engine} />}
               <div
                 className="landmarks__chrome-view"
                 onMouseDown={(e) => e.stopPropagation()}
                 onWheel={(e) => e.stopPropagation()}
               >
-                <ViewCta
-                  lm={lm}
-                  minimise={minimise}
-                  onToggleMinimise={() => setMinimise((m) => !m)}
-                />
+                {unifiedView ? <Separator className="landmarks-shell__rule" /> : null}
+                <ViewCta lm={lm} />
               </div>
             </>
           }
           layers={
             <LayersPanel
+              displayLabel={unifiedView ? "Display" : undefined}
+              stacked={unifiedView}
               lm={lm}
               engine={engine}
               snapshots={snapshots}
               snapshotVersion={snapshotVersion}
               stackZ={inspectCube.stackZ}
               onFocusEntry={inspectCube.focusEntry}
-              minimise={minimise}
               grouping={grouping}
               onGroupingChange={setGrouping}
               pseudospaceOrder={pseudospaceOrder}
@@ -496,12 +507,10 @@ export function LandmarksView({
             />
           }
           explore={
+            unifiedView ? <CellsPage lm={lm} engine={engine} /> :
             <ExploreTab
               lm={lm}
               engine={engine}
-              minimise={minimise}
-              rightCardExpanded={rightCardExpanded}
-              onExpandRightCard={() => setRightCardExpanded(true)}
               showInfo={false}
             />
           }
@@ -569,15 +578,39 @@ export function LandmarksView({
             </>
           }
           plotEdge={
-            pointsHaveZ ? (
-              <div
-                className="landmarks__chrome-depth-rail"
-                onMouseDown={(e) => e.stopPropagation()}
-                onWheel={(e) => e.stopPropagation()}
-              >
-                <DepthRail lm={lm} />
-              </div>
-            ) : null
+            <div
+              className="landmarks__chrome-map-controls"
+              data-testid="map-controls"
+              onMouseDown={(e) => e.stopPropagation()}
+              onWheel={(e) => e.stopPropagation()}
+            >
+              {unifiedView ? (
+                <ViewControls lm={lm} engine={engine} fullscreen={isFullscreen} onToggleFullscreen={toggle} />
+              ) : (
+                <>
+                  <TooltipProvider delay={80}>
+                    <div
+                      className="landmarks__map-card landmarks__map-card--buttons"
+                      role="toolbar"
+                      aria-orientation="vertical"
+                      aria-label="View controls"
+                    >
+                      <ZoomControls
+                        onZoomIn={() => engineRef.current?.zoomBy(1)}
+                        onZoomOut={() => engineRef.current?.zoomBy(-1)}
+                        onReset={() => engineRef.current?.resetZoom()}
+                      />
+                      <FullscreenButton fullscreen={isFullscreen} onToggle={toggle} />
+                    </div>
+                  </TooltipProvider>
+                  {pointsHaveZ ? (
+                    <div className="landmarks__map-card landmarks__chrome-depth-rail">
+                      <DepthRail lm={lm} />
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </div>
           }
           plot={
             <>

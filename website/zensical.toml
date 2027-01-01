@@ -38,7 +38,6 @@ nav = [
     { "Widget UI" = [
       "reference/ui/index.md",
       { Navigate = "reference/ui/navigate.md" },
-      { "Select regions" = "reference/ui/select-regions.md" },
       { Landmarks = "reference/ui/landmarks.md" },
       { "Color & layers" = "reference/ui/color-layers.md" },
       { "Inspect in 3D" = "reference/ui/inspect-3d.md" },

@@ -5,6 +5,7 @@ import { test } from "../fixtures";
 import {
   bootLandmarksVolumeHarness,
   getModel,
+  openDepth,
   setModel,
   shot,
   stabilizeUi,
@@ -20,11 +21,14 @@ const ILEUM_FIXTURE = "/e2e-galt-lasso-fixture.json";
 async function openLayersSection(page: import("@playwright/test").Page) {
   const left = page.locator(".landmarks__chrome-dock--left");
   if ((await left.getAttribute("data-collapsed")) === "true") {
-    await page.getByRole("button", { name: "Show left panel" }).click();
+    // The unified view's drawer opens from a page button; the docked panel from its toggle.
+    const drawer = page.getByTestId("drawer-layers");
+    if (await drawer.count()) await drawer.click();
+    else await page.getByRole("button", { name: "Show left panel" }).click();
   }
   const layers = page.getByTestId("panel-section-layers");
-  if (await layers.getByRole("button", { name: "Expand Layers" }).count()) {
-    await layers.getByRole("button", { name: "Expand Layers" }).click();
+  if (await layers.getByRole("button", { name: /^Expand (Layers|Display)$/ }).count()) {
+    await layers.getByRole("button", { name: /^Expand (Layers|Display)$/ }).click();
   }
 }
 
@@ -43,6 +47,7 @@ test.describe("depth backdrop (#122) — landmarks-volume harness", () => {
 
   test.beforeEach(async ({ page }) => {
     await bootLandmarksVolumeHarness(page);
+    await openDepth(page);
   });
 
   test("depth rail visible; dragging lower bound updates z_band_lo_um", async ({ page }) => {
@@ -62,7 +67,8 @@ test.describe("depth backdrop (#122) — landmarks-volume harness", () => {
 
     await page.mouse.move(cx, cy);
     await page.mouse.down();
-    await page.mouse.move(cx, cy + 24, { steps: 6 });
+    // Down-left lowers the bound on the vertical rail and the unified view's horizontal one.
+    await page.mouse.move(cx - 24, cy + 24, { steps: 6 });
     await page.mouse.up();
 
     await expect.poll(async () => (await getModel(page, "z_band_lo_um")) as number).not.toBe(loBefore);
@@ -252,6 +258,7 @@ test.describe("depth backdrop (#122) — colon 3D volume", () => {
 
   test.beforeEach(async ({ page }) => {
     await bootLandmarksVolumeHarness(page, "");
+    await openDepth(page);
   });
 
   test("Escape during lower bound drag reverts z_band_lo_um", async ({ page }) => {
@@ -293,10 +300,7 @@ test.describe("depth backdrop (#122) — colon 3D volume", () => {
     expect(await readout.evaluate((el) => getComputedStyle(el).fontSize)).toBe("11px");
 
     const main = readout.locator(".landmarks-depth-rail__readout-main");
-    await expect.poll(async () => main.textContent()).toMatch(/^\d+ ± \d+$/);
-
-    const subText = await readout.locator(".landmarks-depth-rail__readout-sub").textContent();
-    expect(subText).toMatch(/^\d+–\d+ µm$/);
+    await expect.poll(async () => main.textContent()).toMatch(/^\d+–\d+ µm$/);
 
     const overflow = await readout.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
     expect(overflow).toBe(true);
@@ -304,18 +308,14 @@ test.describe("depth backdrop (#122) — colon 3D volume", () => {
     await page.mouse.up();
   });
 
-  test("symmetric band readout uses whole numbers on one line", async ({ page }) => {
+  test("band readout is the range in whole µm on one line", async ({ page }) => {
     await expect(page.getByTestId("depth-rail")).toBeVisible();
     const focus = Math.round((await getModel(page, "z_focus_um")) as number);
     const lo = focus - 5;
     const hi = focus + 5;
     await setModel(page, { z_focus_um: focus, z_band_lo_um: lo, z_band_hi_um: hi });
     const rail = page.getByTestId("depth-rail");
-    const half = 5;
-    await expect.poll(async () => rail.locator(".landmarks-depth-rail__readout-main").textContent()).toBe(
-      `${focus} ± ${half}`,
-    );
-    await expect(rail.locator(".landmarks-depth-rail__readout-sub")).toHaveText(`${lo}–${hi} µm`);
+    await expect(rail.locator(".landmarks-depth-rail__readout-main")).toHaveText(`${lo}–${hi} µm`);
     const readout = rail.locator(".landmarks-depth-rail__readout");
     const railBox = await rail.boundingBox();
     const readoutBox = await readout.boundingBox();

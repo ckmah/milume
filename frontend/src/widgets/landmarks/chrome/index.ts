@@ -1,4 +1,4 @@
-export { Topbar } from "./topbar";
+export { FullscreenButton, Topbar, ZoomControls } from "./topbar";
 export { LayersPanel } from "./layers-panel";
 export { ExplorePanel } from "./explore-panel";
 export { ExploreTab } from "./explore-tab";
@@ -15,4 +15,8 @@ export type { InspectLoad } from "./inspect-tab";
 export { PanelCollapseButton, PanelPeekTab } from "./panel-peek";
 export { PlotLoadIndicator } from "./plot-load-indicator";
 export { DepthRail } from "./depth-rail";
+export { ViewControls } from "./view-controls";
 export { ChromeLoadIndicator } from "./load-indicator";
+export { ToolBar, toolHasOptions } from "./tool-bar";
+export { CellsPage } from "./cells-page";
+export { ObjectSummary } from "./object-summary";

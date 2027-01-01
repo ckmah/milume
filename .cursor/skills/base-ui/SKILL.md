@@ -10,11 +10,11 @@ description: >-
 
 # Base UI widget chrome
 
-Widget chrome uses `@base-ui/react`, shadcn components generated for Base UI, Tailwind 4, and Motion. Visual direction is pending a redesign issue. This skill does not migrate components.
+Widget chrome uses `@base-ui/react`, shadcn components generated for Base UI, and Tailwind 4. Design, layout and motion rules are in [`frontend/DESIGN.md`](../../../frontend/DESIGN.md).
 
 Read the matching page from [https://base-ui.com/llms.txt](https://base-ui.com/llms.txt) before you invent a prop. Handbook pages worth fetching first are quick start, composition, styling, animation, and accessibility. The package name is `@base-ui/react`. The old name `@base-ui-components/react` is retired.
 
-`frontend/package.json` already depends on `@base-ui/react` (`^1.7.0`), `motion` (`^14`), and `tailwindcss` (`^4`). Install from `frontend/` with `npm i @base-ui/react` only when the dependency is missing. Import a part from `@base-ui/react/<name>`, for example `@base-ui/react/popover`.
+`frontend/package.json` already depends on `@base-ui/react` (`^1.7.0`) and `tailwindcss` (`^4`). Install from `frontend/` with `npm i @base-ui/react` only when the dependency is missing. Import a part from `@base-ui/react/<name>`, for example `@base-ui/react/popover`.
 
 ## Generate from the catalog
 
@@ -32,11 +32,9 @@ Add a component only when `info` reports `"base": "base"`.
 npx shadcn@latest add <name>
 ```
 
-Measured on 2026-11-17 from `frontend/`. `components.json` has `"style": "new-york"`. `npx shadcn@latest info --json` reports `"base": "radix"`. The built-in registry URL is `https://ui.shadcn.com/r/styles/{style}/{name}.json`, so `style` picks the library. Doc links in that `info` output use `/docs/components/radix/[component].md`. There is no separate Base UI registry.
+`components.json` has `"style": "base-mira"`, so `add` writes Base UI files. Leave that value unchanged.
 
-`https://ui.shadcn.com/schema.json` allows these `style` values for Base UI: `base-vega`, `base-nova`, `base-maia`, `base-lyra`, `base-mira`, `base-luma`, `base-sera`, `base-rhea`. `base-nova` is the CLI's default preset name (`shadcn init --defaults` documents `--preset=base-nova`). The redesign issue names which `base-*` value this repo uses. Until `style` is one of those values, `shadcn add` writes Radix files into a tree that is still on `new-york`. Leave `components.json` unchanged in a docs or one-component PR.
-
-Composition differences between the two shadcn outputs are in `.agents/skills/shadcn/rules/base-vs-radix.md`. That skill is vendored from `shadcn/ui` through `skills-lock.json`. Do not edit it in place.
+The `shadcn` skill under `.cursor/skills/shadcn/` is vendored through `skills-lock.json`. Do not edit it in place.
 
 A custom component is allowed only when the catalog has no part that fits. Name the gap and the reason in the PR. The map below records the gaps known today.
 
@@ -139,41 +137,7 @@ Panel height is a variable on the panel, transitioned to `0` while the starting 
 
 Positioned popups also expose `--transform-origin`, `--popup-width`, `--popup-height`, `--available-width`, `--available-height`, `--anchor-width`, and `--anchor-height`.
 
-Use Motion (`motion/react`) when you want a spring. Base UI keeps the popup mounted through the close until it sees the animation end. CSS animations are detected. Motion animations are detected when they animate `opacity`. Include `opacity` in the Motion values.
-
-Popup removed from the DOM when closed (Popover, Dialog, Tooltip, Menu):
-
-- Control `open` on the root.
-- Wrap the portal in `AnimatePresence` and render it only while `open` is true.
-- Set `keepMounted` on `Portal`.
-- Pass the motion element through `render`.
-
-```tsx
-<Popover.Root open={open} onOpenChange={setOpen}>
-  <Popover.Trigger>Open</Popover.Trigger>
-  <AnimatePresence>
-    {open && (
-      <Popover.Portal keepMounted container={portalEl}>
-        <Popover.Positioner>
-          <Popover.Popup
-            render={
-              <motion.div
-                initial={{ opacity: 0, scale: 0.98 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.98 }}
-              />
-            }
-          />
-        </Popover.Positioner>
-      </Popover.Portal>
-    )}
-  </AnimatePresence>
-</Popover.Root>
-```
-
-Parts that stay mounted (`keepMounted` on the part itself) use `render={<motion.div />}` and animate from the `open` boolean. Skip `AnimatePresence` in that case. Select stays in the DOM after the first open. Follow the Select section of the animation handbook for that mix.
-
-Honor `prefers-reduced-motion`. For CSS, the media query above drops the transition. For Motion, call `useReducedMotion()` and render the open styles with no spring when it returns true.
+`motion/react` is not a dependency of this repo. Use CSS.
 
 ## Accessibility
 
@@ -189,8 +153,7 @@ Lookup from `frontend/src/components/ui/*` to the Base UI part. shadcn file name
 | `button.tsx` | `Button` | |
 | `card.tsx` | none. shadcn `card` is markup | |
 | `collapsible.tsx` | `Collapsible` | |
-| `color-selector.tsx` | none | Color ramp. No catalog part. |
-| `combobox.tsx` | `Combobox` | Already imports `@base-ui/react`. Regenerate it from the catalog in its family PR. |
+| `combobox.tsx` | `Combobox` | |
 | `dropdown-menu.tsx` | `Menu` | |
 | `field.tsx` | `Field`, `Fieldset`, `Form` | |
 | `hover-card.tsx` | `Preview Card` | |
@@ -200,18 +163,12 @@ Lookup from `frontend/src/components/ui/*` to the Base UI part. shadcn file name
 | `label.tsx` | `Field` label | The Base UI component list has no standalone Label. shadcn still ships `label`. |
 | `radio-group.tsx` | `Radio Group` | |
 | `separator.tsx` | `Separator` | |
-| `slider.tsx` | `Slider` | `Slider.Value` prints the number. The capsule that places that readout inside the track is custom. |
-| `spring-popover.tsx` | `Popover` with Motion `render` | |
-| `switch.tsx` | `Switch` | Already imports `@base-ui/react/switch`. Regenerate it from the catalog in its family PR. |
+| `slider.tsx` | `Slider` | `Slider.Value` prints the number. |
+| `switch.tsx` | `Switch` | |
 | `tabs.tsx` | `Tabs` | |
 | `textarea.tsx` | shadcn `textarea` | The Base UI component list has `Input` and no Textarea. |
 | `toggle.tsx` | `Toggle` | |
 | `toggle-group.tsx` | `Toggle Group` | `multiple` is a boolean. `value` is an array. See the shadcn base-vs-radix note. |
 | `tooltip.tsx` | `Tooltip` | |
-| `motion-controls.css`, `motion-overlays.css` | none | CSS for the current motion wrappers. |
 
 Toolbars under `frontend/src/widgets/landmarks/chrome/` are not in this folder. Base UI `Toolbar` is the catalog part for that family.
-
-## Migration PRs
-
-Land the component migration as a GitHub PR stack. One PR per component family. Only the top PR targets `main`. Run one full e2e suite per stack. The first code PR sets `components.json` `style` to the `base-*` value the redesign issue names, then regenerates that family with `npx shadcn@latest add`.

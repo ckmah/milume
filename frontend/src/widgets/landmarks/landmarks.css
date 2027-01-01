@@ -279,49 +279,44 @@
   background: var(--lm-plot-bg);
 }
 
-.landmarks-scale-bar {
+.landmarks-scale-axes {
   position: absolute;
   z-index: 4;
   right: var(--lm-chrome-inset);
-  left: auto;
   bottom: var(--lm-chrome-inset);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  transform: none;
+  box-sizing: content-box;
+  padding: 0.25rem 0.375rem;
+  overflow: visible;
   pointer-events: none;
-  color: #111111;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  border-radius: var(--lm-float-radius);
   font-family: inherit;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.65);
 }
 
-.milume-widget.dark .landmarks-scale-bar,
-.milume-widget.landmarks--dark .landmarks-scale-bar,
-.dark .milume-widget .landmarks-scale-bar {
-  color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-}
-
-.landmarks--rulers .landmarks-scale-bar {
+.landmarks--rulers .landmarks-scale-axes {
   right: calc(var(--lm-chrome-inset) + var(--lm-ruler-band));
 }
 
-.landmarks--narrow .landmarks-scale-bar {
-  right: var(--lm-chrome-inset);
-  left: auto;
+.landmarks-scale-axes line {
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
-.landmarks-scale-bar__rule {
-  box-sizing: border-box;
-  height: 4px;
-  min-width: 8px;
-  border: 0;
-  background: currentColor;
+.landmarks-scale-axes text {
+  fill: currentColor;
 }
+
+/* Data colors for x, y, z, as every 3D tool draws them. */
+.landmarks-scale-axes [data-axis="X"] { stroke: #f87171; }
+.landmarks-scale-axes [data-axis="Y"] { stroke: #4ade80; }
+.landmarks-scale-axes [data-axis="Z"] { stroke: #60a5fa; }
+.landmarks-scale-axes [data-axis="X"] text { fill: #f87171; stroke: none; }
+.landmarks-scale-axes [data-axis="Y"] text { fill: #4ade80; stroke: none; }
+.landmarks-scale-axes [data-axis="Z"] text { fill: #60a5fa; stroke: none; }
 
 .landmarks-slider-row--disabled {
   opacity: 0.55;
@@ -711,15 +706,6 @@
 .landmarks-hit.landmarks-hit--on:hover {
   background: var(--lm-hit-on-bg);
   color: var(--lm-hit-on-fg);
-}
-
-/* Minimise toggle: outlined square icon only — no pressed fill (spec d). */
-.landmarks-view-minimise-toggle.landmarks-hit,
-.landmarks-view-minimise-toggle.landmarks-hit:hover,
-.landmarks-view-minimise-toggle.landmarks-hit[aria-pressed="true"],
-.landmarks-view-minimise-toggle.landmarks-hit[aria-pressed="true"]:hover {
-  background: var(--lm-hit-bg);
-  color: var(--foreground);
 }
 
 .landmarks-hit:disabled,
@@ -1251,63 +1237,11 @@ body.landmarks-pseudospace-dragging * {
   line-height: 1;
 }
 
-.landmarks-minimise-color-chip__btn {
-  border: none;
-  background: var(--lm-chip-bg);
-}
-
 .landmarks-info-bar-gutter {
   width: 3.625rem;
   font-size: 0.75rem;
   line-height: 1rem;
   color: color-mix(in oklab, var(--foreground) 78%, transparent);
-}
-
-.landmarks--minimise .landmarks__chrome-dock--right {
-  width: min(var(--lm-dock-width), 14.5rem);
-}
-
-.landmarks--minimise .landmarks__chrome-dock--right.landmarks__chrome-dock--right-chip .landmarks-panel-collapse-caret {
-  display: none;
-}
-
-.landmarks--minimise .landmarks__chrome-dock--right.landmarks__chrome-dock--right-chip .landmarks__chrome-stack-body {
-  display: none;
-}
-
-.landmarks--minimise .landmarks__chrome-dock--left {
-  width: max-content;
-  min-width: var(--lm-dock-width);
-  max-width: min(20rem, calc(100% - 2 * var(--lm-chrome-inset) - 14rem));
-}
-
-.landmarks--minimise .landmarks-panel-section-header__main:has(.landmarks-panel-section-header__pin) {
-  grid-template-columns: auto auto max-content auto auto;
-}
-
-.landmarks--minimise
-  .landmarks-panel-section-header__main:has(.landmarks-panel-section-header__pin)
-  .landmarks-panel-section-header__label {
-  overflow: visible;
-  text-overflow: clip;
-  max-width: none;
-}
-
-.landmarks--minimise .landmarks-panel-section-header__pin {
-  max-width: min(12rem, 100%);
-}
-
-.landmarks--minimise .landmarks-panel-section-header__pin-label {
-  flex: none;
-  max-width: min(10rem, 100%);
-}
-
-.landmarks--minimise .landmarks__layers-panel--minimise .landmarks-panel-section:not(.landmarks-panel-section--open) .landmarks-panel-section__body {
-  display: none;
-}
-
-.landmarks--minimise .landmarks__chrome-dock--narrow-stack > [data-testid="info-explore-stack"] [data-testid="explore-panel"] {
-  display: none;
 }
 
 .landmarks-field-caption {
@@ -1365,7 +1299,6 @@ body.landmarks-pseudospace-dragging * {
   width: 100%;
   height: 100%;
 }
-
 
 /* Radix thumbs: compose onto centering — never replace -50% or tracking breaks. */
 .landmarks-slider-control [data-slot="slider"] > [data-slot="slider-thumb"] {
@@ -2094,19 +2027,91 @@ body.landmarks-pseudospace-dragging * {
   z-index: 22;
 }
 
-.landmarks__chrome-depth-rail {
+/* Map controls: floating cards pinned to the plot's top-right corner (zoom, full screen, z range). */
+.landmarks__chrome-map-controls {
   position: absolute;
-  left: auto;
-  right: 0;
-  top: 0;
-  bottom: 0;
+  top: var(--lm-chrome-inset);
+  right: var(--lm-chrome-inset);
   z-index: 16;
-  width: 4.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--lm-chrome-gap);
   pointer-events: none;
 }
 
-.landmarks__chrome-depth-rail > * {
+.landmarks__map-card {
   pointer-events: auto;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  border-radius: var(--lm-float-radius);
+}
+
+.landmarks__map-card--buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.125rem;
+}
+
+.landmarks__chrome-depth-rail {
+  height: 13.75rem;
+}
+
+/* Unified view controls: depth and 2D/3D at rest, zoom while the pointer is over the widget. */
+.landmarks__view-rest {
+  display: flex;
+  gap: 0.125rem;
+  padding: 0.125rem;
+}
+
+.landmarks__view-depth {
+  width: min(14rem, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 0.5rem;
+  transform-origin: top right;
+  animation: landmarks-view-depth-in var(--duration-quick) var(--ease-smooth-out);
+}
+
+@keyframes landmarks-view-depth-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+.landmarks__view-zoom {
+  opacity: 0;
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.landmarks:hover .landmarks__view-zoom,
+.landmarks__view-zoom:focus-within {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .landmarks__view-zoom {
+    opacity: 1;
+  }
+}
+
+.landmarks-depth-rail.landmarks-depth-rail--horizontal {
+  width: 100%;
+  height: auto;
+  max-height: none;
+}
+
+.landmarks-depth-rail.landmarks-depth-rail--horizontal,
+.landmarks__cut-controls .landmarks-depth-rail__readout {
+  padding: 0;
+}
+
+.landmarks__view-depth .landmarks-depth-rail__readout {
+  flex-direction: row;
+  justify-content: space-between;
 }
 
 .landmarks-depth-rail {
@@ -2172,8 +2177,114 @@ body.landmarks-pseudospace-dragging * {
   font-weight: 600;
 }
 
-.landmarks-depth-rail [data-slot="slider"] {
+/* A range: the histogram is the slider's track, and each end is a thin bar just outside the range. */
+.landmarks-range {
+  position: relative;
+  height: 1.5rem;
+  margin-inline: 4px;
+}
+
+.landmarks-range--vertical {
+  height: auto;
+  min-height: 10rem;
+  flex: 1;
+  width: 1.5rem;
+  align-self: center;
+  margin: 4px 0;
+}
+
+.landmarks-range__hist {
+  position: absolute;
+  inset: 0 4px;
+  width: calc(100% - 8px);
   height: 100%;
+}
+
+.landmarks-range--vertical .landmarks-range__hist {
+  inset: 4px 0;
+  width: 100%;
+  height: calc(100% - 8px);
+}
+
+.milume-widget .landmarks-range [data-slot="slider"],
+.milume-widget .landmarks-range [data-slot="slider"] > div {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  min-height: 0;
+}
+
+.milume-widget .landmarks-range [data-slot="slider-track"] {
+  background: transparent;
+}
+
+.milume-widget .landmarks-range [data-slot="slider-range"] {
+  background: transparent;
+}
+
+.milume-widget .landmarks-range [data-slot="slider-thumb"] {
+  width: 8px;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: ew-resize;
+}
+
+.milume-widget .landmarks-range [data-slot="slider-thumb"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 1px;
+  background: var(--foreground);
+}
+
+.milume-widget .landmarks-range [data-slot="slider-thumb"]:focus-within::before {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+/* The bar and its hit area sit outside the range, so the thumb's centre stays the value. */
+.milume-widget .landmarks-range [data-slot="slider-thumb"][data-index="0"]::before { right: 50%; }
+.milume-widget .landmarks-range [data-slot="slider-thumb"][data-index="1"]::before { left: 50%; }
+.milume-widget .landmarks-range [data-slot="slider-thumb"][data-index="0"]::after { inset: 0 50% 0 -6px; }
+.milume-widget .landmarks-range [data-slot="slider-thumb"][data-index="1"]::after { inset: 0 -6px 0 50%; }
+
+.landmarks-range__grab {
+  position: absolute;
+  z-index: 10;
+  top: 0;
+  bottom: 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.landmarks-range__grab:active {
+  cursor: grabbing;
+}
+
+.milume-widget .landmarks-range--vertical [data-slot="slider-thumb"] {
+  width: 100%;
+  height: 8px;
+  cursor: ns-resize;
+}
+
+.milume-widget .landmarks-range--vertical [data-slot="slider-thumb"]::before {
+  inset: auto 0;
+  width: auto;
+  height: 3px;
+}
+
+.milume-widget .landmarks-range--vertical [data-slot="slider-thumb"][data-index="0"]::before { inset: 50% 0 auto; }
+.milume-widget .landmarks-range--vertical [data-slot="slider-thumb"][data-index="1"]::before { inset: auto 0 50%; }
+.milume-widget .landmarks-range--vertical [data-slot="slider-thumb"][data-index="0"]::after { inset: 50% 0 -6px 0; }
+.milume-widget .landmarks-range--vertical [data-slot="slider-thumb"][data-index="1"]::after { inset: -6px 0 50% 0; }
+
+.landmarks-range--vertical .landmarks-range__grab {
+  inset-inline: 0;
+  top: auto;
+  bottom: auto;
 }
 
 .landmarks--narrow .landmarks__chrome-depth-rail {
@@ -2300,7 +2411,6 @@ body.landmarks-pseudospace-dragging * {
   fill: var(--lm-tooltip-bg) !important;
 }
 
-
 /* Shared Soft Float shell for Info + Explore (no dual-card gap). */
 .landmarks__chrome-dock--right {
   gap: 0;
@@ -2357,7 +2467,6 @@ body.landmarks-pseudospace-dragging * {
   will-change: transform, width;
   pointer-events: none;
 }
-
 
 .landmarks-minimap-float {
   border: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent);
@@ -2604,8 +2713,9 @@ body.landmarks-pseudospace-dragging * {
   right: calc(var(--lm-chrome-inset) + var(--lm-ruler-band));
 }
 
-.landmarks--rulers .landmarks__chrome-depth-rail {
-  right: 0;
+.landmarks--rulers .landmarks__chrome-map-controls {
+  top: calc(var(--lm-chrome-inset) + var(--lm-ruler-band));
+  right: calc(var(--lm-chrome-inset) + var(--lm-ruler-band));
 }
 
 .landmarks--narrow .landmarks-rulers {
@@ -2900,13 +3010,11 @@ body.landmarks-pseudospace-dragging * {
   display: none;
 }
 
-
-/* Shell: rail | panel | plot. Fade is CSS (120ms in, 1s then 220ms out, tap 4s). */
+/* Shell: rail | panel | plot. */
 .landmarks-shell { display: grid; grid-template-columns: 40px var(--lm-dock-width) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; gap: 0; container-type: size; position: relative; }
 .landmarks-shell__plot { grid-column: 3; grid-row: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
-.landmarks-shell__plot:has(.landmarks__chrome-depth-rail) .landmarks__figure { padding-inline-end: 4.75rem; }
 .landmarks-shell:has(.landmarks-shell__slot[data-collapsed="true"]) { grid-template-columns: 40px 0px minmax(0, 1fr); }
-.landmarks-shell__rail, .landmarks-shell__slot { position: relative; grid-row: 1; z-index: 22; min-height: 0; margin: 0; opacity: 0; pointer-events: auto; transition: opacity 220ms ease 1s; }
+.landmarks-shell__rail, .landmarks-shell__slot { position: relative; grid-row: 1; z-index: 22; min-height: 0; margin: 0; }
 .landmarks-shell__rail { grid-column: 1; z-index: 24; width: 40px; display: flex; flex-direction: column; align-items: center; overflow: visible; }
 .landmarks-shell__rail > * { flex: 0 0 auto; }
 .landmarks-shell__rail [data-testid="context-l2-anchor"] { position: absolute; top: 0; right: auto; bottom: auto; left: calc(100% + var(--lm-dock-width) + 8px); z-index: 30; }
@@ -2914,9 +3022,6 @@ body.landmarks-pseudospace-dragging * {
 .landmarks-shell:has(.landmarks-shell__slot[data-collapsed="true"]) .landmarks-shell__rail [data-testid="context-l2-anchor"] { left: calc(100% + 8px); }
 .landmarks-shell .landmarks-shell__slot.landmarks__chrome-dock { position: relative; inset: auto; transform: none; grid-column: 2; width: var(--lm-dock-width); min-width: 0; max-width: none; height: 100%; max-height: none; margin: 0; gap: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--popover); color: var(--popover-foreground); }
 .landmarks-shell .landmarks-shell__slot[data-collapsed="true"] { width: 0; min-width: 0; }
-.landmarks-shell:hover :is(.landmarks-shell__rail, .landmarks-shell__slot),
-.landmarks-shell:focus-within :is(.landmarks-shell__rail, .landmarks-shell__slot),
-.landmarks-shell[data-tap] :is(.landmarks-shell__rail, .landmarks-shell__slot) { opacity: 1; transition-duration: 220ms; transition-delay: 120ms; }
 .landmarks-shell__panel, .landmarks-shell__page { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; }
 .landmarks-shell__page [data-testid="info-context-row"] { padding-inline: 0.5rem; }
 .milume-widget :is([data-testid="info-stacked-bar"], [data-testid="info-allcells-bar"], [data-testid="info-selection-bar"]) [data-slot="progress-track"] { background: color-mix(in srgb, var(--foreground) 22%, transparent); }
@@ -2936,12 +3041,73 @@ body.landmarks-pseudospace-dragging * {
   .landmarks-shell .landmarks-shell__slot.landmarks__chrome-dock { width: min(var(--lm-dock-width), 42cqw); }
   .landmarks-shell:has(.landmarks-shell__slot[data-collapsed="true"]) { grid-template-columns: 40px 0px minmax(0, 1fr); }
 }
-@media (hover: none) {
-  .landmarks-shell__rail, .landmarks-shell__slot { opacity: 1; transition: none; }
-  .landmarks-shell[data-tap] :is(.landmarks-shell__rail, .landmarks-shell__slot) { animation: landmarks-shell-tap 4s linear forwards; }
-}
-@keyframes landmarks-shell-tap { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .landmarks-shell :is(.landmarks-shell__rail, .landmarks-shell__slot) { transition: none; animation: none; }
   .landmarks__plot-host { transition: none; }
+}
+
+/* Drawer shell (unified view): the plot keeps the width, the panel slides over it. */
+.landmarks-shell--drawer,
+.landmarks-shell--drawer:has(.landmarks-shell__slot[data-collapsed="true"]) { grid-template-columns: 40px minmax(0, 1fr); }
+.landmarks-shell--drawer .landmarks-shell__plot { grid-column: 2; }
+.landmarks-shell--drawer .landmarks-shell__slot.landmarks__chrome-dock {
+  /* The slot sits in the plot's column, which starts at the rail's edge. */
+  position: absolute; z-index: 30; top: 0; bottom: 0; left: 0; width: min(var(--lm-dock-width), 100%);
+  border-right: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+.landmarks-shell--drawer .landmarks-shell__slot.landmarks__chrome-dock[data-collapsed="true"] { display: none; }
+/* Inspect: the open panel takes its own column, so the cube stays whole. */
+.landmarks-shell--pinned:has(.landmarks-shell__slot[data-collapsed="false"]) { grid-template-columns: 40px var(--lm-dock-width) minmax(0, 1fr); }
+.landmarks-shell--pinned:has(.landmarks-shell__slot[data-collapsed="false"]) .landmarks-shell__plot { grid-column: 3; }
+.landmarks-shell--pinned .landmarks-shell__slot.landmarks__chrome-dock[data-collapsed="false"] { position: relative; grid-column: 2; left: auto; width: var(--lm-dock-width); box-shadow: none; }
+@container (max-width: 520px) {
+  .landmarks-shell--pinned:has(.landmarks-shell__slot[data-collapsed="false"]) { grid-template-columns: 40px min(var(--lm-dock-width), 42cqw) minmax(0, 1fr); }
+  .landmarks-shell--pinned .landmarks-shell__slot.landmarks__chrome-dock[data-collapsed="false"] { width: min(var(--lm-dock-width), 42cqw); }
+}
+.landmarks-shell__pages { display: flex; flex-direction: column; align-items: center; gap: var(--lm-row-gap); margin-top: auto; padding-bottom: var(--lm-row-gap); }
+/* An open page is not an active tool: it is tinted, not foreground-filled. */
+.milume-widget .landmarks-shell__pages .landmarks-hit[aria-pressed="true"], .milume-widget .landmarks-shell__pages .landmarks-hit[aria-pressed="true"]:hover { background: var(--accent); color: var(--accent-foreground); }
+.milume-widget .landmarks-shell__overview .landmarks__chrome-minimap { position: static; transform: none; inset: auto; margin: 0; width: 100%; }
+.landmarks-shell__pages .landmarks-shell__rule { width: 1.5rem; }
+/* Attached chrome (rail, panel) is flush and square; floating chrome takes the stock card edge. */
+.landmarks-shell--drawer .landmarks-shell__rail { background: var(--popover); color: var(--popover-foreground); border-right: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent); }
+.milume-widget .landmarks-shell--drawer .landmarks-shell__plot :is(.landmarks-float, .landmarks-shell__overview .landmarks__chrome-minimap > *) { border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent); border-radius: var(--lm-float-radius); }
+.milume-widget .landmarks-shell__overview .landmarks__chrome-minimap > * { overflow: hidden; background: var(--card); }
+/* Rail: every button is one square and every glyph 16px; a menu arrow sits in the corner. */
+.milume-widget .landmarks-shell--drawer .landmarks-shell__rail button { position: relative; width: 2rem; min-width: 2rem; height: 2rem; padding: 0; }
+.milume-widget .landmarks-shell--drawer .landmarks-shell__rail button svg { width: 1rem; height: 1rem; }
+.milume-widget .landmarks-shell--drawer .landmarks-shell__rail button .lucide-chevron-down { position: absolute; right: 0; bottom: 0; width: 0.5rem; height: 0.5rem; }
+.landmarks-shell__rail .landmarks__chrome-view > .landmarks-shell__rule { width: 1.5rem; margin: var(--lm-row-gap) auto; }
+/* Drawer sections keep their natural height and scroll as one list, with no open animation. */
+.milume-widget .landmarks-shell--drawer .landmarks__layers-panel .landmarks-panel-sections { overflow-y: auto; }
+.milume-widget .landmarks-shell--drawer .landmarks__layers-panel .landmarks-panel-section { flex: 0 0 auto; min-height: 0; overflow: visible; }
+.milume-widget .landmarks-shell--drawer .landmarks__layers-panel [data-slot="accordion-content"] { flex: none; overflow: visible; animation: none; }
+.milume-widget .landmarks-shell--drawer .landmarks__layers-panel [data-slot="accordion-content"] > div { height: auto; }
+.landmarks__cut-controls { display: flex; flex-direction: column; gap: var(--lm-row-gap); margin-top: var(--lm-row-gap); }
+.landmarks__view-status { position: absolute; left: 50%; top: var(--lm-row-gap); transform: translateX(-50%); max-width: 60%; padding: 0.25rem 0.5rem; pointer-events: none; }
+/* One flat rail: the tool groups take no card of their own. */
+.milume-widget .landmarks-shell--drawer .landmarks-shell__rail :is(.landmarks-toolbar, .landmarks__chrome-context, .landmarks__chrome-tools, .landmarks__chrome-view) { background: transparent; border-color: transparent; box-shadow: none; }
+.landmarks-shell__header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--lm-row-gap); height: 2.5rem; padding-inline: 0.5rem 0.25rem; border-bottom: 1px solid var(--border); }
+.landmarks-shell__header h2 { margin: 0; font-size: 0.75rem; font-weight: 500; }
+.landmarks-shell__body { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem; }
+.landmarks-share-bar { display: flex; height: 0.5rem; overflow: hidden; border-radius: var(--radius); }
+.landmarks-share-bar__rest { flex: 1 1 0; background: color-mix(in srgb, var(--muted-foreground) 40%, transparent); }
+.milume-widget .landmarks-shell__topbar .landmarks-shell__object { align-self: center; max-width: 20rem; margin-right: var(--lm-row-gap); pointer-events: auto; }
+
+.landmarks-shell__overview { position: absolute; z-index: 21; left: var(--lm-chrome-inset); bottom: var(--lm-chrome-inset); width: 11rem; }
+.landmarks-shell__overview:empty { display: none; }
+@container (max-width: 520px) {
+  .landmarks-shell__overview { width: 7rem; }
+}
+
+/* Top bar: one row, centred over the plot. Flyouts open downward. */
+.landmarks-shell__topbar { position: absolute; z-index: 23; inset: var(--lm-chrome-inset) 0 auto; display: flex; justify-content: center; pointer-events: none; }
+.milume-widget .landmarks-shell__topbar .landmarks__chrome-context { position: static; transform: none; inset: auto; max-width: 100%; }
+.milume-widget .landmarks-shell__topbar .landmarks-toolbar { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; pointer-events: auto; }
+.milume-widget .landmarks-shell__topbar [data-slot="toggle-group"] { flex-direction: row; }
+.milume-widget .landmarks-shell__topbar [data-testid="context-l2-anchor"] { top: calc(100% + 0.375rem); bottom: auto; }
+.milume-widget .landmarks-shell__topbar .landmarks-toolbar--tool { gap: var(--lm-row-gap); }
+.milume-widget .landmarks-shell__topbar .landmarks-toolbar__field { width: 15rem; max-width: 100%; }
+/* The depth card sits top right: a narrow plot gives the bar a row of its own below it. */
+@container (max-width: 760px) {
+  .landmarks-shell__topbar { top: calc(var(--lm-chrome-inset) * 2 + var(--lm-hit-size) + 0.5rem); }
 }

@@ -35,18 +35,11 @@ test.describe("docked shell", () => {
     await bootLandmarksHarness(page);
   });
 
-  test("rail is hidden at rest and shows on hover and keyboard focus", async ({ page }) => {
+  test("rail stays visible at rest and takes keyboard focus", async ({ page }) => {
     await rest(page);
-    await expect.poll(() => railOpacity(page)).toBe("0");
-
-    await page.locator(".landmarks-shell").hover({ position: { x: 80, y: 40 } });
     await expect.poll(() => railOpacity(page)).toBe("1");
-
-    await rest(page);
-    await expect.poll(() => railOpacity(page)).toBe("0");
     await page.locator(".landmarks-shell").focus();
     await page.keyboard.press("Tab");
-    await expect.poll(() => railOpacity(page)).toBe("1");
     const inside = await page.evaluate(() => {
       const rail = document.querySelector("[data-testid='landmarks-rail']");
       const active = document.activeElement;
@@ -83,7 +76,7 @@ test.describe("docked shell", () => {
 
   test("a toolbar menu stays inside the widget, including fullscreen", async ({ page }) => {
     const openMenu = async () => {
-      await page.getByRole("button", { name: /Lasso\. Right-click for shape menu/ }).click({ button: "right" });
+      await page.getByRole("button", { name: /Spline\. Right-click for landmark menu/ }).click({ button: "right" });
       await expect(page.getByRole("menu").last()).toBeVisible();
     };
     const menuInsideWidget = () =>
@@ -123,7 +116,7 @@ test.describe("docked shell", () => {
         return Boolean(widget && nodes.length > 0 && nodes.every((node) => widget.contains(node)));
       }, selector);
 
-    await page.getByRole("button", { name: /Lasso\. Right-click for shape menu/ }).click({ button: "right" });
+    await page.getByRole("button", { name: /Spline\. Right-click for landmark menu/ }).click({ button: "right" });
     await expect(page.getByRole("menu").last()).toBeVisible();
     expect(await popupInsideWidget("[role='menu']")).toBe(true);
     await page.keyboard.press("Escape");
@@ -165,7 +158,7 @@ test.describe("docked shell", () => {
 
   test("a menu opened in a shadow root stays in that root", async ({ page }) => {
     await page.locator(".landmarks-shell").hover({ position: { x: 12, y: 24 } });
-    await page.getByRole("button", { name: /Lasso\. Right-click for shape menu/ }).click({ button: "right" });
+    await page.getByRole("button", { name: /Spline\. Right-click for landmark menu/ }).click({ button: "right" });
     await expect(page.getByRole("menu").last()).toBeVisible();
     await page.evaluate(() => {
       const host = document.createElement("div");

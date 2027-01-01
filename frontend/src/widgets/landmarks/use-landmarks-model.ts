@@ -163,6 +163,7 @@ export type LandmarksState = {
   z_band_hi_um: number;
   _image_channels: ImageChannelRow[];
   _image_visible: boolean;
+  _image_mip?: boolean;
   _image_alpha: number;
   _transcripts_xyz: string;
   _transcripts_visible: boolean;
@@ -234,6 +235,7 @@ const MODEL_KEYS: (keyof LandmarksState)[] = [
   "_image_channels",
   "_image_visible",
   "_image_alpha",
+  "_image_mip",
   "_transcripts_xyz",
   "_transcripts_visible",
   "_map_camera",
@@ -313,14 +315,19 @@ export type LandmarksModel = Omit<LandmarksState, "color"> & {
   setShowRulers(show: boolean): void;
   setRenderMode(mode: string): void;
   setRasterBinSize(size: number): void;
+  setRasterWindowRadius(radius: number): void;
   setRasterBasis(basis: string): void;
   setRasterEmbeddingKey(key: string): void;
   setRasterEmbeddingDims(dims: number[]): void;
   setRasterThreshold(value: number): void;
   clearRasterQuery(): void;
   setZBand(patch: { focus?: number; lo?: number; hi?: number }): void;
+  /** [x0, x1, y0, y1, z0, z1] µm: what the unified view keeps in x and y. */
+  setVolumeCut(cut: number[]): void;
   setImageVisible(visible: boolean): void;
   setImageAlpha(alpha: number): void;
+  /** Gamma and maximum-intensity projection of the volume. */
+  setVolumeLook(look: { gamma?: number; mip?: boolean }): void;
   setPointSize(size: number): void;
   setCellsVisible(visible: boolean): void;
   setCellsOpacity(opacity: number): void;
@@ -546,6 +553,10 @@ export function useLandmarksModel(model: AnyModel): LandmarksModel {
     setRenderMode(mode) {
       setRenderModeTrait(model, mode);
     },
+    setRasterWindowRadius(radius) {
+      model.set("raster_window_radius", radius);
+      model.save_changes();
+    },
     setRasterBinSize(size) {
       setRasterBinSizeTrait(model, size);
     },
@@ -570,8 +581,17 @@ export function useLandmarksModel(model: AnyModel): LandmarksModel {
       if (patch.hi != null) model.set("z_band_hi_um", patch.hi);
       model.save_changes();
     },
+    setVolumeCut(cut) {
+      model.set("volume_cut", cut);
+      model.save_changes();
+    },
     setImageVisible(visible) {
       model.set("_image_visible", visible);
+      model.save_changes();
+    },
+    setVolumeLook({ gamma, mip }) {
+      if (gamma !== undefined) model.set("_inspect_gamma", gamma);
+      if (mip !== undefined) model.set("_image_mip", mip);
       model.save_changes();
     },
     setImageAlpha(alpha) {
