@@ -67,8 +67,9 @@ export default defineConfig({
     baseURL: devBase,
     headless: true,
     // A click on a missing element fails here, not at the test timeout (240s on the volume harness).
-    actionTimeout: 3_000,
-    // Page loads would otherwise inherit the 3s above.
+    // CI draws on the CPU, where a click can wait several seconds for a still frame.
+    actionTimeout: process.env.CI ? 10_000 : 3_000,
+    // Page loads would otherwise inherit the action timeout.
     navigationTimeout: 30_000,
     trace: "on-first-retry",
     // Videos only on CI failure — avoids requiring ffmpeg locally.

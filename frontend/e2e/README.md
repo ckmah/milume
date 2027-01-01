@@ -50,7 +50,7 @@ the core `shared-chrome-rest` snapshot on Linux/CI (`npm run test:e2e:update:lan
 
 ## Run locally
 
-Actions and locator waits give up after 3 s, and only CI retries. While iterating, run the one
+Actions and locator waits give up after 3 s (10 s on CI), and only CI retries. While iterating, run the one
 spec you are changing with `-x` or `--last-failed`.
 
 ```bash
