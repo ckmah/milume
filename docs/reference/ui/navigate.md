@@ -10,7 +10,7 @@ Scroll to zoom, drag to pan, and press 0 to fit the whole tissue back in view.
 
 ```python
 import milume
-w = milume.peek(sdata)  # press H to pan, = / - to zoom, 0 to reset
+w = milume.peek(sdata)  # drag to pan, = / - to zoom, 0 to reset
 ```
 
 ## Controls
@@ -19,8 +19,7 @@ w = milume.peek(sdata)  # press H to pan, = / - to zoom, 0 to reset
 
 | | Control | What it does |
 |---|---|---|
-| <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"></path></svg> | Select (V) | Default tool. Click a selection or landmark to open its context toolbar. |
-| <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"></path><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"></path><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"></path><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path></svg> | Move (H) | Drag anywhere to pan. Hold Space to pan with any tool. |
+| <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"></path></svg> | Select (V) | Default tool. Drag to pan, or hold Space to pan with any tool. Click a landmark to open its context toolbar, drag it to move it, and drag its points or edges to edit them. |
 | <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg> | Zoom in (=) | Zoom in one step. The scroll wheel also zooms. |
 | <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="M5 12h14"></path></svg> | Zoom out (-) | Zoom out one step. |
 | <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="M15 3h6v6"></path><path d="m21 3-7 7"></path><path d="m3 21 7-7"></path><path d="M9 21H3v-6"></path></svg> | Reset view (0) | Fit all cells in view. |
@@ -50,7 +49,6 @@ For keyboard shortcuts see [Keyboard shortcuts](../keyboard-shortcuts.md). To dr
 ## Related
 
 <div class="ml-cards" markdown="0">
-<a class="ml-card" href="select-regions.md"><span class="ml-card__title">Select regions →</span><span class="ml-card__hint">Lasso, square, circle</span></a>
 <a class="ml-card" href="landmarks.md"><span class="ml-card__title">Landmarks →</span><span class="ml-card__hint">Durable annotations</span></a>
 <a class="ml-card" href="color-layers.md"><span class="ml-card__title">Color &amp; layers →</span><span class="ml-card__hint">What colors the cells</span></a>
 </div>

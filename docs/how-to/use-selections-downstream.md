@@ -1,6 +1,6 @@
 # Use a landmark downstream
 
-Carry a lasso, rectangle, ellipse, or saved Inspect square into pandas, Scanpy, or other Python analysis.
+Carry a drawn region or saved Inspect square into pandas, Scanpy, or other Python analysis.
 
 ## Goal
 
@@ -18,7 +18,7 @@ w = ml.peek(adata, color="cell_type")
 w
 ```
 
-2. Draw a lasso, square, circle, or polygon ([Select regions](../reference/ui/select-regions.md)). Each edit updates `w.landmarks`.
+2. Draw a shape ([Landmarks](../reference/ui/landmarks.md)). Each edit updates `w.landmarks`.
 
 3. Read the latest landmark name and the cell names it covers:
 

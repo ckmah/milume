@@ -33,7 +33,6 @@
 - [Landmarks](https://ckmah.github.io/milume/docs/reference/ui/landmarks.md)
 - [Navigate](https://ckmah.github.io/milume/docs/reference/ui/navigate.md)
 - [Probe](https://ckmah.github.io/milume/docs/reference/ui/probe.md)
-- [Select Regions](https://ckmah.github.io/milume/docs/reference/ui/select-regions.md)
 
 ## Public API (LandmarksWidget)
 - Full reference: https://ckmah.github.io/milume/docs/reference/api/landmarks.md

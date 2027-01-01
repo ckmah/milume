@@ -1049,33 +1049,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/ui/select-regions/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Select regions
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../reference/ui/landmarks/" class="md-nav__link">
         
   
@@ -1504,7 +1477,7 @@
 
 
 <h1 id="use-a-landmark-downstream">Use a landmark downstream<a class="headerlink" href="#use-a-landmark-downstream" title="Permanent link">&para;</a></h1>
-<p>Carry a lasso, rectangle, ellipse, or saved Inspect square into pandas, Scanpy, or other Python analysis.</p>
+<p>Carry a drawn region or saved Inspect square into pandas, Scanpy, or other Python analysis.</p>
 <h2 id="goal">Goal<a class="headerlink" href="#goal" title="Permanent link">&para;</a></h2>
 <p>Turn the cells inside a shape landmark into an observation subset or a boolean column on <code>adata.obs</code>.</p>
 <h2 id="steps">Steps<a class="headerlink" href="#steps" title="Permanent link">&para;</a></h2>
@@ -1519,7 +1492,7 @@
 </span></code></pre></div>
 <ol>
 <li>
-<p>Draw a lasso, square, circle, or polygon (<a href="../../reference/ui/select-regions/">Select regions</a>). Each edit updates <code>w.landmarks</code>.</p>
+<p>Draw a shape (<a href="../../reference/ui/landmarks/">Landmarks</a>). Each edit updates <code>w.landmarks</code>.</p>
 </li>
 <li>
 <p>Read the latest landmark name and the cell names it covers:</p>

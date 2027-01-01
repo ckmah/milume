@@ -15,7 +15,7 @@
         <link rel="canonical" href="https://ckmah.github.io/milume/docs/reference/ui/landmarks/">
       
       
-        <link rel="prev" href="../select-regions/">
+        <link rel="prev" href="../navigate/">
       
       
         <link rel="next" href="../color-layers/">
@@ -968,33 +968,6 @@
                   
   
   
-  
-  
-    <li class="md-nav__item">
-      <a href="../select-regions/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Select regions
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
     
   
   
@@ -1538,7 +1511,7 @@
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">w</span> <span class="o">=</span> <span class="n">milume</span><span class="o">.</span><span class="n">peek</span><span class="p">(</span><span class="n">adata</span><span class="p">)</span>  <span class="c1"># press 3, click points, Enter</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">w</span><span class="o">.</span><span class="n">landmarks</span>             <span class="c1"># list of landmark dicts</span>
 </span></code></pre></div>
-<p>Landmarks are durable geometric annotations (points, lines, splines, shapes). Selections are analysis regions; see <a href="../select-regions/">Select regions</a>.</p>
+<p>Landmarks are durable geometric annotations (points, lines, splines, shapes). A shape landmark is also how you pick cells: read them with <code>w.cells_in(name)</code>.</p>
 <h2 id="draw-tools">Draw tools<a class="headerlink" href="#draw-tools" title="Permanent link">&para;</a></h2>
 <p>The four landmark tools share one toolbar button. Click it to arm the last-used tool, or right-click it to pick another.</p>
 <div class="ml-controls">
@@ -1672,13 +1645,13 @@
 </tr>
 <tr>
 <td><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="m10.586 5.414-5.172 5.172"></path><path d="m18.586 13.414-5.172 5.172"></path><path d="M6 12h12"></path><circle cx="12" cy="20" r="2"></circle><circle cx="12" cy="4" r="2"></circle><circle cx="20" cy="12" r="2"></circle><circle cx="4" cy="12" r="2"></circle></svg></td>
-<td>Insert node</td>
-<td>In Node mode, add a vertex where you right-clicked.</td>
+<td>Insert point</td>
+<td>On the selected landmark's edge, add a point where you right-clicked.</td>
 </tr>
 <tr>
 <td><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path></svg></td>
-<td>Delete node (⌫)</td>
-<td>In Node mode, remove the active vertex.</td>
+<td>Delete point (⌫)</td>
+<td>On the selected landmark's point, remove it.</td>
 </tr>
 </tbody>
 </table>
@@ -1686,7 +1659,6 @@
 <p>Export landmarks from Python with <a href="../../../how-to/draw-export-landmarks/">Draw and export landmarks</a>. See <a href="../../api/landmarks/#geodataframe-interchange">GeoDataFrame interchange</a> in the API reference.</p>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <div class="ml-cards" markdown="0">
-<a class="ml-card" href="../select-regions/"><span class="ml-card__title">Select regions →</span><span class="ml-card__hint">Lasso, square, circle</span></a>
 <a class="ml-card" href="../navigate/"><span class="ml-card__title">Navigate →</span><span class="ml-card__hint">Pan, zoom, minimap</span></a>
 <a class="ml-card" href="../../api/measure/"><span class="ml-card__title">Measure →</span><span class="ml-card__hint">Distances and composition</span></a>
 </div>

@@ -475,10 +475,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#4-lasso-galt-cryptopatch-aggregates" class="md-nav__link">
+  <a href="#4-outline-galt-cryptopatch-aggregates" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        4. Lasso GALT cryptopatch aggregates
+        4. Outline GALT cryptopatch aggregates
       </span>
     </span>
   </a>
@@ -1082,33 +1082,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/ui/select-regions/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Select regions
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../reference/ui/landmarks/" class="md-nav__link">
         
   
@@ -1517,10 +1490,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#4-lasso-galt-cryptopatch-aggregates" class="md-nav__link">
+  <a href="#4-outline-galt-cryptopatch-aggregates" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        4. Lasso GALT cryptopatch aggregates
+        4. Outline GALT cryptopatch aggregates
       </span>
     </span>
   </a>
@@ -1605,17 +1578,17 @@
 <img class="ml-only-light" src="../../assets/tutorials/explore-cells-2d/still-anatomical-layer.light.png" alt="The same section coloured by anatomical layer, with GALT patches visible." loading="lazy">
 </figure>
 
-<h2 id="4-lasso-galt-cryptopatch-aggregates">4. Lasso GALT cryptopatch aggregates<a class="headerlink" href="#4-lasso-galt-cryptopatch-aggregates" title="Permanent link">&para;</a></h2>
-<p>Use the lasso and outline each GALT cryptopatch on the map (<a href="../../reference/ui/select-regions/">Select regions</a>). Xu et al. annotate these as small ILF-like aggregates (rich in cDC, ILC3, and FRC), not classical B/T follicles. Each edit adds a shape landmark on <code>w.landmarks</code>.</p>
+<h2 id="4-outline-galt-cryptopatch-aggregates">4. Outline GALT cryptopatch aggregates<a class="headerlink" href="#4-outline-galt-cryptopatch-aggregates" title="Permanent link">&para;</a></h2>
+<p>Outline each GALT cryptopatch on the map with the Shape tool (<a href="../../reference/ui/landmarks/">Landmarks</a>): click around it, then press Enter. Xu et al. annotate these as small ILF-like aggregates (rich in cDC, ILC3, and FRC), not classical B/T follicles. Each edit adds a shape landmark on <code>w.landmarks</code>.</p>
 <p>The notebook seeds two tight polygons (<code>galt-aggregates-west</code> and <code>galt-aggregates-east</code>). Join them for downstream analysis:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">galt_hits</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">cells_in</span><span class="p">(</span><span class="s2">"galt-aggregates-west"</span><span class="p">)</span><span class="o">.</span><span class="n">union</span><span class="p">(</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="n">w</span><span class="o">.</span><span class="n">cells_in</span><span class="p">(</span><span class="s2">"galt-aggregates-east"</span><span class="p">)</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="p">)</span>
 </span></code></pre></div>
-<p><strong>Result:</strong> The seeded headless lassos select <strong>278 cells</strong> in total, <strong>261</strong> with <code>anatomical_layer</code> GALT (<strong>93.9%</strong> of the selection), covering <strong>all 260</strong> annotated GALT cells in the two cryptopatch aggregates on this slice. The western polygon is <strong>90.2%</strong> GALT (164 cells, 148 GALT); the tightened eastern polygon is <strong>99.1%</strong> GALT (114 cells, 113 GALT). Your own lassos may differ.</p>
+<p><strong>Result:</strong> The seeded headless polygons select <strong>278 cells</strong> in total, <strong>261</strong> with <code>anatomical_layer</code> GALT (<strong>93.9%</strong> of the selection), covering <strong>all 260</strong> annotated GALT cells in the two cryptopatch aggregates on this slice. The western polygon is <strong>90.2%</strong> GALT (164 cells, 148 GALT); the tightened eastern polygon is <strong>99.1%</strong> GALT (114 cells, 113 GALT). Your own outlines may differ.</p>
 <figure class="ml-hero ml-hero--still" markdown="0">
-<img class="ml-only-dark" src="../../assets/tutorials/explore-cells-2d/still-galt-selection.dark.png" alt="Two GALT cryptopatch lassos on the ileum map with cell-type counts for the selection." loading="lazy">
-<img class="ml-only-light" src="../../assets/tutorials/explore-cells-2d/still-galt-selection.light.png" alt="Two GALT cryptopatch lassos on the ileum map with cell-type counts for the selection." loading="lazy">
+<img class="ml-only-dark" src="../../assets/tutorials/explore-cells-2d/still-galt-selection.dark.png" alt="Two GALT cryptopatch outlines on the ileum map with cell-type counts for the selection." loading="lazy">
+<img class="ml-only-light" src="../../assets/tutorials/explore-cells-2d/still-galt-selection.light.png" alt="Two GALT cryptopatch outlines on the ileum map with cell-type counts for the selection." loading="lazy">
 </figure>
 
 <h2 id="5-enrichment-and-violin-plots">5. Enrichment and violin plots<a class="headerlink" href="#5-enrichment-and-violin-plots" title="Permanent link">&para;</a></h2>

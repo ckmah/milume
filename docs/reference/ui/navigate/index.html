@@ -18,7 +18,7 @@
         <link rel="prev" href="../">
       
       
-        <link rel="next" href="../select-regions/">
+        <link rel="next" href="../landmarks/">
       
       
         
@@ -1068,33 +1068,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../select-regions/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Select regions
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../landmarks/" class="md-nav__link">
         
   
@@ -1547,7 +1520,7 @@
 
 <p class="ml-caption">Scroll to zoom, drag to pan, and press 0 to fit the whole tissue back in view.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">milume</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">w</span> <span class="o">=</span> <span class="n">milume</span><span class="o">.</span><span class="n">peek</span><span class="p">(</span><span class="n">sdata</span><span class="p">)</span>  <span class="c1"># press H to pan, = / - to zoom, 0 to reset</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">w</span> <span class="o">=</span> <span class="n">milume</span><span class="o">.</span><span class="n">peek</span><span class="p">(</span><span class="n">sdata</span><span class="p">)</span>  <span class="c1"># drag to pan, = / - to zoom, 0 to reset</span>
 </span></code></pre></div>
 <h2 id="controls">Controls<a class="headerlink" href="#controls" title="Permanent link">&para;</a></h2>
 <div class="ml-controls">
@@ -1563,12 +1536,7 @@
 <tr>
 <td><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"></path></svg></td>
 <td>Select (V)</td>
-<td>Default tool. Click a selection or landmark to open its context toolbar.</td>
-</tr>
-<tr>
-<td><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"></path><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"></path><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"></path><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path></svg></td>
-<td>Move (H)</td>
-<td>Drag anywhere to pan. Hold Space to pan with any tool.</td>
+<td>Default tool. Drag to pan, or hold Space to pan with any tool. Click a landmark to open its context toolbar, drag it to move it, and drag its points or edges to edit them.</td>
 </tr>
 <tr>
 <td><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-icon" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></td>
@@ -1623,7 +1591,6 @@
 <p>For keyboard shortcuts see <a href="../../keyboard-shortcuts/">Keyboard shortcuts</a>. To drive the active tool from Python, see <a href="../../api/landmarks/#synced-traitlets">Synced traitlets</a>.</p>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <div class="ml-cards" markdown="0">
-<a class="ml-card" href="../select-regions/"><span class="ml-card__title">Select regions →</span><span class="ml-card__hint">Lasso, square, circle</span></a>
 <a class="ml-card" href="../landmarks/"><span class="ml-card__title">Landmarks →</span><span class="ml-card__hint">Durable annotations</span></a>
 <a class="ml-card" href="../color-layers/"><span class="ml-card__title">Color &amp; layers →</span><span class="ml-card__hint">What colors the cells</span></a>
 </div>
