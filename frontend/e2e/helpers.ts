@@ -345,8 +345,11 @@ async function showPanel(page: Page) {
 /** Cube view, labels, and Save live on the Inspect tab. */
 export async function openInspectTab(page: Page) {
   // The unified view's drawer has no tabs: entering Inspect opens it on the Inspect page.
+  // Another page may be open over it; pressing the Inspect tool brings Inspect back.
   if (await page.getByTestId("drawer-layers").count()) {
-    await expect(page.getByTestId("context-inspect-toolbar")).toBeVisible();
+    const toolbar = page.getByTestId("context-inspect-toolbar");
+    if (!(await toolbar.isVisible())) await page.getByRole("radio", { name: "Inspect", exact: true }).click();
+    await expect(toolbar).toBeVisible();
     return;
   }
   await showPanel(page);

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { openInspectTab } from "../helpers";
+import { openInspectTab, openLayersTab } from "../helpers";
 import { projectIssue395PanckRoIs } from "./issue395-panck-roi.ts";
 
 /** Sample the cube deck interior, excluding the outer wireframe margin (not the geometric center). */
@@ -14,28 +14,15 @@ export const CUBE_VOLUME_INSET = { x0: 0.2, y0: 0.2, x1: 0.8, y1: 0.8 } as const
 export const CUBE_MAIN_VIEWPORT_RIGHT_MARGIN_PX = 60;
 export const CUBE_MAIN_VIEWPORT = { x0: 0.2, y0: 0.1, x1: 1, y1: 0.85 } as const;
 
-/** Camera radios live on the Inspect tab. Layers hides that tab, so open it before the click. */
+/** Camera radios live on the Inspect page. The Layers page hides it, so open it before the click. */
 export async function clickCubePreset(page: Page, preset: "Top view" | "Oblique view") {
-  const radio = page.getByRole("radio", { name: preset });
-  if (!(await radio.isVisible())) {
-    await page.getByRole("tab", { name: "Inspect", exact: true }).click();
-  }
-  await radio.click();
+  await openInspectTab(page);
+  await page.getByRole("radio", { name: preset }).click();
 }
 
 /** Channel switches live on the Layers tab. Inspect hides that tab. */
 export async function revealLayerChannels(page: Page) {
-  const panel = page.locator("[data-shell-panel]");
-  if ((await panel.getAttribute("data-collapsed")) === "true") {
-    await page.getByRole("button", { name: "Show left panel" }).click();
-  }
-  await page.getByRole("tab", { name: "Layers", exact: true }).click();
-  const layers = page.getByTestId("panel-section-layers");
-  if (await layers.getByRole("button", { name: "Expand Layers" }).count()) {
-    await layers.click({ force: true });
-  }
-  const row = page.getByTestId("layers-image-row");
-  if ((await row.getAttribute("aria-expanded")) !== "true") await row.click({ force: true });
+  await openLayersTab(page);
 }
 
 export type ChannelTintCounts = { dapi: number; panck: number; bright: number };
@@ -658,17 +645,7 @@ export async function expectCubePanckOffDimsMagentaLive(page: Page) {
     const root = document.querySelector(".milume-widget.landmarks");
     if (root instanceof HTMLElement) root.focus();
   });
-  const panel = page.locator("[data-shell-panel]");
-  if ((await panel.getAttribute("data-collapsed")) === "true") {
-    await page.getByRole("button", { name: "Show left panel" }).click();
-  }
-  await page.getByRole("tab", { name: "Layers", exact: true }).click();
-  const layers = page.getByTestId("panel-section-layers");
-  if (await layers.getByRole("button", { name: "Expand Layers" }).count()) {
-    await layers.getByRole("button", { name: "Expand Layers" }).click({ force: true });
-  }
-  const row = page.getByTestId("layers-image-row");
-  if ((await row.getAttribute("aria-expanded")) !== "true") await row.click({ force: true });
+  await openLayersTab(page);
   await page.getByTestId("layer-channel-PanCK").click({ force: true });
   await expect
     .poll(async () => {
