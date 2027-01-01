@@ -222,6 +222,9 @@ export class MeshTarget {
   back: Surface | null = null;
   /** Set when the meshes drew this frame; the raycast reads and clears it. */
   drawn = false;
+  drawKey = "";
+  mesh: object | undefined;
+  texture: object | undefined;
   private device: GlDevice | null = null;
   private size = [0, 0];
 
@@ -255,6 +258,9 @@ export class MeshTarget {
     this.front = this.back = null;
     this.device = null;
     this.drawn = false;
+    this.drawKey = "";
+    this.mesh = undefined;
+    this.texture = undefined;
   }
 }
 
@@ -279,10 +285,12 @@ class CellMeshLayer extends SimpleMeshLayer {
 
   draw(opts: Parameters<SimpleMeshLayer["draw"]>[0]) {
     const model = (this.state as { model?: { shaderInputs: { setProps(p: Record<string, unknown>): void } } }).model;
-    const { clip, shade, fresnelMin, modelMatrix, opacity, target } = this.props as unknown as {
+    const { clip, shade, fresnelMin, shine, flat, modelMatrix, opacity, target } = this.props as unknown as {
       clip: ClipBox;
       shade?: ClipShade;
       fresnelMin: number;
+      shine: number;
+      flat: number;
       modelMatrix: Matrix4;
       opacity: number;
       target: MeshTarget;
@@ -292,6 +300,35 @@ class CellMeshLayer extends SimpleMeshLayer {
     target.ensure(device);
     const front = fresnelMin > 0 ? Math.min(fresnelMin, opacity) : opacity;
     const fade = shade ?? OPEN_SHADE;
+    const viewport = Array.from(device.gl.getParameter(device.gl.VIEWPORT) as Int32Array);
+    const view = this.context.viewport?.viewProjectionMatrix;
+    const drawKey = [
+      viewport.join(","),
+      view ? Array.from(view).join(",") : "",
+      Array.from(modelMatrix).join(","),
+      clip.lo.join(","),
+      clip.hi.join(","),
+      fade.vigBand,
+      fade.planeCount,
+      fade.clipMode,
+      fade.planes.map((p) => p.join(",")).join(";"),
+      fresnelMin,
+      shine,
+      flat,
+      opacity,
+    ].join("|");
+    const mesh = (this.props as unknown as { mesh?: object; texture?: object }).mesh;
+    const texture = (this.props as unknown as { texture?: object }).texture;
+    if (
+      target.drawKey === drawKey &&
+      target.front &&
+      target.back &&
+      target.mesh === mesh &&
+      target.texture === texture
+    ) {
+      target.drawn = true;
+      return;
+    }
     const uniforms = {
       lo: clip.lo,
       hi: clip.hi,
@@ -310,7 +347,6 @@ class CellMeshLayer extends SimpleMeshLayer {
       plane5: fade.planes[5] ?? [0, 0, 0, 0],
     };
     // The view's viewport, so a mesh lands on the pixel the ray of that pixel reads.
-    const viewport = Array.from(device.gl.getParameter(device.gl.VIEWPORT) as Int32Array);
     const context = this.context as unknown as { renderPass: unknown };
     const screen = context.renderPass;
     const draw = () => super.draw(opts);
@@ -327,6 +363,9 @@ class CellMeshLayer extends SimpleMeshLayer {
       }
     }
     target.drawn = true;
+    target.drawKey = drawKey;
+    target.mesh = mesh;
+    target.texture = texture;
   }
 
   finalizeState(context: Parameters<SimpleMeshLayer["finalizeState"]>[0]) {
@@ -379,6 +418,8 @@ export function cellMeshLayers(placed: PlacedCellMesh | null | undefined, target
       clip: placed.clip,
       shade: placed.shade,
       fresnelMin: placed.look.fresnelMin,
+      shine: placed.look.shine,
+      flat: placed.look.flat,
       target,
       coordinateSystem: COORDINATE_SYSTEM.CARTESIAN,
       opacity: placed.opacity,
