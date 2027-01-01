@@ -140,20 +140,11 @@ test("cells visibility, micrometre diameter, image sliders, and scale bar", asyn
   await expect(footer).toBeVisible();
   await expect(minimap).toBeVisible();
   await expect(scale).toContainText(/\d+(?:\.\d+)? µm/);
-  const rule = scale.locator(".landmarks-scale-bar__rule");
-  const rulePaint = await rule.evaluate((el) => {
-    const cs = getComputedStyle(el);
-    return {
-      height: cs.height,
-      left: cs.borderLeftWidth,
-      right: cs.borderRightWidth,
-      fill: cs.backgroundColor,
-    };
-  });
-  expect(rulePaint.height).toBe("4px");
-  expect(rulePaint.left).toBe("0px");
-  expect(rulePaint.right).toBe("0px");
-  expect(rulePaint.fill).toBe("rgb(255, 255, 255)");
+  // Seen from above: x and y arms of the labelled length, and no z arm.
+  await expect(scale.locator('[data-axis="X"]')).toBeVisible();
+  await expect(scale.locator('[data-axis="Y"]')).toBeVisible();
+  await expect(scale.locator('[data-axis="Z"]')).toBeHidden();
+  await expect(scale).toHaveCSS("border-top-width", "1px");
   const [scaleBox, miniBox, footerBox, plotBox] = await Promise.all([
     scale.boundingBox(),
     minimap.boundingBox(),

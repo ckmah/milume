@@ -69,13 +69,13 @@ function SectionPin({ pin }: { pin: PanelSectionPin }) {
 export function LayersPanel({
   lm,
   engine = null,
-  minimise = false,
   grouping: groupingProp,
   onGroupingChange,
   pseudospaceOrder: orderProp,
   onPseudospaceOrderChange,
   onFocusEntry,
   displayLabel = "Layers",
+  stacked = false,
 }: {
   lm: LandmarksModel;
   engine?: EngineHandle | null;
@@ -83,13 +83,14 @@ export function LayersPanel({
   snapshotVersion?: number;
   stackZ?: [number, number] | null;
   onFocusEntry?: (index: number) => void;
-  minimise?: boolean;
   grouping?: boolean;
   onGroupingChange?: (on: boolean) => void;
   pseudospaceOrder?: string[];
   onPseudospaceOrderChange?: (order: string[]) => void;
   /** Name of the third section, which holds the layer display settings. */
   displayLabel?: string;
+  /** Sections open independently and stack from the top, so one never moves another's content away. */
+  stacked?: boolean;
 }) {
   const { neighborhoods, landmarks, selected_kind, selected_index } = lm;
   const [open, setOpen] = useState<string[]>(["landmarks"]);
@@ -107,9 +108,9 @@ export function LayersPanel({
   };
 
   useEffect(() => {
-    if (!grouping || minimise) return;
-    setOpen(["landmarks"]);
-  }, [grouping, minimise]);
+    if (!grouping) return;
+    setOpen((current) => (stacked ? [...new Set([...current, "landmarks"])] : ["landmarks"]));
+  }, [grouping, stacked]);
 
   const neighborhoodPin =
     selected_kind === "neighborhood" && selected_index >= 0 && neighborhoods[selected_index]
@@ -131,17 +132,17 @@ export function LayersPanel({
         }
       : null;
 
-  const sectionOpen = (id: DockSection) => !minimise && open.includes(id);
+  const sectionOpen = (id: DockSection) => open.includes(id);
 
   return (
     <div
       className={cn(
         "landmarks__layers-panel landmarks-float landmarks-float--panel pointer-events-auto flex h-full min-h-0 max-h-full flex-1 flex-col overflow-hidden",
-        minimise && "landmarks__layers-panel--minimise",
       )}
     >
       <Accordion
-        value={minimise ? [] : open}
+        multiple={stacked}
+        value={open}
         onValueChange={(next) => setOpen(next as string[])}
         className="landmarks-panel-sections flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0"
       >
@@ -263,7 +264,7 @@ export function LayersPanel({
             <span className="landmarks-panel-section-header__label">{displayLabel}</span>
           </AccordionTrigger>
           <AccordionContent className="landmarks-panel-section__scroll overflow-y-auto">
-            <LayersStackSection lm={lm} />
+            <LayersStackSection lm={lm} volumeLook={stacked} />
           </AccordionContent>
         </AccordionItem>
       </Accordion>

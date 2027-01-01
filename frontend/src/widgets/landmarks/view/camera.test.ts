@@ -126,3 +126,14 @@ test("the iso pose matches the policy's last row", () => {
   assert.equal(pose.rotationX, -125);
   assert.equal(pose.rotationOrbit, 0);
 });
+
+test("a user turn and pitch apply in 3D and ease out as the map flattens", () => {
+  const size = { width: 800, height: 800 };
+  const camera = (span: number) => ({ x: 0, y: 0, zoom: Math.log2(800 / span), orbit: 90, pitch: 10 });
+  const angle = (span: number) => {
+    const { rotationX, rotationOrbit } = poseFor(camera(span), size);
+    return [rotationX, rotationOrbit];
+  };
+  assert.deepEqual(angle(200), [-100, 90]);
+  assert.deepEqual(angle(1000), [-90, 0]);
+});

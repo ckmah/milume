@@ -107,6 +107,13 @@ export function planesIn(box: BrickBox, voxelUmZ: number, near: number, far: num
   return hi > lo ? [lo, hi] : null;
 }
 
+/** The brick's texel range on x or y inside the cut [lo, hi] µm, or null when none. */
+export function texelsIn(umStart: number, voxelUm: number, valid: number, lo: number, hi: number): [number, number] | null {
+  const a = Math.max(0, (lo - umStart) / voxelUm);
+  const b = Math.min(valid, (hi - umStart) / voxelUm);
+  return b > a ? [a, b] : null;
+}
+
 /** Keys of `level` the footprint touches, nearest to `focus` (µm) first: the fetch order. */
 export function bricksFor(level: LevelGeom, foot: Footprint, focus: readonly [number, number]): BrickKey[] {
   const [Cz, Cy, Cx] = level.chunk;

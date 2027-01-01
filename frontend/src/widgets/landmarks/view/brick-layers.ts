@@ -48,6 +48,8 @@ export class BrickXR3DLayer extends CubeXR3DLayer {
 export type BrickLook = {
   channels: readonly { index: number; contrast: [number, number]; tint: string }[];
   render: RenderSettings;
+  /** Maximum intensity along the ray, across bricks too. */
+  mip: boolean;
 };
 
 /** What one brick layer needs: texels per chunk channel (z, y, x order), its shape, and where it sits. */
@@ -60,6 +62,9 @@ export type BrickDraw = {
   /** Voxels holding data (z, y, x); the rest of an edge chunk is fill. */
   valid: readonly [number, number, number];
   modelMatrix: Matrix4;
+  /** Texel columns and rows to draw (the x/y cut). */
+  columns: [number, number];
+  rows: [number, number];
   /** Texel planes to draw (see `planesIn`). */
   planes: [number, number];
   /** 0..1, multiplies the ray's coverage (crossfades). */
@@ -84,6 +89,14 @@ const BRICK_PARAMETERS = {
   blendAlphaOperation: "add",
   blendAlphaSrcFactor: "one",
   blendAlphaDstFactor: "one-minus-src-alpha",
+} as const;
+
+/** MIP keeps the brightest of the bricks along a ray, as one brick does along its own. */
+const MIP_PARAMETERS = {
+  ...BRICK_PARAMETERS,
+  blendColorOperation: "max",
+  blendColorSrcFactor: "one",
+  blendColorDstFactor: "one",
 } as const;
 
 const IDENTITY = new Matrix4();
@@ -113,8 +126,8 @@ export function brickLayer(d: BrickDraw, look: BrickLook, dtype: string): BrickX
     physicalSizeScalingMatrix: IDENTITY,
     resolutionMatrix: IDENTITY,
     modelMatrix: d.modelMatrix,
-    xSlice: [0, d.valid[2]],
-    ySlice: [0, d.valid[1]],
+    xSlice: d.columns,
+    ySlice: d.rows,
     zSlice: d.planes,
     contrastLimits,
     cubeTraitContrast: contrastLimits,
@@ -123,17 +136,23 @@ export function brickLayer(d: BrickDraw, look: BrickLook, dtype: string): BrickX
     selections: look.channels.map((c) => ({ c: c.index })),
     channelPalettes: look.channels.map((c) => tintPalette(c.tint)),
     render: look.render,
-    imageMode: "additive",
+    imageMode: look.mip ? "mip" : "additive",
     showImage: true,
     cubeFade: d.alpha,
     clippingPlanes: [],
     extensions: n > 1 ? CUBE_EXTENSIONS_MULTI : CUBE_EXTENSIONS,
     pickable: false,
-    parameters: BRICK_PARAMETERS,
+    parameters: look.mip ? MIP_PARAMETERS : BRICK_PARAMETERS,
   });
 }
 
 /** The look from the image channel rows (`_image_channels`): the cube's channels, tints and render defaults. */
-export function brickLook(rows: readonly ImageChannelRow[], fallback: [number, number]): BrickLook {
-  return { channels: cubeImageChannels([...rows], null, fallback), render: DEFAULT_RENDER };
+export function brickLook(
+  rows: readonly ImageChannelRow[],
+  fallback: [number, number],
+  { alpha, gamma, mip }: { alpha: number; gamma: number; mip: boolean },
+): BrickLook {
+  // The Image layer's default opacity (0.55) is the volume's default strength.
+  const render = { ...DEFAULT_RENDER, imageAlpha: DEFAULT_RENDER.imageAlpha * (alpha / 0.55), imageGamma: gamma };
+  return { channels: cubeImageChannels([...rows], null, fallback), render, mip };
 }

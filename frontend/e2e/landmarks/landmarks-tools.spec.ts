@@ -213,7 +213,7 @@ test.describe("LandmarksWidget tool completeness", () => {
     expect((await vertex())[1]).toBeCloseTo(before[1], 5);
   });
 
-  test("node mode: drag a vertex, insert via midpoint, then delete", async ({
+  test("selected landmark: drag a vertex, insert via midpoint, then delete", async ({
     page,
   }) => {
     const { worldToScreen } = await calibrate(page);
@@ -234,10 +234,6 @@ test.describe("LandmarksWidget tool completeness", () => {
       selected_kind: "landmark",
       selected_index: 0,
     });
-
-    // Node interactions require node mode (select mode never hit-tests vertices).
-    await page.getByRole("radio", { name: "Node", exact: true }).click();
-    await expect.poll(() => getModel(page, "mode")).toBe("node");
 
     // Drag the first vertex to a new world position.
     const target: [number, number] = [xMin + spanX * 0.35, yMin + spanY * 0.45];
@@ -260,10 +256,7 @@ test.describe("LandmarksWidget tool completeness", () => {
     await expect.poll(async () => (await landmarks(page))[0].vertices.length).toBe(2);
     expect((await landmarks(page)).length).toBe(1);
 
-    // Esc clears active node, then leaves node → select; Delete removes landmark.
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
-    await expect.poll(() => getModel(page, "mode")).toBe("select");
+    // With no active point, Delete removes the landmark.
     await setModel(page, { selected_kind: "landmark", selected_index: 0 });
     await page.keyboard.press("Delete");
     await expect.poll(async () => (await landmarks(page)).length).toBe(0);

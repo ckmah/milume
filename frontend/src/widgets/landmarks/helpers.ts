@@ -9,16 +9,10 @@ export { LANDMARK_COLORS, landmarkColor, landmarkStableColor };
 /** Keyboard shortcuts for the landmarks canvas (see engine handleKeyDown). */
 export const KEYBOARD_SHORTCUTS: { action: string; keys: string }[] = [
   { action: "Select", keys: "V" },
-  { action: "Node", keys: "N" },
-  { action: "Move", keys: "H" },
   { action: "Pan while held (any tool)", keys: "Space" },
   { action: "Inspect", keys: "I" },
   { action: "Collapse left / right panel", keys: "[ / ]" },
   { action: "Probe", keys: "P" },
-  { action: "Lasso", keys: "L" },
-  { action: "Square", keys: "R" },
-  { action: "Circle", keys: "O" },
-  { action: "Selection polygon", keys: "G" },
   { action: "Point", keys: "1" },
   { action: "Line", keys: "2" },
   { action: "Spline", keys: "3" },
@@ -31,26 +25,20 @@ export const KEYBOARD_SHORTCUTS: { action: string; keys: string }[] = [
   { action: "Cut", keys: "⌘/Ctrl+X" },
   { action: "Paste", keys: "⌘/Ctrl+V" },
   {
-    action: "Delete selected landmark or active node",
+    action: "Delete selected landmark or active point",
     keys: "⌫ / Delete",
   },
   { action: "Undo landmark edit", keys: "⌘/Ctrl+Z" },
-  { action: "Nudge selection or active node", keys: "Arrow keys" },
+  { action: "Nudge selection or active point", keys: "Arrow keys" },
   { action: "Finish draft", keys: "Enter" },
-  { action: "Cancel draft / leave node / deselect / clear probe", keys: "Esc" },
+  { action: "Cancel draft / deselect / clear probe", keys: "Esc" },
 ];
 
 /** Mode id → tooltip shortcut glyph. */
 export const MODE_SHORTCUTS: Record<string, string> = {
   select: "V",
-  node: "N",
-  move: "H",
   probe: "P",
   inspect: "I",
-  lasso: "L",
-  rectangle: "R",
-  ellipse: "O",
-  polygon: "G",
   point: "1",
   line: "2",
   spline: "3",
@@ -95,15 +83,9 @@ export function normalizeBufferSide(
 
 export const MODE_LABELS: Record<string, string> = {
   select: "Select",
-  node: "Node",
-  move: "Move",
   probe: "Probe",
   inspect: "Inspect",
   selection: "Selection",
-  lasso: "Lasso",
-  polygon: "Shape",
-  rectangle: "Square",
-  ellipse: "Circle",
   point: "Point",
   line: "Line",
   spline: "Spline",
@@ -111,26 +93,12 @@ export const MODE_LABELS: Record<string, string> = {
 };
 
 /** Top-level interaction tools (left ToggleGroup). */
-export const INTERACTION_MODE_IDS = ["select", "move", "inspect", "probe", "node"];
-/** Selection geometry modes (lasso dropdown on Topbar). */
-export const GEOMETRY_MODE_IDS = ["lasso", "rectangle", "ellipse", "polygon"];
+export const INTERACTION_MODE_IDS = ["select", "inspect", "probe"];
 export const LANDMARK_MODE_IDS = ["point", "line", "spline", "shape"];
 
-export function isGeometryMode(mode: string) {
-  return GEOMETRY_MODE_IDS.includes(mode);
-}
-
-/** Map concrete mode → left-group interaction value (empty when landmark/geometry). */
+/** Map concrete mode → left-group interaction value (empty when drawing a landmark). */
 export function interactionFromMode(mode: string) {
-  if (
-    mode === "select" ||
-    mode === "node" ||
-    mode === "move" ||
-    mode === "probe" ||
-    mode === "inspect"
-  )
-    return mode;
-  return "";
+  return INTERACTION_MODE_IDS.includes(mode) ? mode : "";
 }
 
 export type AnyModel = {

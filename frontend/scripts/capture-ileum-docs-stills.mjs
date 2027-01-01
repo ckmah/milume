@@ -278,7 +278,6 @@ async function main() {
     if (want("map")) await captureStillPair(browser, "index", "still-map", async (page) => {
       await numberCallouts(page, [
         '[aria-label="Select"]',
-        '[aria-label="Lasso. Right-click for shape menu."]',
         '[aria-label="Spline. Right-click for landmark menu."]',
         '[role="tab"][aria-selected="true"]',
         '[aria-label="Inspect"]',
@@ -288,11 +287,6 @@ async function main() {
 
     if (want("rulers")) await captureStillPair(browser, "navigate", "still-rulers", async (page) => {
       await setModel(page, { show_rulers: true });
-      await page.waitForTimeout(300);
-    }, HI);
-
-    if (want("dropdown")) await captureStillPair(browser, "select-regions", "still-dropdown", async (page) => {
-      await page.locator('[aria-label="Lasso. Right-click for shape menu."]').click({ button: "right" });
       await page.waitForTimeout(300);
     }, HI);
 

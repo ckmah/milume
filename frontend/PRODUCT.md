@@ -39,7 +39,7 @@ Notebook-native toolkit: best-in-class marimo/Jupyter widgets for spatial omics,
 
 **Shipped widgets**
 
-- `LandmarksWidget` — draw landmarks on tissue coordinates (point, line, spline, shape; lasso, rectangle and ellipse are shapes). Neighborhoods are saved `{seeds, mode, k|r}` rules. Cell hits via `cells_in(name)`. A SpatialData argument is updated on every annotation change per `docs/landmarks-spatialdata-contract.md`.
+- `LandmarksWidget` — draw landmarks on tissue coordinates (point, line, spline, shape). Neighborhoods are saved `{seeds, mode, k|r}` rules. Cell hits via `cells_in(name)`. A SpatialData argument is updated on every annotation change per `docs/landmarks-spatialdata-contract.md`.
 
 **Technical constraints**
 
@@ -89,7 +89,7 @@ Do not fabricate testimonials, case studies, benchmarks, or customer logos. Scre
 
 ## Accessibility & Inclusion
 
-Widget chrome (React/shadcn controls, labels, sliders, accordions) must meet WCAG 2.1 AA. Canvas-based spatial drawing (deck.gl landmarks layer) is pointer-primary: lasso, rectangle, and freehand landmark geometry require pointer or stylus input on the plot. Chrome around the canvas is fully keyboard-reachable.
+Widget chrome (React/shadcn controls, labels, sliders, accordions) must meet WCAG 2.1 AA. Canvas-based spatial drawing (deck.gl landmarks layer) is pointer-primary: landmark geometry requires pointer or stylus input on the plot. Chrome around the canvas is fully keyboard-reachable.
 
 **Chrome keyboard paths (Landmarks)**
 
@@ -98,11 +98,10 @@ Widget chrome (React/shadcn controls, labels, sliders, accordions) must meet WCA
 | Tab / Shift+Tab | Move focus across toolbar, docks, sliders, and menus inside the widget |
 | Arrow keys on toolbar | Change interaction mode when focus is on the tool cluster |
 | `[` or `]` | Collapse or show the side panel (ignored while typing in an input) |
-| Shift+`\` | Toggle minimise mode (panel bodies fold to headers) |
 | Escape | Close open context menus; exit transient overlays per focused control |
 | F | Exit widget fullscreen when fullscreen is active |
 | Arrow keys on pseudospace reorder handles | Reorder landmarks inside a pseudospace group |
-| Depth rail (when focused) | Arrow keys step Z (Shift multiplies step); Escape cancels an in-progress drag |
+| Depth rail (when focused) | Arrow keys move one end of the range; Shift+Up/Down slides the whole range 5 µm |
 
 **Shell resize** — The bottom **Resize height** control is a focusable button; it adjusts widget height with pointer drag and keeps the same focus ring as toolbar hits.
 

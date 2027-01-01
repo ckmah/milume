@@ -1,10 +1,12 @@
 import type { ImageChannelRow } from "@/widgets/landmarks/use-landmarks-model";
 import type { ChunkCache } from "@/widgets/volume-cube/chunk-cache";
+import type { CellPolygons } from "@/widgets/volume-cube/cell-mesh-source";
 import type { VolumeCommClient } from "@/widgets/volume-cube/volume-comm";
 
 import { type BrickXR3DLayer, brickLayer, brickLook } from "./brick-layers";
 import { BrickStore } from "./brick-store";
 import { type CellPoint, cellDiscs } from "./cell-discs";
+import { CellShapes } from "./cell-shapes";
 import type { Layer } from "@deck.gl/core";
 import type { Matrix4 } from "@math.gl/core";
 
@@ -15,6 +17,7 @@ import {
   brickModelMatrix,
   bricksFor,
   planesIn,
+  texelsIn,
   drawOrder,
   drawPlan,
   levelFor,
@@ -35,6 +38,7 @@ import {
   tiltFor,
   zoomAbout,
 } from "./camera";
+import { type Cuts, cutsFor } from "./cuts";
 import { MapView, mapViewportFor } from "./map-view";
 import { type VolumeSource, type VolumeTrait, hasTiltableVolume, openVolumeSource } from "./volume-source";
 
@@ -45,6 +49,9 @@ type ModelLike = { get(key: string): unknown };
 
 /** What the bricks did last frame, for probes and the plot host's data attributes. */
 export type BrickStats = { level: number | null; wanted: number; ready: number; drawn: number; loading: number };
+
+/** What to tell the user about the volume; null when there is nothing to say. */
+export type VolumeStatus = { state: "loading" } | { state: "error"; message: string } | null;
 
 /**
  * The map and the volume as one view: the engine asks what deck view state a
@@ -69,7 +76,12 @@ export function createUnifiedView({
   let source: VolumeSource | null = null;
   let store: BrickStore | null = null;
   let openedUrl = "";
+  let openError = "";
+  let lost = 0;
   let disposed = false;
+  const shapes = new CellShapes(comm, onChange);
+  let shapesDrawn = false;
+  let centroid = false;
   let stats: BrickStats = { level: null, wanted: 0, ready: 0, drawn: 0, loading: 0 };
 
   const volume = () => (model.get("volume") ?? {}) as VolumeTrait;
@@ -85,6 +97,7 @@ export function createUnifiedView({
     const url = vol.image_url ?? "";
     if (!hasTiltableVolume(vol) || url === openedUrl) return;
     openedUrl = url;
+    openError = "";
     openVolumeSource(vol, comm, cache).then(
       (s) => {
         if (disposed || openedUrl !== url) return;
@@ -94,7 +107,12 @@ export function createUnifiedView({
         onPolicyChange();
         onChange();
       },
-      (err: unknown) => console.warn("unified view: volume did not open:", err),
+      (err: unknown) => {
+        console.warn("unified view: volume did not open:", err);
+        if (disposed || openedUrl !== url) return;
+        openError = `The volume did not open: ${err instanceof Error ? err.message : String(err)}`;
+        onChange();
+      },
     );
   }
 
@@ -106,7 +124,16 @@ export function createUnifiedView({
   function look() {
     const vol = volume() as VolumeTrait & { channels?: ImageChannelRow[]; contrast_limits?: [number, number] };
     const rows = (model.get("_image_channels") as ImageChannelRow[] | undefined) ?? vol.channels ?? [];
-    return brickLook(rows, vol.contrast_limits ?? [0, 255]);
+    const number = (key: string, fallback: number) => {
+      const value = Number(model.get(key) ?? fallback);
+      return Number.isFinite(value) ? value : fallback;
+    };
+    const shown = model.get("_image_visible") !== false;
+    return brickLook(shown ? rows : [], vol.contrast_limits ?? [0, 255], {
+      alpha: number("_image_alpha", 0.55),
+      gamma: number("_inspect_gamma", 1),
+      mip: model.get("_image_mip") === true,
+    });
   }
 
   /** The selected z range as depths below the top face; the whole volume when there is none. */
@@ -119,7 +146,61 @@ export function createUnifiedView({
     return { near: clamp(top.zTopUm - hi), far: clamp(top.zTopUm - lo) };
   }
 
+  /** The cells in view as shapes, colored as the map's cell layer is. */
+  function shapeLayer(
+    flat: Layer,
+    cells: () => readonly CellPoint[],
+    c: Camera,
+    size: Size,
+    active: boolean,
+    depth: { near: number; far: number; cue: number },
+  ) {
+    const vol = volume() as VolumeTrait & { cells?: CellPolygons };
+    const fill = (flat.props.data as { attributes: { getFillColor?: { value: Uint8Array } } }).attributes.getFillColor;
+    if (!source || !fill) return null;
+    const vp = mapViewportFor(poseFor(c, size, policy(active)), size);
+    return shapes.layer({
+      cells: vol.cells,
+      rows: String(model.get("volume_cell_rows") ?? ""),
+      foot: footprintOf(vp, size, depth.far, depth.near),
+      focus: [c.x, c.y],
+      zTopUm: source.levels[0]!.zTopUm,
+      cue: depth.cue,
+      cuts: cuts(),
+      centroid: centroid ? { points: cells(), zTopUm: source.levels[0]!.zTopUm } : null,
+      colors: { key: JSON.stringify((flat.props as { updateTriggers?: { getFillColor?: unknown } }).updateTriggers?.getFillColor), value: fill.value },
+    });
+  }
+
+  /** What is cut away: the x/y box, and the z range once the volume's top face is known. */
+  function cuts(): Cuts {
+    const top = source?.levels[0];
+    const lo = Number(model.get("z_band_lo_um"));
+    const hi = Number(model.get("z_band_hi_um"));
+    // Unclamped, and a hair wide: a centre on an end of the range stays in.
+    const band: Cuts["band"] = top && hi > lo ? [top.zTopUm - hi - 0.01, top.zTopUm - lo + 0.01] : [-1e9, 1e9];
+    return cutsFor(model.get("volume_cut") as number[] | undefined, band);
+  }
+
   return {
+    setCentroidCut(on: boolean) {
+      centroid = on;
+      onChange();
+    },
+
+    /** Whether the z range is cut here, so the map's cell colors must not hide by it. */
+    cutsZ: () => !!source,
+
+    /** The volume's x/y extent in µm, or null before it opens. */
+    extent(): { x: [number, number]; y: [number, number] } | null {
+      const top = source?.levels[0];
+      if (!top) return null;
+      const [, ny, nx] = top.shape;
+      const [, vy, vx] = top.voxelUm;
+      const [, oy, ox] = top.originUm;
+      return { x: [ox, ox + nx * vx], y: [oy, oy + ny * vy] };
+    },
+
     /**
      * The deck view, carrying the controller props: deck rebuilds controllers only when a view or the
      * view state changes, and the derived pose leaves the view state equal, so a bare `controller`
@@ -157,6 +238,7 @@ export function createUnifiedView({
       const { volume: strength, pitch } = tiltFor(spanUm(c, size), pol);
       if (!source || !store || strength <= 0) {
         store?.want([], now);
+        lost = 0;
         stats = { level: null, wanted: 0, ready: 0, drawn: 0, loading: store?.counts().loading ?? 0 };
         return [];
       }
@@ -186,13 +268,17 @@ export function createUnifiedView({
       // Coverage saturates over a ray's many steps, so the per-sample scale is eased (cubic) to read as a fade.
       const paint = { ...base, render: { ...base.render, imageAlpha: base.render.imageAlpha * strength ** 3, depthCue: pitch / MAX_PITCH } };
       const layers: BrickXR3DLayer[] = [];
+      const cut = cuts();
       if (paint.channels.length) {
         for (const item of drawOrder(items, eye)) {
           const id = brickId(item.key);
           const texels = store.brick(id);
-          const voxelZ = source.levels[item.key.level]!.voxelUm[0];
+          const geom = source.levels[item.key.level]!;
+          const [voxelZ, voxelY, voxelX] = geom.voxelUm;
           const planes = planesIn(item.box, voxelZ, band.near, band.far);
-          if (!texels || !planes) continue;
+          const columns = texelsIn(item.box.um.x0, voxelX, item.box.valid[2], cut.box[0], cut.box[1]);
+          const rows = texelsIn(item.box.um.y0, voxelY, item.box.valid[1], cut.box[2], cut.box[3]);
+          if (!texels || !planes || !columns || !rows) continue;
           layers.push(
             brickLayer(
               {
@@ -203,6 +289,8 @@ export function createUnifiedView({
                 modelMatrix: matrixOf(source.levels[item.key.level]!, item.box),
                 alpha: item.alpha,
                 planes,
+                columns,
+                rows,
               },
               paint,
               source.dtype,
@@ -211,6 +299,7 @@ export function createUnifiedView({
         }
       }
       const counts = store.counts();
+      lost = wanted.filter((k) => store!.gaveUp(brickId(k))).length;
       stats = {
         level: level?.index ?? null,
         wanted: wanted.length,
@@ -228,8 +317,18 @@ export function createUnifiedView({
       const top = source?.levels[0];
       const zTopUm = top?.zTopUm ?? 0;
       const depth = { ...(top ? bandDepth(top) : { near: 0, far: 0 }), cue: source ? cue : 0 };
-      return over.map((layer) => (layer.id === "landmarks-points" ? cellDiscs(layer, cells(), zTopUm, depth) : layer));
+      return over.flatMap((layer) => {
+        if (layer.id !== "landmarks-points") return [layer];
+        const shape = top ? shapeLayer(layer, cells, c, size, active, depth) : null;
+        shapesDrawn = !!shape;
+        const discs = cellDiscs(layer, cells(), zTopUm, depth, cuts());
+        // The discs stay, hidden: a layer that leaves and returns strands its GPU vertex array.
+        return shape ? [discs.clone({ visible: !shape.covers }), shape.layer] : [discs];
+      });
     },
+
+    /** Whether the last frame drew cells as shapes (else discs). */
+    shapesDrawn: () => shapesDrawn,
 
     /**
      * The layers under the volume. The flat max projection is the overview and the stand-in
@@ -244,6 +343,12 @@ export function createUnifiedView({
     },
 
     stats: (): BrickStats => ({ ...stats }),
+
+    status(): VolumeStatus {
+      if (openError) return { state: "error", message: openError };
+      if (lost) return { state: "error", message: "Part of the volume did not load. Zoom out and back to retry." };
+      return stats.ready < stats.wanted ? { state: "loading" } : null;
+    },
 
     dispose() {
       disposed = true;

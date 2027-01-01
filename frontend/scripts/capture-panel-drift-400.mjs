@@ -52,15 +52,6 @@ async function main() {
   });
 
   await load(page);
-  await setModel(page, { selected_kind: "landmark", selected_index: 0 });
-  await page.getByTestId("toggle-minimise-panels").click();
-  await capture(page, "minimise-landmark");
-
-  await load(page);
-  await page.getByTestId("toggle-minimise-panels").hover();
-  await capture(page, "minimise-toggle-expanded");
-
-  await load(page);
   await setModel(page, { selected_kind: "selection", selected_index: 0 });
   await page.getByRole("tab", { name: "cat" }).click();
   await capture(page, "cat-selection");

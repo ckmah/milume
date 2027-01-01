@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Separator } from "@/components/ui/separator";
 import "./chrome/motion/skip-motion";
 
 import { useNotebookTheme } from "@/hooks/use-notebook-theme";
@@ -44,7 +45,6 @@ import { WidgetPortalContext } from "./chrome/widget-portal-context";
 import { cubeCellColoring } from "./cube-highlight";
 import { INSPECT_WINDOW_UM, mountEngine, type EngineHandle } from "./engine";
 import {
-  GEOMETRY_MODE_IDS,
   INTERACTION_MODE_IDS,
   LANDMARK_MODE_IDS,
   type AnyModel,
@@ -70,7 +70,6 @@ const InspectMinimapPanel = lazy(() =>
 
 const ALL_MODES = [
   ...INTERACTION_MODE_IDS,
-  ...GEOMETRY_MODE_IDS,
   ...LANDMARK_MODE_IDS,
 ];
 
@@ -121,8 +120,6 @@ export function LandmarksView({
   const [panelOpen, setPanelOpen] = useState(!unifiedView);
   const [shellTab, setShellTab] = useState<ShellTab>("layers");
   const tabBeforeInspect = useRef<ShellTab>("layers");
-  const [minimise, setMinimise] = useState(false);
-  const [rightCardExpanded, setRightCardExpanded] = useState(false);
   const savedHeightRef = useRef<number | null>(null);
   const wasFullscreenRef = useRef(false);
 
@@ -264,10 +261,6 @@ export function LandmarksView({
     if (unifiedView) setPanelOpen(false);
   }, [inspecting, unifiedView]);
 
-  useEffect(() => {
-    if (minimise) setRightCardExpanded(false);
-  }, [minimise]);
-
   const toolPillRef = useRef<HTMLDivElement>(null);
   const wasInspectingRef = useRef(inspecting);
   const pendingFocusMoveRef = useRef(false);
@@ -344,11 +337,6 @@ export function LandmarksView({
         Boolean(target?.closest?.("[contenteditable]"));
       if (editable) return;
 
-      if ((e.key === "\\" || e.code === "Backslash") && e.shiftKey) {
-        e.preventDefault();
-        setMinimise((m) => !m);
-        return;
-      }
 
       if (e.key !== "[" && e.key !== "]") return;
       e.preventDefault();
@@ -356,7 +344,7 @@ export function LandmarksView({
     };
     el.addEventListener("keydown", onKeyDown);
     return () => el.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [unifiedView]);
 
   useEffect(() => {
     if (isFullscreen && !wasFullscreenRef.current) {
@@ -435,7 +423,6 @@ export function LandmarksView({
         // Docks and peek tabs float over the open cube (landmarks.css).
         cubeOpen && "landmarks--cube-open",
         inspectCube.closing && "landmarks--cube-exiting",
-        minimise && "landmarks--minimise",
         !pointsHaveZ && "landmarks--no-z",
         lm._image_visible !== false &&
           Boolean(lm.volume?.image_url) &&
@@ -470,7 +457,6 @@ export function LandmarksView({
             }
             setShellTab(next);
           }}
-          minimiseChip={minimise && !rightCardExpanded}
           rail={
             <>
               <div
@@ -499,24 +485,21 @@ export function LandmarksView({
                 onMouseDown={(e) => e.stopPropagation()}
                 onWheel={(e) => e.stopPropagation()}
               >
-                <ViewCta
-                  lm={lm}
-                  minimise={minimise}
-                  onToggleMinimise={() => setMinimise((m) => !m)}
-                />
+                {unifiedView ? <Separator className="landmarks-shell__rule" /> : null}
+                <ViewCta lm={lm} />
               </div>
             </>
           }
           layers={
             <LayersPanel
               displayLabel={unifiedView ? "Display" : undefined}
+              stacked={unifiedView}
               lm={lm}
               engine={engine}
               snapshots={snapshots}
               snapshotVersion={snapshotVersion}
               stackZ={inspectCube.stackZ}
               onFocusEntry={inspectCube.focusEntry}
-              minimise={minimise}
               grouping={grouping}
               onGroupingChange={setGrouping}
               pseudospaceOrder={pseudospaceOrder}
@@ -528,9 +511,6 @@ export function LandmarksView({
             <ExploreTab
               lm={lm}
               engine={engine}
-              minimise={minimise}
-              rightCardExpanded={rightCardExpanded}
-              onExpandRightCard={() => setRightCardExpanded(true)}
               showInfo={false}
             />
           }

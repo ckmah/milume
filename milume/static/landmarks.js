@@ -115,7 +115,6 @@ const DECK_MODULES = {
 /** Landmark dashed stroke (path units / pixels). */
 const LANDMARK_DASH = [8, 5];
 /** Selection outline: dotted [dot, gap] in path units (pixels with widthUnits). */
-const SELECTION_DOT = [2, 4];
 
 /** Hide stock widget DOM; React/shadcn chrome calls the same handle methods. */
 const HIDDEN_WIDGET_STYLE = { display: "none" };
@@ -123,7 +122,6 @@ const OVERLAY_GL = { depthCompare: "always", depthWriteEnabled: false };
 
 const COLORS = LANDMARK_COLORS;
 const FALLBACK_POINT = LANDMARK_COLORS[0];
-const SEL_COLORS = ["#a3a3a3", "#8a8a8a", "#737373", "#c4c4c4"];
 const POINT_OPACITY = 0.8;
 const LANDMARK_OPACITY = 0.28;
 const STROKE_WIDTH = 2;
@@ -348,16 +346,26 @@ export function mountEngine({
   const legend = document.createElement("div");
   legend.className = "landmarks__legend";
   legend.hidden = true;
-  const scaleBar = document.createElement("div");
-  scaleBar.className = "landmarks-scale-bar";
-  scaleBar.dataset.testid = "map-scale-bar";
-  scaleBar.hidden = true;
-  const scaleRule = document.createElement("div");
-  scaleRule.className = "landmarks-scale-bar__rule";
-  const scaleLabel = document.createElement("div");
-  scaleLabel.className = "landmarks-scale-bar__label";
-  scaleBar.append(scaleRule, scaleLabel);
-  plotStack.append(webglCanvas, legend, scaleBar);
+  // The scale legend: one arm per data axis, each a round length as the view projects it.
+  const svgNode = (tag, attrs = {}) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+    return node;
+  };
+  const scaleAxes = svgNode("svg", { class: "landmarks-scale-axes", "data-testid": "map-scale-bar", role: "img" });
+  scaleAxes.style.display = "none";
+  const scaleArms = ["X", "Y", "Z"].map((name) => {
+    const group = svgNode("g", { "data-axis": name });
+    const line = svgNode("line", { x1: 0, y1: 0 });
+    const letter = svgNode("text", { "text-anchor": "middle", "dominant-baseline": "central" });
+    letter.textContent = name;
+    group.append(line, letter);
+    scaleAxes.append(group);
+    return { group, line, letter };
+  });
+  const scaleLabel = svgNode("text", { class: "landmarks-scale-axes__length", "text-anchor": "end" });
+  scaleAxes.append(scaleLabel);
+  plotStack.append(webglCanvas, legend, scaleAxes);
   host.append(plotStack);
 
   // React owns theme class apply (dark / landmarks--dark / landmarks--light).
@@ -383,7 +391,11 @@ export function mountEngine({
     if (!unifiedView || unified) return;
     const { createUnifiedView } = await import("../../frontend/src/widgets/landmarks/view/unified-view.ts");
     unified = createUnifiedView({ model, comm: volumeComm, cache: chunkCache, onChange: () => scheduleVolumeLayers(),
-      onPolicyChange: () => setViewState({}),
+      // The volume opened: recolor, now that the view cuts z itself.
+      onPolicyChange: () => {
+        setViewState({});
+        setDeckLayers();
+      },
     });
   }
   function viewSize() {
@@ -392,9 +404,31 @@ export function mountEngine({
       height: Math.max(1, plotH || webglCanvas.clientHeight || 1),
     };
   }
+  /** The user's turn and pitch on top of the zoom's tilt (unified view). */
+  let viewAngle = { orbit: 0, pitch: undefined };
+  function setViewAngle(next) {
+    viewAngle = next;
+    setViewState({});
+    for (const fn of viewStateListeners) fn(currentViewState);
+  }
+  /** Shift-drag spins (left/right) and pitches (up/down) the tilted view. */
+  function beginViewSpin(event) {
+    const start = { x: event.clientX, y: event.clientY, ...viewAngle, pitch: viewAngle.pitch ?? -90 - currentViewState.rotationX };
+    const gesture = new AbortController();
+    const end = () => gesture.abort();
+    window.addEventListener("mousemove", (e) => {
+      if (e.buttons === 0) return end();
+      setViewAngle({
+        orbit: start.orbit + (e.clientX - start.x) * 0.4,
+        pitch: Math.max(0, Math.min(60, start.pitch - (e.clientY - start.y) * 0.3)),
+      });
+    }, { signal: gesture.signal });
+    window.addEventListener("mouseup", end, { signal: gesture.signal });
+    window.addEventListener("blur", end, { signal: gesture.signal });
+  }
   function cameraOf(vs) {
     const z = Array.isArray(vs.zoom) ? vs.zoom[0] : vs.zoom;
-    return { x: vs.target?.[0] ?? 0, y: vs.target?.[1] ?? 0, zoom: z ?? 0, orbit: 0 };
+    return { x: vs.target?.[0] ?? 0, y: vs.target?.[1] ?? 0, zoom: z ?? 0, ...viewAngle };
   }
   /** The old Inspect flow owns the volume while its mode is on: the map stays flat and brick-free. */
   function unifiedActive() {
@@ -443,12 +477,19 @@ export function mountEngine({
     if (!unified || !currentViewState) return under;
     return unified.fadeUnder(under, cameraOf(currentViewState), viewSize(), unifiedActive());
   }
+  let lastVolumeStatus = "null";
   function publishBrickStats() {
     if (!unified) return;
     const s = unified.stats();
     host.dataset.bricksWanted = String(s.wanted);
     host.dataset.bricksReady = String(s.ready);
+    host.dataset.cellShapes = String(unified.shapesDrawn());
     host.dataset.bricksLevel = s.level == null ? "" : String(s.level);
+    const status = JSON.stringify(unified.status());
+    if (status !== lastVolumeStatus) {
+      lastVolumeStatus = status;
+      for (const fn of viewStateListeners) fn(currentViewState);
+    }
     const rx = currentViewState?.rotationX ?? -90;
     host.dataset.cameraPitch = String(Math.round((-90 - rx) * 100) / 100);
   }
@@ -505,7 +546,7 @@ export function mountEngine({
   /** Native Deck tooltip content (replaces engine-owned tooltip DOM). */
   function deckTooltip(info) {
     const drafting =
-      draft.length > 0 && ["polygon", "line", "spline", "shape"].includes(currentMode);
+      draft.length > 0 && ["line", "spline", "shape"].includes(currentMode);
     if (drafting) {
       const need = currentMode === "line" || currentMode === "spline" ? 2 : 3;
       return {
@@ -521,32 +562,29 @@ export function mountEngine({
   legend.addEventListener("mousedown", (e) => e.stopPropagation());
   legend.addEventListener("wheel", (e) => e.stopPropagation(), { passive: true });
 
-  const INTERACTION_MODES = ["select", "node", "move", "probe", "inspect"];
-  const GEOMETRY_MODES = ["lasso", "polygon", "rectangle", "ellipse"];
+  const INTERACTION_MODES = ["select", "probe", "inspect"];
   const LANDMARK_MODES = ["point", "line", "spline", "shape"];
-  const modes = [...INTERACTION_MODES, ...GEOMETRY_MODES, ...LANDMARK_MODES];
-  /** Single-key mode map (digits = landmark tools; letters = nav / selection). */
+  const modes = [...INTERACTION_MODES, ...LANDMARK_MODES];
+  /** Single-key mode map (digits = landmark tools; letters = the rest). */
   const MODE_BY_KEY = {
     v: "select",
-    n: "node",
-    h: "move",
     p: "probe",
     i: "inspect",
-    l: "lasso",
-    r: "rectangle",
-    o: "ellipse",
-    g: "polygon",
     1: "point",
     2: "line",
     3: "spline",
     4: "shape",
   };
   let currentMode = model.get("mode") || "select";
-  // Migrate legacy pick id "pointer" → select. (Older "select"=pan already remapped to move in prior releases.)
-  if (currentMode === "select") currentMode = "select";
-  if (!modes.includes(currentMode)) currentMode = modes[0] || "select";
-  /** When true (default in node mode), edge hover ghost + click inserts a vertex. */
-  let nodeInsertArmed = true;
+  /** A mode with no tool (e.g. a saved "lasso") falls back to select, in the trait too. */
+  function adoptMode() {
+    currentMode = model.get("mode") || "select";
+    if (modes.includes(currentMode)) return;
+    currentMode = "select";
+    model.set("mode", currentMode);
+    model.save_changes();
+  }
+  adoptMode();
 
   /** In-memory clipboard for landmark / selection copy-paste. */
   let editClipboard = null;
@@ -554,9 +592,6 @@ export function mountEngine({
   let hoverTarget = null;
   let hoverRaf = 0;
 
-  function isGeometryMode(mode) {
-    return ["lasso", "polygon", "rectangle", "ellipse"].includes(mode);
-  }
   function isLandmarkDrawMode(mode) {
     return ["point", "line", "spline", "shape"].includes(mode);
   }
@@ -577,7 +612,7 @@ export function mountEngine({
   let viewStateListeners = [];
   viewStateListeners.push(() => {
     mapImageBackdrop.noteViewChange?.();
-    updateScaleBar();
+    queueScaleBar();
   });
   /** `loading` until deck's first fit; `error` on init failure or timeout. */
   let plotBootstrap = { state: "loading" };
@@ -709,8 +744,9 @@ export function mountEngine({
     return { lo, hi };
   }
 
+  /** The unified view cuts cells to the z range itself, by slice or by centre, so colors keep them. */
   function zBandFadeActive() {
-    return pointsHaveFiniteZ;
+    return pointsHaveFiniteZ && !(unified?.cutsZ() && unifiedActive());
   }
 
   function applyZBandAlpha(alphaByte, z) {
@@ -919,7 +955,7 @@ export function mountEngine({
       model.get("z_band_lo_um"),
       model.get("z_band_hi_um"),
       model.get("z_focus_um"),
-      pointsHaveFiniteZ ? 1 : 0,
+      zBandFadeActive() ? 1 : 0,
     ].join("|");
   }
 
@@ -2767,44 +2803,17 @@ export function mountEngine({
   let lineStrokeActive = false;
   /** Pixel-distance² below this on mouseup → click, not drag (line authoring). */
   const LINE_CLICK_PX2 = 25;
-  /** Lasso: movement beyond this (px²) commits even with few move events (fast drags). */
-  const LASSO_CLICK_PX2 = LINE_CLICK_PX2;
-
-  function lassoMovedBeyondClick(path) {
-    if (!path || path.length < 2) return false;
-    const a = path[0];
-    let max2 = 0;
-    for (let i = 1; i < path.length; i++) {
-      const p = path[i];
-      const dx = p.px - a.px;
-      const dy = p.py - a.py;
-      const d2 = dx * dx + dy * dy;
-      if (d2 > max2) max2 = d2;
-    }
-    return max2 > LASSO_CLICK_PX2;
-  }
-
-  function shouldCommitLasso(path) {
-    if (!path || path.length < 2) return false;
-    if (path.length >= 3) return true;
-    return lassoMovedBeyondClick(path);
-  }
   let vertexDragIndex = -1;
   let vertexDragLandmarkIndex = -1;
-  /** Vertex index selected within the focused landmark (node mode); -1 = none. */
+  /** Vertex index selected within the focused landmark; -1 = none. */
   let activeVertexIndex = -1;
-  /** Hovered existing vertex of the focused landmark (node mode); -1 = none. */
+  /** Hovered existing vertex of the focused landmark; -1 = none. */
   let hoverVertexIndex = -1;
   /** Hover-ghost insertion point on the focused landmark's nearest edge, or null. */
   let hoverInsert = null;
   /** Snapshots of `landmarks` for Mod+Z; capped so memory stays bounded. */
   let landmarkUndoStack = [];
   const LANDMARK_UNDO_MAX = 40;
-  let isLassoing = false;
-  let lassoPath = [];
-  let isBoxing = false;
-  let boxStart = null;
-  let boxCurrent = null;
 
   function nextNumberedId(prefix, items) {
     const used = new Set((items || []).map((x) => String(x.id)));
@@ -2851,11 +2860,6 @@ export function mountEngine({
     draft = [];
     draftCursor = null;
     lineStrokeActive = false;
-    lassoPath = [];
-    isLassoing = false;
-    isBoxing = false;
-    boxStart = null;
-    boxCurrent = null;
   }
 
   /** Map a mouse/pointer event to deck viewport pixels (handles CSS scale on ancestors). */
@@ -2887,12 +2891,11 @@ export function mountEngine({
     return { x, y, px, py };
   }
 
-  /** Space held: pan like Move in any tool, without changing the synced mode. */
+  /** Space held: pan in any tool, without changing the synced mode. */
   let spacePan = false;
 
-  function panActive() {
-    return currentMode === "move" || spacePan;
-  }
+  /** Whether the pointer is over something a drag would take (drawn as the cursor). */
+  let overObject = false;
 
   function setSpacePan(on) {
     if (spacePan === on) return;
@@ -2908,9 +2911,9 @@ export function mountEngine({
   }
 
   function controllerProps() {
-    const pan = panActive();
     return {
-      dragPan: pan,
+      // Select is one pointer: a drag pans unless it starts on a landmark or its points.
+      dragPan: spacePan || currentMode === "select",
       scrollZoom: true,
       doubleClickZoom: false,
       touchRotate: false,
@@ -2918,11 +2921,8 @@ export function mountEngine({
   }
 
   function defaultCursor() {
-    if (panActive()) return "grab";
-    if (currentMode === "select") return "default";
-    if (currentMode === "node") return "default";
-    if (currentMode === "probe") return "crosshair";
-    if (currentMode === "inspect") return "crosshair";
+    if (spacePan) return "grab";
+    if (currentMode === "select") return overObject ? "pointer" : "grab";
     return "crosshair";
   }
 
@@ -3212,27 +3212,6 @@ export function mountEngine({
     return pts;
   }
 
-  function boxPolygon(a, b) {
-    if (currentMode === "ellipse") {
-      const cx = (a.x + b.x) / 2;
-      const cy = (a.y + b.y) / 2;
-      const rx = Math.abs(b.x - a.x) / 2;
-      const ry = Math.abs(b.y - a.y) / 2;
-      const pts = [];
-      for (let i = 0; i < 64; i++) {
-        const t = (i / 64) * Math.PI * 2;
-        pts.push([cx + rx * Math.cos(t), cy + ry * Math.sin(t)]);
-      }
-      return pts;
-    }
-    return [
-      [a.x, a.y],
-      [b.x, a.y],
-      [b.x, b.y],
-      [a.x, b.y],
-    ];
-  }
-
   function selectionPolygonData(sel) {
     if (sel.type === "polygon" || sel.type === "lasso") {
       return (sel.vertices || []).map(([x, y]) => [x, y]);
@@ -3489,7 +3468,7 @@ export function mountEngine({
           pick,
         );
         (lm.vertices || []).forEach(([x, y], vidx) => {
-          if (currentMode !== "node") return;
+          if (!(currentMode === "select" && selected)) return;
           const hoveredVertex = selected && vidx === hoverVertexIndex;
           const activeVertex =
             selected && vidx === activeVertexIndex && activeVertexIndex >= 0;
@@ -3511,7 +3490,7 @@ export function mountEngine({
           });
         });
         if (
-          currentMode === "node" &&
+          currentMode === "select" &&
           selected &&
           hoverInsert &&
           hoverInsert.landmarkIdx === i
@@ -3570,7 +3549,7 @@ export function mountEngine({
           }
         }
         (lm.vertices || []).forEach(([x, y], vidx) => {
-          if (currentMode !== "node") return;
+          if (!(currentMode === "select" && selected)) return;
           const hoveredVertex = selected && vidx === hoverVertexIndex;
           const activeVertex =
             selected && vidx === activeVertexIndex && activeVertexIndex >= 0;
@@ -3592,7 +3571,7 @@ export function mountEngine({
           });
         });
         if (
-          currentMode === "node" &&
+          currentMode === "select" &&
           selected &&
           hoverInsert &&
           hoverInsert.landmarkIdx === i
@@ -3761,12 +3740,9 @@ export function mountEngine({
 
   function buildDraftLayers() {
     if (!deckModules) return [];
-    const { PathLayer, PolygonLayer, ScatterplotLayer, PathStyleExtension } = deckModules;
-    const isSel = ["lasso", "polygon", "rectangle", "ellipse"].includes(currentMode);
-    // Preview color matches the next committed entity color.
-    const hex = isSel
-      ? SEL_COLORS[(model.get("selections") || []).length % SEL_COLORS.length]
-      : COLORS[(model.get("landmarks") || []).length % COLORS.length];
+    const { PathLayer, PolygonLayer, ScatterplotLayer } = deckModules;
+    // Preview color matches the next committed landmark's color.
+    const hex = COLORS[(model.get("landmarks") || []).length % COLORS.length];
     const line = hexToRgbaBytes(hex, 1);
     const fill = hexToRgbaBytes(hex, 0.15);
     const stroke = STROKE_WIDTH;
@@ -3775,15 +3751,11 @@ export function mountEngine({
     let polygon = null;
     let markers = [];
 
-    if (isLassoing && lassoPath.length >= 2) {
-      path = asPath(lassoPath);
-    } else if (isBoxing && boxStart && boxCurrent) {
-      polygon = boxPolygon(boxStart, boxCurrent);
-    } else if (draft.length) {
+    if (draft.length) {
       // Rubber-band: append live cursor after the last committed vertex.
       const preview =
         draftCursor &&
-        ["line", "spline", "shape", "polygon"].includes(currentMode)
+        ["line", "spline", "shape"].includes(currentMode)
           ? [...draft, draftCursor]
           : draft;
       const sampled =
@@ -3792,7 +3764,7 @@ export function mountEngine({
           : currentMode === "shape"
             ? cardinalSample(preview, DEFAULT_TENSION, 20, true)
             : preview;
-      if (currentMode === "polygon" || currentMode === "shape") {
+      if (currentMode === "shape") {
         polygon = asPath(sampled);
         path = asClosedPath(sampled);
       } else {
@@ -3801,7 +3773,7 @@ export function mountEngine({
       markers = draft.map((p) => ({ position: [p.x, p.y, 0], fill: line }));
       if (
         draftCursor &&
-        ["line", "spline", "shape", "polygon"].includes(currentMode)
+        ["line", "spline", "shape"].includes(currentMode)
       ) {
         markers.push({
           position: [draftCursor.x, draftCursor.y, 0],
@@ -3811,7 +3783,7 @@ export function mountEngine({
     }
 
     if (polygon && polygon.length >= 3) {
-      // Fill without stroke; dashed outline via PathLayer when selection.
+      // Fill without stroke; the outline is a PathLayer.
       layers.push(
         new PolygonLayer({
           id: "draft-polygon",
@@ -3828,7 +3800,7 @@ export function mountEngine({
       layers.push(
         new PathLayer({
           id: "draft-polygon-outline",
-          data: [{ path: outline, color: line, width: isSel ? 2 : stroke }],
+          data: [{ path: outline, color: line, width: stroke }],
           getPath: (d) => d.path,
           getColor: (d) => d.color,
           getWidth: (d) => d.width,
@@ -3837,20 +3809,13 @@ export function mountEngine({
           capRounded: true,
           pickable: false,
           parameters: OVERLAY_GL,
-          ...(isSel
-            ? {
-                getDashArray: SELECTION_DOT,
-                dashJustified: true,
-                extensions: [new PathStyleExtension({ dash: true, highPrecisionDash: true })],
-              }
-            : {}),
         })
       );
     } else if (path && path.length >= 2) {
       layers.push(
         new PathLayer({
           id: "draft-path",
-          data: [{ path, color: line, width: isSel ? 2 : stroke }],
+          data: [{ path, color: line, width: stroke }],
           getPath: (d) => d.path,
           getColor: (d) => d.color,
           getWidth: (d) => d.width,
@@ -3859,13 +3824,6 @@ export function mountEngine({
           capRounded: true,
           pickable: false,
           parameters: OVERLAY_GL,
-          ...(isSel
-            ? {
-                getDashArray: SELECTION_DOT,
-                dashJustified: true,
-                extensions: [new PathStyleExtension({ dash: true, highPrecisionDash: true })],
-              }
-            : {}),
         })
       );
     }
@@ -4112,7 +4070,7 @@ export function mountEngine({
   let inspectGesture = null;
   /** Aborts the press's window `mousemove` / `mouseup` / `blur` listeners (dragged and released anywhere). */
   let inspectGestureAbort = null;
-  /** Window capture listeners while lasso/box/drag gestures are in flight (deck picking canvas). */
+  /** Window capture listeners while a drag is in flight (deck picking canvas). */
   let plotGestureAbort = null;
   /** Window capture ends the gesture before the canvas `mouseup`; mark handled events. */
   const plotGestureHandledEvents = new WeakSet();
@@ -4234,8 +4192,6 @@ export function mountEngine({
 
   function plotGestureActive() {
     return (
-      isLassoing ||
-      isBoxing ||
       isDragging ||
       lineStrokeActive ||
       vertexDragIndex >= 0 ||
@@ -4253,7 +4209,7 @@ export function mountEngine({
   }
 
   /**
-   * Selection drags and lasso/box strokes follow the pointer on `window`
+   * Drags follow the pointer on `window`
    * (capture), like Inspect — deck's picking canvas swaps otherwise fire
    * `mouseleave` on the WebGL canvas and drop the gesture mid-stroke.
    */
@@ -4300,15 +4256,6 @@ export function mountEngine({
     window.addEventListener(
       "blur",
       () => {
-        if (isLassoing) {
-          isLassoing = false;
-          lassoPath = [];
-        }
-        if (isBoxing) {
-          isBoxing = false;
-          boxStart = null;
-          boxCurrent = null;
-        }
         endPlotGesture();
         setDeckLayers();
       },
@@ -4648,7 +4595,7 @@ export function mountEngine({
   }
 
   function niceScaleLength(pxPerDisplay) {
-    const raw = 88 / pxPerDisplay;
+    const raw = 48 / pxPerDisplay;
     if (!Number.isFinite(raw) || raw <= 0) return null;
     const exp = Math.floor(Math.log10(raw));
     const base = raw / 10 ** exp;
@@ -4661,26 +4608,68 @@ export function mountEngine({
     return String(rounded);
   }
 
+  /**
+   * Draw the arms from the view's centre, so a tilted view's perspective is the
+   * one at its focus. Z points up out of the tissue and has no length seen from above.
+   */
   function updateScaleBar() {
     const vp = deckgl?.getViewports?.()[0];
-    if (!vp?.project) {
-      scaleBar.hidden = true;
-      return;
-    }
-    const origin = vp.project([0, 0, 0]);
-    const one = vp.project([1, 0, 0]);
-    const pxPerWorld = Math.hypot(one[0] - origin[0], one[1] - origin[1]);
     const um = Number(model.get("_um_per_unit"));
     const known = Number.isFinite(um) && um > 0;
-    const pxPerDisplay = known ? pxPerWorld / um : pxPerWorld;
-    const length = niceScaleLength(pxPerDisplay);
-    if (!length || !(pxPerDisplay > 0)) {
-      scaleBar.hidden = true;
+    const [tx, ty] = currentViewState?.target ?? [];
+    let length = null;
+    let arms = null;
+    if (vp?.project && Number.isFinite(tx)) {
+      const origin = vp.project([tx, ty, 0]);
+      const armOf = ([dx, dy, dz], world) => {
+        const tip = vp.project([tx + dx * world, ty + dy * world, dz * world]);
+        return [tip[0] - origin[0], tip[1] - origin[1]];
+      };
+      const directions = [[1, 0, 0], [0, 1, 0], [0, 0, -1]];
+      const pxPerWorld = Math.max(...directions.map((d) => Math.hypot(...armOf(d, 1))));
+      length = niceScaleLength(known ? pxPerWorld / um : pxPerWorld);
+      if (length) arms = directions.map((d) => armOf(d, known ? length * um : length));
+    }
+    if (!arms) {
+      scaleAxes.style.display = "none";
       return;
     }
-    scaleBar.hidden = false;
-    scaleRule.style.width = `${length * pxPerDisplay}px`;
-    scaleLabel.textContent = scaleBarLabel(length, known);
+    const xs = [0];
+    const ys = [0];
+    arms.forEach(([x, y], i) => {
+      const { group, line, letter } = scaleArms[i];
+      const reach = Math.hypot(x, y);
+      group.style.display = reach < 6 ? "none" : "";
+      line.setAttribute("x2", x.toFixed(1));
+      line.setAttribute("y2", y.toFixed(1));
+      if (reach < 6) return;
+      const lx = x * (1 + 9 / reach);
+      const ly = y * (1 + 9 / reach);
+      letter.setAttribute("x", lx.toFixed(1));
+      letter.setAttribute("y", ly.toFixed(1));
+      xs.push(lx - 5, lx + 5);
+      ys.push(ly - 7, ly + 7);
+    });
+    const text = scaleBarLabel(length, known);
+    const right = Math.max(...xs);
+    const left = Math.min(Math.min(...xs), right - 7 * text.length);
+    const top = Math.min(...ys);
+    const height = Math.max(...ys) - top + 16;
+    scaleLabel.textContent = text;
+    scaleLabel.setAttribute("x", right.toFixed(1));
+    scaleLabel.setAttribute("y", (top + height - 3).toFixed(1));
+    scaleAxes.setAttribute("viewBox", `${left} ${top} ${right - left} ${height}`);
+    scaleAxes.setAttribute("width", String(right - left));
+    scaleAxes.setAttribute("height", String(height));
+    scaleAxes.setAttribute("aria-label", `Scale: each axis arm is ${text}`);
+    scaleAxes.style.display = "";
+  }
+
+  /** Deck redraws after view listeners run, so the viewport is read a frame later. */
+  let scaleRaf = 0;
+  function queueScaleBar() {
+    cancelAnimationFrame(scaleRaf);
+    scaleRaf = requestAnimationFrame(updateScaleBar);
   }
 
   function scaleBarLabel(length, known) {
@@ -4695,7 +4684,7 @@ export function mountEngine({
     layerRaf = requestAnimationFrame(() => {
       layerRaf = 0;
       publishDeckLayers(buildDeckLayers());
-      updateScaleBar();
+      queueScaleBar();
       maybePulsePendingViewTransition();
     });
   }
@@ -4769,11 +4758,15 @@ export function mountEngine({
         getCursor: ({ isDragging, isHovering }) => {
           if (isDragging) return "grabbing";
           if (spacePan) return "grab";
-          if (currentMode === "select" && isHovering) return "pointer";
+          if (currentMode === "select") return isHovering || overObject ? "pointer" : "grab";
           if (isLandmarkDrawMode(currentMode) && isHovering) return "pointer";
           return defaultCursor();
         },
-        onViewStateChange: ({ viewState }) => {
+        onViewStateChange: ({ viewState, interactionState }) => {
+          // Shift-drag turns the view; deck must not pan under it.
+          if (unified && interactionState?.isRotating) return;
+          // A drag that took a landmark or one of its points must not also pan.
+          if (currentMode === "select" && (isDragging || vertexDragIndex >= 0)) return;
           const fit = fitZoom ?? viewState.zoom ?? 0;
           const vs = withPose({
             ...viewState,
@@ -5153,64 +5146,6 @@ export function mountEngine({
 
   function newUid() {
     return globalThis.crypto?.randomUUID?.() || `uid-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  }
-
-  function shapeVerticesFromGeom(tempGeom) {
-    if (tempGeom.type === "polygon" || tempGeom.type === "lasso") {
-      return (tempGeom.vertices || []).map((v) => [Number(v[0]), Number(v[1])]);
-    }
-    if (tempGeom.type === "rectangle") {
-      const hw = Number(tempGeom.width) / 2;
-      const hh = Number(tempGeom.height) / 2;
-      const cx = Number(tempGeom.cx);
-      const cy = Number(tempGeom.cy);
-      return [
-        [cx - hw, cy - hh],
-        [cx + hw, cy - hh],
-        [cx + hw, cy + hh],
-        [cx - hw, cy + hh],
-      ];
-    }
-    if (tempGeom.type === "ellipse") {
-      const cx = Number(tempGeom.cx);
-      const cy = Number(tempGeom.cy);
-      const rx = Number(tempGeom.rx);
-      const ry = Number(tempGeom.ry);
-      const out = [];
-      for (let i = 0; i < 64; i++) {
-        const t = (2 * Math.PI * i) / 64;
-        out.push([cx + rx * Math.cos(t), cy + ry * Math.sin(t)]);
-      }
-      return out;
-    }
-    return [];
-  }
-
-  /** Lasso, polygon, rectangle and ellipse become a shape landmark. */
-  function commitShapeLandmark(tempGeom, extra) {
-    const vertices = shapeVerticesFromGeom(tempGeom);
-    if (vertices.length < 3) return false;
-    const landmarks = [...(model.get("landmarks") || [])];
-    const name = nextLandmarkId(landmarks);
-    landmarks.push({
-      uid: newUid(),
-      id: name,
-      name,
-      type: "shape",
-      vertices,
-      line_style: "solid",
-      color: COLORS[landmarks.length % COLORS.length],
-      tension: 0,
-      buffer_width: model.get("default_buffer_width") ?? 0,
-      buffer_side: DEFAULT_BUFFER_SIDE,
-      ...(extra || {}),
-    });
-    setLandmarks(model, landmarks);
-    model.set("selected_kind", "landmark");
-    model.set("selected_index", landmarks.length - 1);
-    resetToSelectMode();
-    model.save_changes();
-    return true;
   }
 
   function seedIndicesFor(focus) {
@@ -5623,25 +5558,13 @@ export function mountEngine({
   }
 
   function finishVertexDraft() {
-    const vertexModes = ["polygon", "line", "spline", "shape"];
+    const vertexModes = ["line", "spline", "shape"];
     if (!vertexModes.includes(currentMode)) return;
     const minVerts = currentMode === "line" || currentMode === "spline" ? 2 : 3;
     if (draft.length < minVerts) {
       draft = [];
       draftCursor = null;
       lineStrokeActive = false;
-      setDeckLayers();
-      return;
-    }
-    if (currentMode === "polygon") {
-      commitShapeLandmark({
-        type: "polygon",
-        vertices: draft.map((p) => [p.x, p.y]),
-      });
-      draft = [];
-      draftCursor = null;
-      lineStrokeActive = false;
-      updateUI();
       setDeckLayers();
       return;
     }
@@ -5874,8 +5797,41 @@ export function mountEngine({
     return { landmarkIdx: focus.index, afterIndex: best.afterIndex, x: best.x, y: best.y };
   }
 
+  /** Take the selected landmark's point under `pt`, or insert one on its edge. */
+  function grabNode(pt) {
+    const focus = landmarkFocus();
+    if (!focus) return false;
+    const landmarks = model.get("landmarks") || [];
+    const focusedLm = landmarks[focus.index];
+    if (!focusedLm || !NODE_EDITABLE.includes(focusedLm.type)) return false;
+    const vertexHit = hitTestVertex(pt);
+    if (vertexHit) {
+      activeVertexIndex = vertexHit.index;
+      startVertexDrag(vertexHit.index, vertexHit.landmarkIdx);
+      setDeckLayers();
+      return true;
+    }
+    if (hoverInsert && hoverInsert.landmarkIdx === focus.index) {
+      pushLandmarkUndo();
+      insertLandmarkVertex(model, hoverInsert.landmarkIdx, landmarks, hoverInsert.afterIndex, [hoverInsert.x, hoverInsert.y]);
+      activeVertexIndex = hoverInsert.afterIndex;
+      hoverInsert = null;
+      suppressClick = true;
+      setDeckLayers();
+      return true;
+    }
+    return false;
+  }
+
   function handleMouseDown(event) {
-    if (panActive()) return;
+    if (unified && event.shiftKey && event.button === 0 && unified.tilt(cameraOf(currentViewState), viewSize(), unifiedActive()) === "3d") {
+      event.preventDefault();
+      // The capture listener on the plot and the canvas's own both see the press.
+      event.stopPropagation();
+      beginViewSpin(event);
+      return;
+    }
+    if (spacePan) return;
     if (currentMode === "inspect") {
       if (event.button !== 0) return;
       event.preventDefault();
@@ -5891,13 +5847,14 @@ export function mountEngine({
     }
     // Right/middle clicks must not preventDefault — that blocks contextmenu.
     if (event.button !== 0) return;
-    // Select: landmark pick / whole-landmark drag only (no vertex hit-test).
+    // Select: landmark pick, whole-landmark drag, or the selected landmark's points.
     if (currentMode === "select") {
       event.preventDefault();
       webglCanvas.focus();
       const pt = eventPoint(event);
       if (!pt) return;
       didDrag = false;
+      if (grabNode(pt)) return;
       const hit = findHit(pt);
       if (hit?.kind === "landmark") {
         setSelected("landmark", hit.index);
@@ -5913,57 +5870,6 @@ export function mountEngine({
       activeVertexIndex = -1;
       return;
     }
-    // Node: vertex select/drag + optional edge insert; no whole-landmark drag.
-    if (currentMode === "node") {
-      event.preventDefault();
-      webglCanvas.focus();
-      const pt = eventPoint(event);
-      if (!pt) return;
-      didDrag = false;
-      const focus = landmarkFocus();
-      if (focus) {
-        const landmarks = model.get("landmarks") || [];
-        const focusedLm = landmarks[focus.index];
-        if (focusedLm && NODE_EDITABLE.includes(focusedLm.type)) {
-          const vertexHit = hitTestVertex(pt);
-          if (vertexHit) {
-            activeVertexIndex = vertexHit.index;
-            startVertexDrag(vertexHit.index, vertexHit.landmarkIdx);
-            setDeckLayers();
-            return;
-          }
-          if (
-            nodeInsertArmed &&
-            hoverInsert &&
-            hoverInsert.landmarkIdx === focus.index
-          ) {
-            pushLandmarkUndo();
-            insertLandmarkVertex(
-              model,
-              hoverInsert.landmarkIdx,
-              landmarks,
-              hoverInsert.afterIndex,
-              [hoverInsert.x, hoverInsert.y],
-            );
-            activeVertexIndex = hoverInsert.afterIndex;
-            hoverInsert = null;
-            suppressClick = true;
-            setDeckLayers();
-            return;
-          }
-        }
-      }
-      // Clicking another landmark focuses it for node editing.
-      const hit = findHit(pt);
-      if (hit?.kind === "landmark") {
-        setSelected("landmark", hit.index);
-        activeVertexIndex = -1;
-        hoverInsert = null;
-        hoverVertexIndex = -1;
-        setDeckLayers();
-      }
-      return;
-    }
     event.preventDefault();
     webglCanvas.focus();
     const pt = eventPoint(event);
@@ -5971,27 +5877,6 @@ export function mountEngine({
     didDrag = false;
 
     const hit = findHit(pt);
-
-    if (currentMode === "lasso") {
-      if (hit && hit.kind === "selection" && hit.kind === model.get("selected_kind") && hit.index === model.get("selected_index")) {
-        isDragging = true; dragStart = pt; dragKind = hit.kind; dragIndex = hit.index;
-        beginPlotGesture();
-        return;
-      }
-      // Selection mode: no inspect-pin; only activate existing selection regions.
-      if (hit?.kind === "selection") { setSelected(hit.kind, hit.index); suppressClick = true; return; }
-      isLassoing = true; lassoPath = [pt]; beginPlotGesture(); setDeckLayers(); return;
-    }
-
-    if (currentMode === "rectangle" || currentMode === "ellipse") {
-      if (hit && hit.kind === "selection" && hit.kind === model.get("selected_kind") && hit.index === model.get("selected_index")) {
-        isDragging = true; dragStart = pt; dragKind = hit.kind; dragIndex = hit.index;
-        beginPlotGesture();
-        return;
-      }
-      if (hit?.kind === "selection") { setSelected(hit.kind, hit.index); suppressClick = true; return; }
-      isBoxing = true; boxStart = pt; boxCurrent = pt; beginPlotGesture(); setDeckLayers(); return;
-    }
 
     if (draft.length === 0) {
       const kind = model.get("selected_kind");
@@ -6009,9 +5894,6 @@ export function mountEngine({
     const vertexHit = hitTestVertex(pt);
     if (
       vertexHit &&
-      currentMode !== "select" &&
-      currentMode !== "node" &&
-      currentMode !== "move" &&
       currentMode !== "probe"
     ) {
       startVertexDrag(vertexHit.index, vertexHit.landmarkIdx);
@@ -6020,7 +5902,7 @@ export function mountEngine({
     }
 
     // Line: mousedown places start; rubber-band until mouseup (or click-then-click).
-    // Spline/shape/polygon: click-to-add only (no drag stroke). Point: mouseup only.
+    // Spline/shape: click-to-add only (no drag stroke). Point: mouseup only.
     if (currentMode === "line" && draft.length === 0 && !hit) {
       draft = [pt];
       draftCursor = pt;
@@ -6045,8 +5927,6 @@ export function mountEngine({
       dragStart = pt;
       return;
     }
-    if (isLassoing) { lassoPath.push(pt); setDeckLayers(); return; }
-    if (isBoxing) { boxCurrent = pt; setDeckLayers(); return; }
 
     if (currentMode === "inspect") {
       webglCanvas.style.cursor = "crosshair";
@@ -6080,8 +5960,8 @@ export function mountEngine({
       return;
     }
 
-    // Node hover ghosts: node mode + a node-editable landmark focused.
-    if (currentMode === "node") {
+    // Point and edge ghosts on the selected landmark.
+    if (currentMode === "select") {
       const focus = landmarkFocus();
       const landmarks = focus ? model.get("landmarks") || [] : [];
       const focusedLm = focus ? landmarks[focus.index] : null;
@@ -6094,7 +5974,7 @@ export function mountEngine({
             webglCanvas.style.cursor = "grab";
             setDeckLayers();
           }
-        } else if (nodeInsertArmed) {
+        } else {
           const edgeHit = hitTestNearestEdge(pt);
           if (edgeHit) {
             hoverVertexIndex = -1;
@@ -6107,11 +5987,6 @@ export function mountEngine({
             webglCanvas.style.cursor = "default";
             setDeckLayers();
           }
-        } else if (hoverVertexIndex >= 0 || hoverInsert) {
-          hoverVertexIndex = -1;
-          hoverInsert = null;
-          webglCanvas.style.cursor = "default";
-          setDeckLayers();
         }
       } else if (hoverVertexIndex >= 0 || hoverInsert) {
         hoverVertexIndex = -1;
@@ -6123,10 +5998,16 @@ export function mountEngine({
       hoverInsert = null;
     }
 
-    // Rubber-band draft preview from last vertex → cursor (line/spline/shape/polygon).
+    if (currentMode === "select" && event.buttons === 0) {
+      const over = hoverVertexIndex >= 0 || !!hoverInsert || findHit(pt)?.kind === "landmark";
+      overObject = over;
+      webglCanvas.style.cursor = defaultCursor();
+    }
+
+    // Rubber-band draft preview from last vertex → cursor (line/spline/shape).
     if (
       draft.length > 0 &&
-      ["line", "spline", "shape", "polygon"].includes(currentMode)
+      ["line", "spline", "shape"].includes(currentMode)
     ) {
       draftCursor = pt;
       setDeckLayers();
@@ -6139,7 +6020,7 @@ export function mountEngine({
     if (spacePan) return;
     // An Inspect release is handled on `window` (handleInspectRelease).
     const vertexDragActive = vertexDragIndex >= 0 || vertexDragLandmarkIndex >= 0;
-    if ((currentMode === "select" || currentMode === "node" || currentMode === "move" || currentMode === "probe" || currentMode === "inspect") && !isDragging && !vertexDragActive) return;
+    if ((currentMode === "select" || currentMode === "probe" || currentMode === "inspect") && !isDragging && !vertexDragActive) return;
     const pt = eventPoint(event);
     if (isDragging && currentMode === "select") {
       isDragging = false;
@@ -6154,53 +6035,6 @@ export function mountEngine({
       }
       return;
     }
-    if (isLassoing) {
-      isLassoing = false;
-      if (pt) {
-        const last = lassoPath[lassoPath.length - 1];
-        if (!last || last.px !== pt.px || last.py !== pt.py) lassoPath.push(pt);
-      }
-      if (shouldCommitLasso(lassoPath)) {
-        commitShapeLandmark({
-          type: "lasso",
-          vertices: lassoPath.map((p) => [p.x, p.y]),
-        });
-      }
-      lassoPath = []; updateUI(); setDeckLayers(); return;
-    }
-    if (isBoxing) {
-      isBoxing = false;
-      if (boxStart && boxCurrent) {
-        const a = boxStart;
-        const b = boxCurrent;
-        const cx = (a.x + b.x) / 2;
-        const cy = (a.y + b.y) / 2;
-        const width = Math.abs(b.x - a.x);
-        const height = Math.abs(b.y - a.y);
-        if (width > 1e-6 && height > 1e-6) {
-          if (currentMode === "rectangle") {
-            commitShapeLandmark({
-              type: "rectangle",
-              cx,
-              cy,
-              width,
-              height,
-              angle: 0,
-            });
-          } else {
-            commitShapeLandmark({
-              type: "ellipse",
-              cx,
-              cy,
-              rx: width / 2,
-              ry: height / 2,
-              angle: 0,
-            });
-          }
-        }
-      }
-      boxStart = null; boxCurrent = null; updateUI(); setDeckLayers(); return;
-    }
     if (vertexDragIndex >= 0 || vertexDragLandmarkIndex >= 0) {
       vertexDragIndex = -1;
       vertexDragLandmarkIndex = -1;
@@ -6214,9 +6048,7 @@ export function mountEngine({
     }
     if (suppressClick) { suppressClick = false; return; }
     if (!pt) return;
-    // Geometry modes: lasso/rect/ellipse finish above; polygon vertices below.
-    if (currentMode === "select" || currentMode === "node" || currentMode === "move" || currentMode === "probe") return;
-    if (isGeometryMode(currentMode) && currentMode !== "polygon") return;
+    if (currentMode === "select" || currentMode === "probe") return;
 
     // Point: place at mouseup position (not mousedown).
     if (currentMode === "point") {
@@ -6280,8 +6112,8 @@ export function mountEngine({
       return;
     }
 
-    // Spline / shape / polygon: click-to-add vertices only (no click-drag stroke).
-    if (["spline", "shape", "polygon"].includes(currentMode)) {
+    // Spline / shape: click-to-add vertices only (no click-drag stroke).
+    if (["spline", "shape"].includes(currentMode)) {
       draft.push(pt);
       draftCursor = pt;
       setDeckLayers();
@@ -6294,9 +6126,8 @@ export function mountEngine({
     // on the plot. Ignore those for in-flight gestures; hover preview still clears.
     if (probeModeOn() && !pointerStillOnPlot(event)) clearProbeHover();
     if (clearInspectHover()) setDeckLayers();
-    // Lasso strokes need many move events; picking-buffer swaps can fire leave
-    // with a relatedTarget outside the widget while window capture still owns
-    // the gesture (box drags often finish before the first swap).
+    // Picking-buffer swaps can fire leave with a relatedTarget outside the widget
+    // while window capture still owns the gesture.
     if (plotGestureActive()) return;
     if (pointerStillOnPlot(event)) return;
     if (isDragging) {
@@ -6318,17 +6149,7 @@ export function mountEngine({
       hoverInsert = null;
       setDeckLayers();
     }
-    if (isLassoing) {
-      isLassoing = false;
-      lassoPath = [];
-      setDeckLayers();
-    }
-    if (isBoxing) {
-      isBoxing = false;
-      boxStart = null;
-      boxCurrent = null;
-      setDeckLayers();
-    } else if (draft.length) setDeckLayers();
+    if (draft.length) setDeckLayers();
     endPlotGesture();
   }
   function handleDblClick(e) {
@@ -6378,15 +6199,6 @@ export function mountEngine({
       return false;
     }
     return nodeInWidgetTree(event.target);
-  }
-
-  function selectionStrokeMode() {
-    return (
-      currentMode === "lasso" ||
-      currentMode === "rectangle" ||
-      currentMode === "ellipse" ||
-      currentMode === "polygon"
-    );
   }
 
   function cloneJson(value) {
@@ -6484,8 +6296,6 @@ export function mountEngine({
         if (landmarkUndoStack.length) landmarkUndoStack.pop();
         return true;
       }
-      // Whole-landmark delete only outside node mode (node mode requires an active vertex).
-      if (currentMode === "node") return false;
       pushLandmarkUndo();
       deleteLandmarkTrait(
         model,
@@ -6612,18 +6422,12 @@ export function mountEngine({
     if (key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      // Esc stack: clear active node → leave node mode → deselect / clear probe.
+      // Esc stack: clear the active point → deselect / clear probe.
       if (activeVertexIndex >= 0 || hoverInsert || hoverVertexIndex >= 0) {
         activeVertexIndex = -1;
         hoverVertexIndex = -1;
         hoverInsert = null;
         setDeckLayers();
-        return;
-      }
-      if (currentMode === "node") {
-        resetDraft();
-        model.set("mode", "select");
-        model.save_changes();
         return;
       }
       if (currentMode === "inspect") {
@@ -6859,7 +6663,7 @@ export function mountEngine({
   );
 
   function handleContextMenu(event) {
-    // Only the WebGL canvas — chrome right-clicks (e.g. lasso shape menu) own themselves.
+    // Only the WebGL canvas — chrome right-clicks (e.g. the landmark tool menu) own themselves.
     const path =
       typeof event.composedPath === "function" ? event.composedPath() : null;
     let onCanvas = false;
@@ -6877,8 +6681,8 @@ export function mountEngine({
     if (!onCanvas) return;
     event.preventDefault();
     event.stopPropagation();
-    // Landmark context menu in select or node mode (node adds vertex/edge actions).
-    if (currentMode !== "select" && currentMode !== "node") return;
+    // Landmark context menu; on the selected landmark's points and edges it adds their actions.
+    if (currentMode !== "select") return;
     const pt = eventPoint(event);
     if (!pt) return;
     const hit = findHit(pt, 14);
@@ -6889,7 +6693,7 @@ export function mountEngine({
     let afterIndex = -1;
     let insertX = null;
     let insertY = null;
-    if (currentMode === "node") {
+    if (NODE_EDITABLE.includes((model.get("landmarks") || [])[hit.index]?.type)) {
       const vertexHit = hitTestVertex(pt);
       if (vertexHit && vertexHit.landmarkIdx === hit.index) {
         hitKind = "vertex";
@@ -7007,29 +6811,6 @@ export function mountEngine({
     { capture: true, signal },
   );
   window.addEventListener("blur", () => setSpacePan(false), { signal });
-  window.addEventListener(
-    "selectstart",
-    (e) => {
-      if (selectionStrokeMode() && eventInWidget(e)) e.preventDefault();
-    },
-    { capture: true, signal },
-  );
-  window.addEventListener(
-    "mousedown",
-    (e) => {
-      if (e.button !== 0 || !selectionStrokeMode()) return;
-      const path =
-        typeof e.composedPath === "function" ? e.composedPath() : [e.target];
-      const onPlot = path.some(
-        (node) =>
-          node === webglCanvas ||
-          (node instanceof HTMLCanvasElement &&
-            (host.contains(node) || plotStack.contains(node))),
-      );
-      if (onPlot && eventInWidget(e)) e.preventDefault();
-    },
-    { capture: true, signal },
-  );
   document.addEventListener("contextmenu", handleContextMenu, {
     capture: true,
     signal,
@@ -7059,15 +6840,10 @@ export function mountEngine({
     });
   });
   onChange("mode", () => {
-    currentMode = model.get("mode");
-    if (currentMode === "pointer") currentMode = "select";
+    adoptMode();
     endInspectGesture();
     clearInspectHover();
-    if (currentMode === "node") nodeInsertArmed = true;
-    else {
-      activeVertexIndex = -1;
-      nodeInsertArmed = true;
-    }
+    activeVertexIndex = -1;
     hoverTarget = null;
     hoverVertexIndex = -1;
     hoverInsert = null;
@@ -7168,6 +6944,7 @@ export function mountEngine({
       setDeckLayers();
     });
   });
+  onChange("volume_cut", () => setDeckLayers());
   ["z_band_lo_um", "z_band_hi_um", "z_focus_um"].forEach((k) => {
     onChange(k, () => {
       mapImageBackdrop.noteZBandChange();
@@ -7179,9 +6956,9 @@ export function mountEngine({
     });
   });
   onChange("_um_per_unit", () => {
-    updateScaleBar();
+    queueScaleBar();
   });
-  ["volume", "_image_channels", "_image_visible", "_image_alpha"].forEach((k) => {
+  ["volume", "_image_channels", "_image_visible", "_image_alpha", "_inspect_gamma", "_image_mip"].forEach((k) => {
     onChange(k, () => {
       syncImageLayerClass();
       mapImageBackdrop.syncFromModel(currentViewState);
@@ -7347,14 +7124,6 @@ export function mountEngine({
       setDeckLayers();
       return true;
     },
-    setNodeInsertArmed: (armed) => {
-      nodeInsertArmed = !!armed;
-      if (!nodeInsertArmed) {
-        hoverInsert = null;
-        setDeckLayers();
-      }
-    },
-    getNodeInsertArmed: () => nodeInsertArmed,
     getActiveVertexIndex: () => activeVertexIndex,
     getViewState: () => (currentViewState ? { ...currentViewState } : null),
     /** "2d" or "3d" in the unified view; null when there is no volume to tilt into. */
@@ -7365,7 +7134,15 @@ export function mountEngine({
       if (!unified || !currentViewState) return;
       zoomBy(unified.zoomForTilt(want, viewSize()) - cameraOf(currentViewState).zoom);
     },
+    /** Turn and pitch the tilted view; `{}` goes back to the zoom's own angle. */
+    setViewAngle: ({ orbit = 0, pitch } = {}) => setViewAngle({ orbit, pitch }),
+    /** Unified view: cut cell shapes whole, by their centre, instead of slicing them. */
+    setCentroidCut: (on) => unified?.setCentroidCut(on),
+    /** The volume's x/y extent in µm (the range of the x and y cuts); null before it opens. */
+    getVolumeExtent: () => unified?.extent() ?? null,
     getBrickStats: () => unified?.stats() ?? null,
+    /** Loading or failed, for the view's status line; null otherwise. */
+    getVolumeStatus: () => unified?.status() ?? null,
     /** Probe: the map point (µm, depth 0) under a canvas pixel, as picking sees it. */
     mapPointAt: (px, py) => {
       const vp = deckgl?.isInitialized ? deckgl.getViewports()[0] : null;
@@ -7433,14 +7210,11 @@ export function mountEngine({
       if (!deckgl?.isInitialized) return null;
       const vp = deckgl.getViewports()?.[0];
       if (vp && vp.width > 0 && vp.height > 0) {
-        const a = vp.unproject([0, vp.height]);
-        const b = vp.unproject([vp.width, 0]);
-        return [
-          Math.min(a[0], b[0]),
-          Math.min(a[1], b[1]),
-          Math.max(a[0], b[0]),
-          Math.max(a[1], b[1]),
-        ];
+        // All four corners: a turned or pitched view is not an axis-aligned box.
+        const corners = [[0, 0], [vp.width, 0], [0, vp.height], [vp.width, vp.height]].map((p) => vp.unproject(p));
+        const xs = corners.map((c) => c[0]);
+        const ys = corners.map((c) => c[1]);
+        return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
       }
       // Fallback from orthographic viewState (common-space target + zoom).
       const vs = currentViewState;
@@ -7627,13 +7401,6 @@ export function mountEngine({
         vertexCount: draft.length,
         lineStrokeActive: Boolean(lineStrokeActive),
         hasCursor: draftCursor != null,
-      };
-    },
-    getSelectionGesture() {
-      return {
-        isLassoing,
-        lassoPathLength: lassoPath.length,
-        isBoxing,
       };
     },
     getPlotSurfaceSize() {

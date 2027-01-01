@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Footprint } from "./camera";
-import {
+import { texelsIn,
   type BrickEntry,
   type BrickKey,
   type LevelGeom,
@@ -190,4 +190,9 @@ test("ringFor: the bricks around the view, within what the budget leaves", () =>
   assert.equal(ring.length, 8);
   assert.ok(!ring.map(brickId).includes(brickId(wanted[0]!)));
   assert.equal(ringFor(level, foot, [160, 160], wanted, 3 * 16 * 64 * 64).length, 2);
+});
+
+test("an x or y cut trims a brick to the texels inside it", () => {
+  assert.deepEqual(texelsIn(100, 2, 10, 104, 1000), [2, 10]);
+  assert.equal(texelsIn(100, 2, 10, 200, 300), null);
 });

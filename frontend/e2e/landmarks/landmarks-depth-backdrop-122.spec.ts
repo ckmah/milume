@@ -300,10 +300,7 @@ test.describe("depth backdrop (#122) — colon 3D volume", () => {
     expect(await readout.evaluate((el) => getComputedStyle(el).fontSize)).toBe("11px");
 
     const main = readout.locator(".landmarks-depth-rail__readout-main");
-    await expect.poll(async () => main.textContent()).toMatch(/^\d+ ± \d+$/);
-
-    const subText = await readout.locator(".landmarks-depth-rail__readout-sub").textContent();
-    expect(subText).toMatch(/^\d+–\d+ µm$/);
+    await expect.poll(async () => main.textContent()).toMatch(/^\d+–\d+ µm$/);
 
     const overflow = await readout.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
     expect(overflow).toBe(true);
@@ -311,18 +308,14 @@ test.describe("depth backdrop (#122) — colon 3D volume", () => {
     await page.mouse.up();
   });
 
-  test("symmetric band readout uses whole numbers on one line", async ({ page }) => {
+  test("band readout is the range in whole µm on one line", async ({ page }) => {
     await expect(page.getByTestId("depth-rail")).toBeVisible();
     const focus = Math.round((await getModel(page, "z_focus_um")) as number);
     const lo = focus - 5;
     const hi = focus + 5;
     await setModel(page, { z_focus_um: focus, z_band_lo_um: lo, z_band_hi_um: hi });
     const rail = page.getByTestId("depth-rail");
-    const half = 5;
-    await expect.poll(async () => rail.locator(".landmarks-depth-rail__readout-main").textContent()).toBe(
-      `${focus} ± ${half}`,
-    );
-    await expect(rail.locator(".landmarks-depth-rail__readout-sub")).toHaveText(`${lo}–${hi} µm`);
+    await expect(rail.locator(".landmarks-depth-rail__readout-main")).toHaveText(`${lo}–${hi} µm`);
     const readout = rail.locator(".landmarks-depth-rail__readout");
     const railBox = await rail.boundingBox();
     const readoutBox = await readout.boundingBox();

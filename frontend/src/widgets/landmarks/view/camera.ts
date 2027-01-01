@@ -22,8 +22,10 @@ export type Camera = {
   y: number;
   /** log2(px per µm) at the focus. */
   zoom: number;
-  /** Turntable offset (degrees) added to the policy's orbit; 0 until a later phase lets the user orbit. */
+  /** The user's turn about the depth axis (degrees); flattens back to north-up as the policy flattens. */
   orbit: number;
+  /** The user's pitch (degrees) in place of the policy's full tilt; absent: the policy's. */
+  pitch?: number;
 };
 
 /** What deck renders (an OrbitView view state). Derived, never stored. */
@@ -64,6 +66,9 @@ export type Tilt = { pitch: number; orbit: number; volume: number };
 
 const FLAT: Tilt = { pitch: 0, orbit: 0, volume: 0 };
 
+/** Steepest pitch a user can pick: past it the top of the view looks over the map's edge into nothing. */
+export const MAX_USER_PITCH = 60;
+
 /** µm across the shorter side of the view at the focus. */
 export function spanUm(c: Camera, size: Size): number {
   return Math.min(size.width, size.height) / 2 ** c.zoom;
@@ -91,11 +96,13 @@ export function tiltFor(span: number, policy: ZoomPolicy = ZOOM_POLICY): Tilt {
 
 export function poseFor(c: Camera, size: Size, policy: ZoomPolicy = ZOOM_POLICY): Pose {
   const { pitch, orbit } = tiltFor(spanUm(c, size), policy);
+  // How far the zoom is into the tilt, 0..1: the user's turn and pitch ease in and out with it.
+  const into = pitch / Math.max(1, ...policy.map((row) => row.pitch));
   return {
     target: [c.x, c.y, 0],
     zoom: c.zoom,
-    rotationX: -90 - pitch,
-    rotationOrbit: orbit + c.orbit,
+    rotationX: -90 - (c.pitch === undefined ? pitch : c.pitch * into),
+    rotationOrbit: orbit + c.orbit * into,
   };
 }
 

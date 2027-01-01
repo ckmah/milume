@@ -80,8 +80,8 @@ _Avoid_: developer, maintainer
 
 **Landmark**:
 A user-placed geometric annotation on tissue coordinates (point, line, spline,
-or shape), with an optional buffer. Lasso, polygon, rectangle, ellipse and the
-inspect square are shape landmarks. The widget writes them into the SpatialData
+or shape), with an optional buffer. A drawn region and the inspect square are
+shape landmarks. The widget writes them into the SpatialData
 it was given. See `docs/landmarks-spatialdata-contract.md`.
 _Avoid_: a second annotation type for drawn regions; storing membership as index lists
 

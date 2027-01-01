@@ -39,8 +39,6 @@ export type EngineHandle = {
     afterIndex: number,
     xy: [number, number] | number[],
   ): boolean;
-  setNodeInsertArmed(armed: boolean): void;
-  getNodeInsertArmed(): boolean;
   getActiveVertexIndex(): number;
   getLayerIds(): string[];
   /** Probe: the unified view's bricks last frame (null without the unified view). */
@@ -65,6 +63,16 @@ export type EngineHandle = {
   getViewTilt(): "2d" | "3d" | null;
   /** Zoom to where the unified view is flat or tilted: the tilt follows zoom. */
   setViewTilt(want: "2d" | "3d"): void;
+  /** Turn and pitch the tilted view (degrees); `{}` goes back to the zoom's own angle. */
+  setViewAngle(angle?: { orbit?: number; pitch?: number }): void;
+  /** Cut cell shapes whole, by their centre, instead of slicing them at the ranges. */
+  setCentroidCut(on: boolean): void;
+  /** The volume's x/y extent in µm; null before it opens. */
+  getVolumeExtent(): { x: [number, number]; y: [number, number] } | null;
+  /** Loading or failed, for the view's status line; null otherwise. */
+  getVolumeStatus(): { state: "loading" } | { state: "error"; message: string } | null;
+  /** The plot's size in CSS px. */
+  getPlotSurfaceSize(): { plotW: number; plotH: number };
   getViewState(): {
     target?: number[];
     zoom?: number;

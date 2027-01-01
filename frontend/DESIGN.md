@@ -36,6 +36,15 @@ The retired "Tactical" skin (gold accent, corner brackets, uppercase monospace l
 - Active toolbar buttons are foreground-filled (`--foreground` fill, `--background` glyph).
 - Focus uses the component's ring (`--ring`).
 
+## Surfaces
+
+Chrome has two kinds of surface, both solid `--popover` or `--card`: no blur, no see-through fill.
+
+- **Attached** (rail, panel): flush against the widget and each other, square, divided by a 1px line of 10% `--foreground`. No gap between the rail and an open panel.
+- **Floating** (map cards, top bar, minimap): the stock shadcn card edge, the same 1px line all round with `--radius` corners.
+
+On the rail every button is 32px square with a 16px glyph. A menu arrow sits in the button's corner, so it does not shift the glyph.
+
 ## Type and rows
 
 - The panel has one text size, `text-xs`. A title differs by weight, a secondary line by `--muted-foreground`. `npm run check:chrome` rejects new one-off sizes.
@@ -48,9 +57,9 @@ The shell is a three-column grid (`chrome/shell.tsx`):
 
 | Column | Width | Holds |
 | ------ | ----- | ----- |
-| Rail | 40px | Drawing tools, selection tools, view and minimise controls, panel toggle |
+| Rail | 40px | Pointer and drawing tools, view controls, panel toggle |
 | Panel | `--lm-dock-width` (17rem), collapsible | Tabs `Layers`, `Explore`, `Info`, `Inspect`, with the minimap in its footer |
-| Plot | the rest | Canvas, zoom and full screen controls, depth rail, scale bar |
+| Plot | the rest | Canvas, zoom and full screen controls, depth rail, scale legend |
 
 - Height is 550px by default, resizable from 400 to 1400px. Full screen fills the display.
 - Width follows the notebook cell. In marimo that is 740px (compact), 1110px (medium) or the window (full).
@@ -58,7 +67,7 @@ The shell is a three-column grid (`chrome/shell.tsx`):
 - Below 640px the widget adds `landmarks--narrow`, which hides or moves some plot controls.
 - Size from the widget box (container queries), never the page.
 - The `Layers` tab holds `Neighborhoods`, `Landmarks` and `Layers` in one accordion. One section is open at a time.
-- `[` and `]` both toggle the panel. `Shift+\` toggles minimise. Minimise never moves a control to another container.
+- `[` and `]` both toggle the panel.
 
 Sizes to check when layout changes: widths 390, 520, 740, 1110 and 1440px; heights 400, 550, 610 (marimo's edit-mode output cap) and 800px; full screen; light and dark. Resize the widget in the dev harness to these sizes; launching marimo is not needed for layout.
 
@@ -113,12 +122,22 @@ Zoom in, Zoom out, Reset view and Full screen show while the pointer is over the
 
 The flat map keeps the zoom card and the vertical depth rail.
 
+## Pointer
+
+A drag pans. A click selects. A drag on a landmark moves it, and on the selected landmark's points or edges edits them. Cells are picked with landmarks; there are no separate selection, move or node tools.
+
 ## Unified view panel and top bar
 
 In the unified view the plot keeps the width.
 
 - **Drawer.** The panel rests closed and slides over the plot from the rail. It has no tabs: the rail picks the page and a header names it, with a close button. The open page's rail button is tinted (`--accent`), never foreground-filled like an active tool. That button, the close button and Escape from the panel all close it. Entering Inspect opens it, and the Inspect tool reopens it. During Inspect the open panel takes its own column instead of sliding over the plot, and the minimap moves to its foot, so neither covers the cube.
-- **Layers page.** `Neighborhoods`, `Landmarks` and `Display` (`Display` is the docked panel's `Layers` section).
+- **Rail.** One pointer, then Inspect, Probe and the landmark menu; a divider; then the display switches (rulers, points/raster).
+- **Volume status.** A small card at the top centre says `Loading volume…`, or what failed. Nothing shows when all is well.
+- **Volume look.** The Image layer adds `Gamma` and `Max intensity`; its opacity and contrast drive the volume too.
+- **Scale legend.** A floating card at the bottom right, in the flat map and in 3D: an X, Y and Z arm from one corner, each the same round length as the view projects it, with that length under them. An arm too short to read, as Z is from above, is hidden. It is the only scale bar.
+- **Cuts.** The depth chip opens one range each for `Z`, `X` and `Y`: the range in µm over a histogram of cells that is also a two-thumb slider. Dragging between the thumbs slides the range, and it stops at an end without narrowing. A dragged thumb stops 5 µm short of the other one and never moves it. `Focused` shrinks all three to a cube half as wide as the view, on the view's centre; `All` opens them again. The ranges slice image, cells and shapes; the `Centroid` switch shows or hides whole cells by their centre instead.
+- **View angle.** In 3D the top-right card adds `Top`, `Iso` and `Side`; Shift-drag spins and pitches. Zooming out eases back to north-up and flat, and `Reset view` clears the angle. The scale legend follows the angle.
+- **Layers page.** `Neighborhoods`, `Landmarks` and `Display` (`Display` is the docked panel's `Layers` section). Each opens on its own, stacked from the top in one scrolling list, without animation.
 - **Cells page.** A `Color by` select, then what it colors. For categories this is one list, legend and summary together: swatch, name and share, with the cell count on hover, under a count line and a stacked bar of the first seven. With a selection the counts are the selected cells'.
 - **Overview.** The minimap sits on the plot, bottom left. The drawer covers it.
 - **Top bar.** One row, centred at the top of the plot. It shows the active tool's options (area shapes, landmark kinds, the Probe radius) and otherwise names the selected object, with its measurement, ahead of its options (`chrome/tool-bar.tsx`, `chrome/object-summary.tsx`, `chrome/selection-toolbar.tsx`). With neither, there is no bar. On a narrow plot it drops below the depth control.

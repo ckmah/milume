@@ -583,6 +583,7 @@ class LandmarksWidget(AnyWidget):
     _image_channels = traitlets.List(traitlets.Dict(), default_value=[]).tag(sync=True)
     _image_visible = traitlets.Bool(True).tag(sync=True)
     _image_alpha = traitlets.Float(0.55).tag(sync=True)
+    _image_mip = traitlets.Bool(False).tag(sync=True)  # volume: maximum intensity instead of accumulated
     _transcripts_xyz = traitlets.Unicode("").tag(sync=True)
     _transcripts_visible = traitlets.Bool(True).tag(sync=True)
     # Headless / notebook view of fields the chrome used to keep only in the browser.
@@ -1643,7 +1644,7 @@ class LandmarksWidget(AnyWidget):
             return
         warnings.warn(
             "LandmarksWidget.selections is deprecated and will be removed in 3.0; "
-            "assign ``landmarks`` instead (lasso, polygon, rectangle and ellipse are shape landmarks).",
+            "assign ``landmarks`` instead (a drawn region is a shape landmark).",
             DeprecationWarning,
             stacklevel=2,
         )

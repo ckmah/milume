@@ -946,11 +946,10 @@ test.describe("Landmarks inspect cube", () => {
 
   test("Exit and Esc go back to the tool used before Inspect", async ({ page }) => {
     const tools = page.getByRole("toolbar", { name: "Drawing tools" });
-    await tools.getByRole("radio", { name: "Move", exact: true }).click();
-    await expect.poll(() => getModel(page, "mode")).toBe("move");
+    await setModel(page, { mode: "point" });
     await openCubeAtCentre(page);
     await inspectTab(page).getByRole("button", { name: "Exit Inspect" }).click();
-    await expect.poll(() => getModel(page, "mode")).toBe("move");
+    await expect.poll(() => getModel(page, "mode")).toBe("point");
 
     await tools.getByRole("radio", { name: "Probe", exact: true }).click();
     await expect.poll(() => getModel(page, "mode")).toBe("probe");

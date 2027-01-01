@@ -1,4 +1,4 @@
-import { CircleDot, Grid2x2, Ruler, SquareMinus, SquarePlus } from "lucide-react";
+import { CircleDot, Grid2x2, Ruler } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -13,24 +13,14 @@ import {
 } from "./toolbar-chrome";
 
 /**
- * Soft Float View CTA — top-right. Points↔Raster toggle, rulers, minimise panels.
+ * Soft Float View CTA — top-right. Points↔Raster toggle and rulers.
  */
-export function ViewCta({
-  lm,
-  minimise,
-  onToggleMinimise,
-}: {
-  lm: LandmarksModel;
-  minimise: boolean;
-  onToggleMinimise: () => void;
-}) {
+export function ViewCta({ lm }: { lm: LandmarksModel }) {
   const rasterOn = (lm.render_mode || "points") === "raster";
   const rulersOn = !!lm.show_rulers;
   const onToggle = () => {
     lm.setRenderMode(rasterOn ? "points" : "raster");
   };
-
-  const minimiseLabel = minimise ? "Show panels" : "Minimize panels";
 
   return (
     <TooltipProvider delay={80}>
@@ -71,23 +61,6 @@ export function ViewCta({
                 <CircleDot className="size-4" data-testid="view-cta-icon-points" />
               )}
             </span>
-          </Button>
-        </Hint>
-        <Hint label={minimiseLabel} shortcut="Shift+\\">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={minimiseLabel}
-            data-testid="toggle-minimise-panels"
-            onClick={onToggleMinimise}
-            className={cn(chromeHitClass, "landmarks-view-minimise-toggle")}
-          >
-            {minimise ? (
-              <SquarePlus className="size-4" strokeWidth={2} aria-hidden />
-            ) : (
-              <SquareMinus className="size-4" strokeWidth={2} aria-hidden />
-            )}
           </Button>
         </Hint>
       </div>

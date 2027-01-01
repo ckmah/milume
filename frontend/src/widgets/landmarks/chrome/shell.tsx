@@ -41,7 +41,6 @@ export function LandmarkShell({
   onOpenChange,
   tab,
   onTabChange,
-  minimiseChip,
   rail,
   layers,
   explore,
@@ -58,8 +57,6 @@ export function LandmarkShell({
   onOpenChange: (open: boolean) => void;
   tab: ShellTab;
   onTabChange: (tab: ShellTab) => void;
-  /** Minimise still draws the color chip on the same dock. */
-  minimiseChip: boolean;
   rail: ReactNode;
   layers: ReactNode;
   explore: ReactNode;
@@ -145,7 +142,6 @@ export function LandmarkShell({
         onOpenChange={onOpenChange}
         className={cn(
           "landmarks-shell__slot landmarks__chrome-dock landmarks__chrome-dock--left landmarks__chrome-dock--right",
-          minimiseChip && "landmarks__chrome-dock--right-chip",
         )}
         data-collapsed={open ? "false" : "true"}
         data-shell-panel=""

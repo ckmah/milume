@@ -9,8 +9,6 @@ import {
   bootLandmarksHarness,
   canvasBox,
   clickLandmarkTool,
-  drawLassoStroke,
-  drawLassoStrokeFast,
   getModel,
   getZoom,
   setModel,
@@ -335,25 +333,16 @@ test.describe("LandmarksWidget", () => {
     expect(hood.radiusDiskCount).toBe(0);
   });
 
-  test("Select / Node / Move / Probe and lasso geometry control", async ({ page }) => {
-    for (const name of ["Select", "Node", "Move", "Probe"]) {
-      await expect(page.getByRole("radio", { name, exact: true })).toBeVisible();
+  test("Select and Probe are the pointer tools; there is no selection-shape tool", async ({ page }) => {
+    for (const name of ["Probe", "Select"]) {
+      await page.getByRole("radio", { name, exact: true }).click();
+      await expect.poll(() => getModel(page, "mode")).toBe(name.toLowerCase());
     }
-    // Geometry is a right-click menu on the lasso button, not a ModeToggle radio.
-    await expect(page.getByRole("radio", { name: "Selection", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /Lasso/i })).toBeVisible();
-
-    await page.getByRole("button", { name: /Lasso/i }).click();
-    await expect.poll(() => getModel(page, "mode")).toBe("lasso");
-    for (const [radio, mode] of [
-      ["Move", "move"],
-      ["Probe", "probe"],
-      ["Node", "node"],
-      ["Select", "select"],
-    ] as const) {
-      await page.getByRole("radio", { name: radio, exact: true }).click();
-      await expect.poll(() => getModel(page, "mode")).toBe(mode);
-    }
+    for (const name of ["Node", "Move"]) await expect(page.getByRole("radio", { name, exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Lasso/i })).toHaveCount(0);
+    // A saved mode with no tool falls back to Select.
+    await setModel(page, { mode: "lasso" });
+    await expect.poll(() => getModel(page, "mode")).toBe("select");
   });
 
   test("select pin via model + Esc clears", async ({ page }) => {
@@ -480,11 +469,11 @@ test.describe("LandmarksWidget", () => {
     expect(await getModel(page, "selected_kind")).toBe("neighborhood");
   });
 
-  test("toolbar: interaction order, lasso and landmark dropdowns, cube icon", async ({ page }) => {
+  test("toolbar: interaction order, landmark dropdown, cube icon", async ({ page }) => {
     const bar = page.getByRole("toolbar", { name: "Drawing tools" });
     const radios = bar.getByRole("radio");
     const names = await radios.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-    expect(names).toEqual(["Select", "Move", "Inspect", "Probe", "Node"]);
+    expect(names).toEqual(["Select", "Inspect", "Probe"]);
     await expect(bar.locator('[aria-label="Inspect"] svg.lucide-box')).toHaveCount(1);
     const landmark = bar.getByRole("button", { name: /Spline\. Right-click for landmark menu/ });
     await landmark.click();
@@ -511,19 +500,19 @@ test.describe("LandmarksWidget", () => {
     await expect.poll(() => getModel(page, "mode")).toBe("spline");
   });
 
-  test("active lasso keeps its colours on hover in dark mode", async ({ page }) => {
-    const lasso = page.getByRole("button", { name: /Lasso\. Right-click for shape menu/ });
-    await lasso.click();
-    await lasso.hover();
-    const [bg, fg] = await lasso.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]);
+  test("active landmark tool keeps its colours on hover in dark mode", async ({ page }) => {
+    const draw = page.getByRole("button", { name: /Spline\. Right-click for landmark menu/ });
+    await draw.click();
+    await draw.hover();
+    const [bg, fg] = await draw.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]);
     expect(bg).not.toBe(fg);
     const select = page.getByRole("radio", { name: "Select" });
     await select.click();
     await select.hover();
     const onBg = await select.evaluate((el) => getComputedStyle(el).backgroundColor);
-    await lasso.click();
-    await lasso.hover();
-    expect(await lasso.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(onBg);
+    await draw.click();
+    await draw.hover();
+    expect(await draw.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(onBg);
   });
 
   test("at 600px width the main toolbar and View CTA do not overlap", async ({ page }) => {
@@ -588,7 +577,6 @@ test.describe("LandmarksWidget", () => {
     const box = await canvasBox(page);
     const target = () =>
       page.evaluate(() => (window as any).__landmarksEngine.getViewState()?.target as number[]);
-    const selectionCount = () => landmarkCount(page);
     const cx = box.x + box.width * 0.5;
     const cy = box.y + box.height * 0.5;
     const drag = async () => {
@@ -598,137 +586,28 @@ test.describe("LandmarksWidget", () => {
       await page.mouse.up();
     };
 
-    // Plain drag in Select does not pan.
-    const before = await target();
+    // Plain drag on empty map pans in Select.
+    const start = await target();
     await drag();
-    expect(await target()).toEqual(before);
+    expect(await target()).not.toEqual(start);
 
-    // Lasso armed, Space held: the drag pans instead of drawing, and the tool stays.
-    await page.keyboard.press("l");
-    await expect.poll(() => getModel(page, "mode")).toBe("lasso");
-    const selections = await selectionCount();
+    // Spline armed, Space held: the drag pans instead of drawing, and the tool stays.
+    await page.keyboard.press("3");
+    await expect.poll(() => getModel(page, "mode")).toBe("spline");
+    const count = await landmarkCount(page);
+    const before = await target();
     await page.keyboard.down(" ");
     await drag();
     await page.keyboard.up(" ");
     const after = await target();
     expect(Math.abs(after[0]! - before[0]!) + Math.abs(after[1]! - before[1]!)).toBeGreaterThan(0);
-    expect(await getModel(page, "mode")).toBe("lasso");
-    expect(await selectionCount()).toBe(selections);
+    expect(await getModel(page, "mode")).toBe("spline");
+    expect(await landmarkCount(page)).toBe(count);
 
-    // Released: the lasso draws again (no pan).
+    // Released: the drag does not pan.
     const settled = await target();
     await drag();
     expect(await target()).toEqual(settled);
-  });
-
-  test("lasso stroke commits a shape landmark; survives deck picking-canvas mouseleave", async ({
-    page,
-  }) => {
-    const before = await landmarkCount(page);
-    await page.getByRole("button", { name: /Lasso/i }).click();
-    await expect.poll(() => getModel(page, "mode")).toBe("lasso");
-    const box = await canvasBox(page);
-    await drawLassoStroke(page, box, {
-      afterPress: async () => {
-        await page.evaluate(() => {
-          const canvas = document.querySelector("canvas.landmarks__webgl");
-          canvas?.dispatchEvent(new MouseEvent("mouseleave", { bubbles: true, relatedTarget: null }));
-        });
-      },
-    });
-    await expect.poll(() => landmarkCount(page)).toBeGreaterThan(before);
-    const sel = await lastLandmark(page);
-    expect(sel?.type).toBe("shape");
-    expect(sel?.vertices?.length ?? 0).toBeGreaterThan(2);
-  });
-
-  test("lasso stroke survives picking-canvas mouseleave with foreign relatedTarget", async ({
-    page,
-  }) => {
-    const before = await landmarkCount(page);
-    await page.getByRole("button", { name: /Lasso/i }).click();
-    const box = await canvasBox(page);
-    await drawLassoStroke(page, box, {
-      inset: 0.12,
-      afterPress: async () => {
-        await page.evaluate(() => {
-          const canvas = document.querySelector("canvas.landmarks__webgl");
-          const foreign = document.createElement("canvas");
-          foreign.id = "deck-picking-swap-stub";
-          document.body.appendChild(foreign);
-          ((window as any).__e2eUndo ??= []).push(() => foreign.remove());
-          canvas?.dispatchEvent(
-            new MouseEvent("mouseleave", { bubbles: true, relatedTarget: foreign }),
-          );
-        });
-      },
-    });
-    await expect.poll(() => landmarkCount(page)).toBeGreaterThan(before);
-    const sel = await lastLandmark(page);
-    expect(sel?.type).toBe("shape");
-    expect(sel?.vertices?.length ?? 0).toBeGreaterThan(2);
-  });
-
-  test("lasso stroke survives mouseleave when relatedTarget is the anywidget shadow host", async ({
-    page,
-  }) => {
-    const before = await landmarkCount(page);
-    await page.getByRole("button", { name: /Lasso/i }).click();
-    const box = await canvasBox(page);
-    await drawLassoStroke(page, box, {
-      inset: 0.12,
-      afterPress: async () => {
-        await page.evaluate(() => {
-          const canvas = document.querySelector("canvas.landmarks__webgl");
-          let host = document.getElementById("molab-anywidget-host");
-          if (!host) {
-            host = document.createElement("div");
-            host.id = "molab-anywidget-host";
-            document.body.appendChild(host);
-            const created = host;
-            ((window as any).__e2eUndo ??= []).push(() => created.remove());
-          }
-          canvas?.dispatchEvent(
-            new MouseEvent("mouseleave", { bubbles: true, relatedTarget: host }),
-          );
-        });
-      },
-    });
-    await expect.poll(() => landmarkCount(page)).toBeGreaterThan(before);
-  });
-
-  test("fast lasso drag commits a shape landmark (not treated as a click)", async ({ page }) => {
-    const before = await landmarkCount(page);
-    await page.getByRole("button", { name: /Lasso/i }).click();
-    await expect.poll(() => getModel(page, "mode")).toBe("lasso");
-    const box = await canvasBox(page);
-    await drawLassoStrokeFast(page, box);
-    await expect.poll(() => landmarkCount(page)).toBeGreaterThan(before);
-    const sel = await lastLandmark(page);
-    expect(sel?.type).toBe("shape");
-    expect(sel?.vertices?.length ?? 0).toBeGreaterThan(2);
-    if (process.env.E2E_PR_EVIDENCE === "1") {
-      await page.locator(".landmarks").first().screenshot({
-        path: "/opt/cursor/artifacts/fast-lasso-after.png",
-      });
-    }
-  });
-
-  test("lasso stroke commits under CSS scale on the widget host", async ({ page }) => {
-    await page.evaluate(() => {
-      const root = document.querySelector(".landmarks") as HTMLElement | null;
-      if (!root) return;
-      root.style.transform = "scale(0.82)";
-      root.style.transformOrigin = "top left";
-    });
-    const before = await landmarkCount(page);
-    await page.getByRole("button", { name: /Lasso/i }).click();
-    const box = await canvasBox(page);
-    await drawLassoStroke(page, box, { inset: 0.18 });
-    await expect.poll(() => landmarkCount(page)).toBeGreaterThan(before);
-    const sel = await lastLandmark(page);
-    expect(sel?.type).toBe("shape");
-    expect(sel?.vertices?.length ?? 0).toBeGreaterThan(2);
   });
 
   test("rulers: labels sit on the data and follow a pan; a grid line at every tick above the map", async ({
@@ -769,13 +648,14 @@ test.describe("LandmarksWidget", () => {
     const before = await layout();
 
     // Pan down: the data moves down, and so does each Y label.
-    await page.getByRole("radio", { name: "Move", exact: true }).click();
+    await page.keyboard.down(" ");
     const cx = box.x + box.width * 0.5;
     const cy = box.y + box.height * 0.5;
     await page.mouse.move(cx, cy);
     await page.mouse.down();
     await page.mouse.move(cx, cy + 60, { steps: 6 });
     await page.mouse.up();
+    await page.keyboard.up(" ");
     const after = await layout();
     expect(onData(after.y)).toBe(true);
     // Per value kept on screen: how far its label and its data point moved.

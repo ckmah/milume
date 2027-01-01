@@ -14,6 +14,7 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item";
+import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 
 import { channelDisplayColor } from "@/widgets/volume-cube/tint-palette";
@@ -158,8 +159,31 @@ function ImageChannelRowControl({
   );
 }
 
+/** How the volume is drawn: gamma, and maximum intensity instead of accumulated samples. */
+function VolumeLookRows({ lm }: { lm: LandmarksModel }) {
+  return (
+    <>
+      <SliderField
+        label="Gamma"
+        min={0.2}
+        max={3}
+        step={0.05}
+        value={lm._inspect_gamma ?? 1}
+        formatValue={(v) => v.toFixed(2)}
+        onValueChange={(next) => {
+          if (typeof next === "number") lm.setVolumeLook({ gamma: next });
+        }}
+      />
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor="landmarks-mip">Max intensity</Label>
+        <Switch id="landmarks-mip" checked={lm._image_mip === true} onCheckedChange={(mip) => lm.setVolumeLook({ mip })} />
+      </div>
+    </>
+  );
+}
+
 /** Layers accordion body: Cells, optional transcripts, and optional Image. */
-export function LayersStackSection({ lm }: { lm: LandmarksModel }) {
+export function LayersStackSection({ lm, volumeLook = false }: { lm: LandmarksModel; volumeLook?: boolean }) {
   const { category_columns, volume, active_category } = lm;
   const contrastDomain = useRef(new Map<string, number>());
   const [channelCapHint, setChannelCapHint] = useState(false);
@@ -256,6 +280,7 @@ export function LayersStackSection({ lm }: { lm: LandmarksModel }) {
             />
           )
           : null}
+      {volumeLook && volume?.is_3d ? <VolumeLookRows lm={lm} /> : null}
       {multiImage && channelCapHint ? (
         <p className="m-0 text-xs text-foreground/80">
           At most {MAX_VISIBLE_CHANNELS} channels at once.

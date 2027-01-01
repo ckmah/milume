@@ -48,6 +48,11 @@ export class BrickStore {
     return this.map;
   }
 
+  /** Whether this brick failed every attempt. */
+  gaveUp(id: string): boolean {
+    return (this.failures.get(id)?.count ?? 0) >= MAX_ATTEMPTS;
+  }
+
   /** Texels of a ready brick. */
   brick(id: string): BrickTexels | null {
     return this.texels.get(id) ?? null;

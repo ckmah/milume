@@ -50,9 +50,9 @@ w.color = "Cps1"              # crypt / lower villus
 <img class="ml-only-light" src="../assets/tutorials/explore-cells-2d/still-anatomical-layer.light.png" alt="The same section coloured by anatomical layer, with GALT patches visible." loading="lazy">
 </figure>
 
-## 4. Lasso GALT cryptopatch aggregates
+## 4. Outline GALT cryptopatch aggregates
 
-Use the lasso and outline each GALT cryptopatch on the map ([Select regions](../reference/ui/select-regions.md)). Xu et al. annotate these as small ILF-like aggregates (rich in cDC, ILC3, and FRC), not classical B/T follicles. Each edit adds a shape landmark on `w.landmarks`.
+Outline each GALT cryptopatch on the map with the Shape tool ([Landmarks](../reference/ui/landmarks.md)): click around it, then press Enter. Xu et al. annotate these as small ILF-like aggregates (rich in cDC, ILC3, and FRC), not classical B/T follicles. Each edit adds a shape landmark on `w.landmarks`.
 
 The notebook seeds two tight polygons (`galt-aggregates-west` and `galt-aggregates-east`). Join them for downstream analysis:
 
@@ -62,11 +62,11 @@ galt_hits = w.cells_in("galt-aggregates-west").union(
 )
 ```
 
-**Result:** The seeded headless lassos select **278 cells** in total, **261** with `anatomical_layer` GALT (**93.9%** of the selection), covering **all 260** annotated GALT cells in the two cryptopatch aggregates on this slice. The western polygon is **90.2%** GALT (164 cells, 148 GALT); the tightened eastern polygon is **99.1%** GALT (114 cells, 113 GALT). Your own lassos may differ.
+**Result:** The seeded headless polygons select **278 cells** in total, **261** with `anatomical_layer` GALT (**93.9%** of the selection), covering **all 260** annotated GALT cells in the two cryptopatch aggregates on this slice. The western polygon is **90.2%** GALT (164 cells, 148 GALT); the tightened eastern polygon is **99.1%** GALT (114 cells, 113 GALT). Your own outlines may differ.
 
 <figure class="ml-hero ml-hero--still" markdown="0">
-<img class="ml-only-dark" src="../assets/tutorials/explore-cells-2d/still-galt-selection.dark.png" alt="Two GALT cryptopatch lassos on the ileum map with cell-type counts for the selection." loading="lazy">
-<img class="ml-only-light" src="../assets/tutorials/explore-cells-2d/still-galt-selection.light.png" alt="Two GALT cryptopatch lassos on the ileum map with cell-type counts for the selection." loading="lazy">
+<img class="ml-only-dark" src="../assets/tutorials/explore-cells-2d/still-galt-selection.dark.png" alt="Two GALT cryptopatch outlines on the ileum map with cell-type counts for the selection." loading="lazy">
+<img class="ml-only-light" src="../assets/tutorials/explore-cells-2d/still-galt-selection.light.png" alt="Two GALT cryptopatch outlines on the ileum map with cell-type counts for the selection." loading="lazy">
 </figure>
 
 ## 5. Enrichment and violin plots
